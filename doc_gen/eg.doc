@@ -17,7 +17,7 @@
 
 // @ API: cgs_skip
 // @ Overloads:
-//  - CGS_StrView cgs_skip(anystr_t src, char delim);
+//  1. CGS_StrView cgs_skip(anystr_t src, char delim);
 // @ Description:
 // returns a view of the passed src with leading delims skipped.
 #define #define cgs_skip(anystr_src, delim)

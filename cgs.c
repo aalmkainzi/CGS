@@ -1279,6 +1279,7 @@ CGS_API CGS_Result(CGS_StrView) cgs__next_token(CGS_StrView *base, CGS_StrView d
     return (CGS_Result(CGS_StrView)) {.err = {CGS_OK}, .val = tok};
 }
 
+CGS__NODISCARD("discarding the skipped view")
 CGS_API CGS_StrView cgs__skip(CGS_StrView src, char delim)
 {
     while (src.len && src.chars[0] == delim)
@@ -1290,6 +1291,7 @@ CGS_API CGS_StrView cgs__skip(CGS_StrView src, char delim)
     return src;
 }
 
+CGS__NODISCARD("discarding the skipped view")
 CGS_API CGS_StrView cgs__skip_any(CGS_StrView src, CGS_StrView delim_set)
 {
     while (src.len > 0 && memchr(delim_set.chars, src.chars[0], delim_set.len))
@@ -1299,6 +1301,16 @@ CGS_API CGS_StrView cgs__skip_any(CGS_StrView src, CGS_StrView delim_set)
     }
 
     return src;
+}
+
+CGS_API void cgs__skip_walk(CGS_StrView *src, char delim)
+{
+    *src = cgs_skip(*src, delim);
+}
+
+CGS_API void cgs__skip_any_walk(CGS_StrView *src, CGS_StrView delim_set)
+{
+    *src = cgs_skip_any(*src, delim_set);
 }
 
 CGS_API void cgs__advance(CGS_StrView *v, unsigned int by)

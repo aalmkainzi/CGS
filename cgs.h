@@ -526,10 +526,18 @@ _Generic(anystr, \
 #define cgs_equal(anystr1, anystr2) \
 cgs__strv_equal(cgs__strv_1(anystr1), cgs__strv_1(anystr2))
 
+// @ API: cgs_dup
+// @ Overloads:
+//  - CGS_DStr cgs_dup(anystr_t src, CGS_Allocator *allocator = cgs_get_default_allocator());
+// @ Description
+//  Alias for cgs_dstr_init_from.
+// @ Return
+//  the newly allocated CGS_DStr.
 #define cgs_dup(anystr_src, ...) \
 cgs_dstr_init_from((anystr_src), __VA_ARGS__)
 
-// @ API: cgs_copy
+// @ API:
+//  cgs_copy
 // @ Overloads:
 //   cgs_copy(mutstr_t dst, anystr_t src);
 // @ Description:
@@ -675,11 +683,25 @@ _Generic(mutstr_dst, \
 #define cgs_next_token(strv_ptr, delim_set) \
 cgs__next_token(strv_ptr, cgs__strv_1(delim_set))
 
+// @ API: cgs_skip
+// @ Overloads:
+//  - CGS_StrView cgs_skip(anystr_t src, char delim);
+//  - void cgs_skip(CGS_StrView *walk, char delim);
+// @ Description:
+// Skips leading instances of `delim` in `src`.
+// @ Return
+// A view of `src` after all leading `delim`s have been skipped.
 #define cgs_skip(anystr_src, delim) \
-cgs__skip(cgs__strv_1(anystr_src), delim)
+_Generic(anystr_src, \
+    CGS_StrView *: cgs__skip_walk(cgs__coerce(anystr_src, CGS_StrView*), delim), \
+    default: cgs__skip(cgs__strv_1(cgs__coerce_not(anystr_src, CGS_StrView *, CGS_StrView)), delim) \
+)
 
 #define cgs_skip_any(anystr_src, delim_set) \
-cgs__skip_any(cgs__strv_1(anystr_src), cgs__strv_1(delim_set))
+_Generic(anystr_src, \
+    CGS_StrView *: cgs__skip_any_walk(cgs__coerce(anystr_src, CGS_StrView*), cgs__strv_1(delim_set)), \
+    default: cgs__skip_any(cgs__strv_1(cgs__coerce_not(anystr_src, CGS_StrView *, CGS_StrView)), cgs__strv_1(delim_set)) \
+)
 
 #define cgs_advance(strv_ptr, by) \
 cgs__advance(strv_ptr, by)
@@ -949,6 +971,15 @@ cgs__dstr_init((cap), cgs_get_default_allocator())
 #define cgs__dstr_init_2(cap, allocator) \
 cgs__dstr_init((cap), (allocator))
 
+// @ API: cgs_dstr_init_from
+// @ Overloads:
+//  - CGS_DStr cgs_dstr_init_from(anystr_t src, CGS_Allocator *allocator = cgs_get_default_allocator());
+// @ Description:
+//  returns a new CGS_DStr using the provided allocator,
+//  or the default allocator if none provided.
+//  Allocates exactly the amount of bytes needed (src.len + 1).
+// @ Return:
+//  the newly allocated CGS_DStr.
 #define cgs_dstr_init_from(anystr_src, ...) \
 cgs__dstr_init_from(cgs__strv_1(anystr_src), CGS__VA_OR(cgs_get_default_allocator(), __VA_ARGS__))
 
@@ -1604,8 +1635,12 @@ CGS_API CGS_Error cgs__dstr_ensure_cap(CGS_DStr *dstr, unsigned int at_least);
 CGS_API CGS_Error cgs__strv_arr_join(CGS_MutStrRef dst, CGS_StrViewArray strs, CGS_StrView delim);
 
 CGS_API CGS_Result(CGS_StrView) cgs__next_token(CGS_StrView *base, CGS_StrView delim_set);
+CGS__NODISCARD("discarding the skipped view")
 CGS_API CGS_StrView             cgs__skip(CGS_StrView src, char delim);
+CGS__NODISCARD("discarding the skipped view")
 CGS_API CGS_StrView             cgs__skip_any(CGS_StrView src, CGS_StrView delim_set);
+CGS_API void                    cgs__skip_walk(CGS_StrView *src, char delim);
+CGS_API void                    cgs__skip_any_walk(CGS_StrView *src, CGS_StrView delim_set);
 CGS_API CGS_Result(unsigned)    cgs__starts_with_tokens(CGS_StrView src, CGS_StrView delim_set, CGS_StrViewArray tokens);
 CGS_API CGS_Result(CGS_StrView) cgs__find_tokens(CGS_StrView src, CGS_StrView delim_set, CGS_StrViewArray tokens);
 CGS_API void                    cgs__advance(CGS_StrView *v, unsigned int by);
