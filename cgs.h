@@ -528,10 +528,10 @@ cgs__strv_equal(cgs__strv_1(anystr1), cgs__strv_1(anystr2))
 
 // @ API: cgs_dup
 // @ Overloads:
-//  - CGS_DStr cgs_dup(anystr_t src, CGS_Allocator *allocator = cgs_get_default_allocator());
-// @ Description
+//  1. CGS_DStr cgs_dup(anystr_t src, CGS_Allocator *allocator = cgs_get_default_allocator());
+// @ Description:
 //  Alias for cgs_dstr_init_from.
-// @ Return
+// @ Return:
 //  the newly allocated CGS_DStr.
 #define cgs_dup(anystr_src, ...) \
 cgs_dstr_init_from((anystr_src), __VA_ARGS__)
@@ -539,7 +539,7 @@ cgs_dstr_init_from((anystr_src), __VA_ARGS__)
 // @ API:
 //  cgs_copy
 // @ Overloads:
-//   cgs_copy(mutstr_t dst, anystr_t src);
+//   1. CGS_Error cgs_copy(mutstr_t dst, anystr_t src);
 // @ Description:
 //   Copies the src string into the dst string.
 // @ Return:
@@ -685,11 +685,11 @@ cgs__next_token(strv_ptr, cgs__strv_1(delim_set))
 
 // @ API: cgs_skip
 // @ Overloads:
-//  - CGS_StrView cgs_skip(anystr_t src, char delim);
-//  - void cgs_skip(CGS_StrView *walk, char delim);
+//  1. CGS_StrView cgs_skip(anystr_t src, char delim);
+//  2. void cgs_skip(CGS_StrView *walk, char delim);
 // @ Description:
 // Skips leading instances of `delim` in `src`.
-// @ Return
+// @ Return:
 // A view of `src` after all leading `delim`s have been skipped.
 #define cgs_skip(anystr_src, delim) \
 _Generic(anystr_src, \
@@ -973,11 +973,11 @@ cgs__dstr_init((cap), (allocator))
 
 // @ API: cgs_dstr_init_from
 // @ Overloads:
-//  - CGS_DStr cgs_dstr_init_from(anystr_t src, CGS_Allocator *allocator = cgs_get_default_allocator());
+//  1. CGS_DStr cgs_dstr_init_from(anystr_t src, CGS_Allocator *allocator = cgs_get_default_allocator());
 // @ Description:
 //  returns a new CGS_DStr using the provided allocator,
 //  or the default allocator if none provided.
-//  Allocates exactly the amount of bytes needed (src.len + 1).
+//  Allocates exactly the amount of bytes needed (`src.len + 1`).
 // @ Return:
 //  the newly allocated CGS_DStr.
 #define cgs_dstr_init_from(anystr_src, ...) \
