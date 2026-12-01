@@ -23,24 +23,20 @@
     X(anystr_t, arg)           \
     X(mutstr_t, arg)           \
     X(CGS_StrView, arg)        \
-    X(CGS_StrView_Ptr, arg)    \
     X(CGS_StrBuf, arg)         \
-    X(CGS_StrBuf_Ptr, arg)     \
     X(CGS_DStr, arg)           \
     X(CGS_DStr_Ptr, arg)       \
     X(CGS_MutStrRef, arg)      \
     X(CGS_Allocator, arg)      \
-    X(CGS_Allocator_Ptr, arg)  \
     X(CGS_Error, arg)          \
     X(CGS_Writer, arg)         \
-    X(CGS_Writer_Ptr, arg)     \
     X(CGS_ChainWriter, arg)    \
     X(CGS_LenWriter, arg)      \
     X(CGS_Result, arg)
 
 #define TYPE_KIND_ENUM_VARIANT(T, arg) TYPE_KIND_##T,
 
-typedef enum TypeKind
+typedef enum TypeKind : unsigned char
 {
     TYPE_KIND_LIST(TYPE_KIND_ENUM_VARIANT, ignore)
 
@@ -52,6 +48,8 @@ typedef struct Type
 {
     TypeKind kind;
     TypeKind of; // for CGS_Result. If we ever decide to use CGS_Tuple, we may need a more robust system
+
+    bool ptr;
     CGS_StrView view;
 } Type;
 
@@ -243,7 +241,7 @@ static Type parse_type(CGS_StrView *walk)
     else if (walk->chars[0] == '*')
     {
         if (type.kind != TYPE_KIND_OTHER)
-            type.kind += 1; // converts it to its _Ptr variant
+            type.ptr = true;
 
         cgs_advance(walk, 1);
         type_end = walk->chars;
@@ -493,7 +491,7 @@ static CGS_Error stringify_function(CGS_Writer *dst, Overload func, CGS_StrView 
         else
             cgs_append(dst, ", ");
 
-        cgs_appendf(dst, "%? %?", arg->type.view, arg->name);
+        cgs_appendf(dst, "%?%?%?", arg->type.view, arg->type.ptr ? "" : " ", arg->name);
         arg = arg->next;
     }
     cgs_append(dst, ");");
