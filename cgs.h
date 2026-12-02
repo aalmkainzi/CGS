@@ -146,9 +146,11 @@ _Generic(anystr, \
     default: anystr \
 )
 
-typedef struct CGS__INCOMPAT {char c;} CGS__INCOMPAT; // used in generic association to not match with
+typedef struct CGS__INCOMPAT {char c;} CGS__INCOMPAT; // used in generic association to not match with anything
 
-
+// @ Type: CGS_Allocation
+// @ Description:
+//  pointer + size_t
 typedef struct CGS_Allocation
 {
     void *ptr;
@@ -161,6 +163,19 @@ typedef CGS_Allocation(*cgs_alloc_func)  (struct CGS_Allocator*, size_t alignmen
 typedef void          (*cgs_dealloc_func)(struct CGS_Allocator*, void *ptr, size_t n);
 typedef CGS_Allocation(*cgs_realloc_func)(struct CGS_Allocator*, void *ptr, size_t alignment, size_t old_size, size_t new_size);
 
+// @ Type: CGS_Allocator
+// @ Description:
+//  A type containing allocation callbacks, a pointer to this type is used as an allocation
+//  interface. Custom allocators that need bookkeeping data can have this type as their first member.
+// @ Example:
+//  struct ArenaAllocator
+//  {
+//      CGS_Allocator base;
+//      void *arena_mem;
+//      size_t arena_offset;
+//  } arena_allocator = {.base = arena_allocator_base()};
+//  CGS_Allocator *allocator = (CGS_Allocator*) arena_allocator;
+//  CGS_DStr str = cgs_dup(allocator, "hello world");
 struct CGS_Allocator
 {
     cgs_alloc_func alloc;
@@ -178,27 +193,83 @@ CGS_API CGS_Allocation cgs__allocator_invoke_alloc(CGS_Allocator *allocator, siz
 CGS_API void cgs__allocator_invoke_dealloc(CGS_Allocator *allocator, void *ptr, size_t obj_size, size_t nb);
 CGS_API CGS_Allocation cgs__allocator_invoke_realloc(CGS_Allocator *allocator, void *ptr, size_t alignment, size_t obj_size, size_t old_nb, size_t new_nb);
 
+// @ API: cgs_get_default_allocator
+// @ Synopsis:
+//  CGS_Allocator *cgs_get_default_allocator();
+// @ Description:
+//  Returns the a pointer to the default allocator, stored as a thread local global object.
+// @ Return:
+//  The default CGS_Allocator*.
 CGS_API CGS_Allocator *cgs_get_default_allocator();
 
+// @ API: cgs_alloc
+// @ Synopsis:
+//  CGS_Allocation cgs_alloc(CGS_Allocation *allocator, typename T, size_t n);
+// @ Description:
+//  Invokes the alloc callback of the allocator to allocate `sizeof(T) * n` bytes,
+//  with `alignof(T)`
+// @ Return:
+//  The CGS_Allocation returned from the CGS_Allocator's alloc callback.
 #define cgs_alloc(allocator, T, n) \
 cgs__allocator_invoke_alloc(allocator, _Alignof(T), sizeof((T){}), (n))
 
+// @ API: cgs_dealloc
+// @ Synopsis:
+//  CGS_Allocation cgs_dealloc(CGS_Allocation *allocator, void *p, typename T, size_t n);
+// @ Description:
+//  Invokes the dealloc callback of the allocator to deallocate `p` of size `sizeof(T) * n`.
+// @ Return:
+//  none.
 #define cgs_dealloc(allocator, ptr, T, n) \
 cgs__allocator_invoke_dealloc((allocator), (ptr), sizeof((T){}), (n))
 
+// @ API: cgs_realloc
+// @ Synopsis:
+//  CGS_Allocation cgs_realloc(CGS_Allocation *allocator, void *p, typename T, size_t old_n, size_t new_n);
+// @ Description:
+//  Invokes the realloc callback of the allocator to reallocate `p`, with
+//  previous size `sizeof(T) * old_n`, and new size `sizeof(T) * new_n`, and with an
+//  aligment of `alignof(T)`
+// @ Return:
+//  The CGS_Allocation returned from the CGS_Allocator's realloc callback.
 #define cgs_realloc(allocator, ptr, T, old_n, new_n) \
 cgs__allocator_invoke_realloc((allocator), (ptr), _Alignof(T), sizeof((T){}), (old_n), (new_n))
 
+// @ API: cgs_alloc_bytes
+// @ Synopsis:
+//  CGS_Allocation cgs_alloc_bytes(CGS_Allocation *allocator, size_t n);
+// @ Description:
+//  Invokes the alloc callback of the allocator to allocate `n` bytes with an aligment of
+// `alignof(max_align_t)`,
+// @ Return:
+//  The CGS_Allocation returned from the CGS_Allocator's alloc callback.
 #define cgs_alloc_bytes(allocator, n) \
 cgs__allocator_invoke_alloc((allocator), _Alignof(max_align_t), 1, (n))
 
+// @ API: cgs_dealloc_bytes
+// @ Synopsis:
+//  CGS_Allocation cgs_dealloc_bytes(CGS_Allocation *allocator, void *p, size_t n);
+// @ Description:
+//  Invokes the dealloc callback of the allocator to deallocate `p` of size `n`.
+// @ Return:
+//  none.
 #define cgs_dealloc_bytes(allocator, ptr, n) \
 cgs__allocator_invoke_dealloc((allocator), (ptr), 1, (n))
 
+// @ API: cgs_realloc_bytes
+// @ Synopsis:
+//  CGS_Allocation cgs_realloc_bytes(CGS_Allocation *allocator, void *p, size_t old_n, size_t new_n);
+// @ Description:
+//  Invokes the realloc callback of the allocator to reallocate `p`, with previous size `old_n`,
+//  and new size `new_n`, and with an aligment of `alignof(max_align_t)`
+// @ Return:
+//  The CGS_Allocation returned from the CGS_Allocator's realloc callback.
 #define cgs_realloc_bytes(allocator, ptr, old_n, new_n, actual) \
 cgs__allocator_invoke_realloc((allocator), (ptr), _Alignof(max_align_t), 1, (old_n), (new_n))
 
-// Dynamic string
+// @ Type: CGS_DStr
+// @ Description:
+//  Dynamic string. Holds an instance of CGS_Allocator.
 typedef struct CGS_DStr
 {
     char *chars;
@@ -207,7 +278,9 @@ typedef struct CGS_DStr
     unsigned int len;
 } CGS_DStr;
 
-// Used as a general purpose non-dynamic string buffer
+// @ Type: CGS_StrBuf
+// @ Description:
+//  General purpose non-dynamic string buffer.
 typedef struct CGS_StrBuf
 {
     char *chars;
@@ -215,20 +288,27 @@ typedef struct CGS_StrBuf
     unsigned int len;
 } CGS_StrBuf;
 
-// Used to view strings
+// @ Type: CGS_StrView
+// @ Description:
+//  Used to view into other strings.
 typedef struct CGS_StrView
 {
     const char *chars;
     unsigned int len;
 } CGS_StrView;
 
+// @ Type: CGS_ZStrView
+// @ Description:
+//  Used to view into other strings. Guaranteed that `chars[len] == '\0'`.
 typedef struct CGS_ZStrView
 {
     const char *chars;
     unsigned int len;
 } CGS_ZStrView;
 
-// An array of the above, returned by cgs_split
+// @ Type: CGS_StrViewArray
+// @ Description:
+//  An array of the CGS_StrView, returned by cgs_split.
 typedef struct CGS_StrViewArray
 {
     CGS_StrView *strs;
@@ -243,6 +323,9 @@ enum CGS__MutStrType
     CGS__BUF_TY
 };
 
+// @ Type: CGS_MutStrRef
+// @ Description:
+//  A reference to any mutstr_t type, constructed with cgs_mutstr_ref.
 typedef struct CGS_MutStrRef
 {
     unsigned char ty;
@@ -279,11 +362,18 @@ enum CGS__ErrorCode
 #undef CGS__PREPEND
 };
 
+// @ Type: CGS_Error
+// @ Description:
+//  A struct containing an error code.
 typedef struct CGS_Error
 {
     unsigned char ec;
 } CGS_Error;
 
+// @ Type: CGS_Writer
+// @ Description:
+//  A struct containing a write callback. A pointer to this type is the type-erased version of
+//  any writer_t type.
 typedef struct CGS_Writer
 {
     CGS_Error (* const write)(struct CGS_Writer *dst, CGS_StrView str);
@@ -412,6 +502,9 @@ typedef struct CGS__DStrAppendAllocator
     struct CGS_DStr *owner;
 } CGS__DStrAppendAllocator;
 
+// @ Type: CGS_AppenderState
+// @ Description:
+//  The state needed for cgs_appender.
 typedef struct CGS_AppenderState
 {
     CGS_DStr appender_dstr;
@@ -419,6 +512,9 @@ typedef struct CGS_AppenderState
     CGS_StrBuf appender_buf;
 } CGS_AppenderState;
 
+// @ Type: CGS_Result(T)
+// @ Description:
+//  T + CGS_Error
 #define CGS_Result(T) \
 struct CGS__Result_##T { typeof(T) val; CGS_Error err; }
 
@@ -443,19 +539,19 @@ cgs__buf_as_fmutstr_ref(cgs__buf_from_ucstr(s), &(unsigned int){})
 #define cgs__fmutstr_ref_1(s) \
 _Generic((typeof(s)*)0, \
     CGS__T_MUTABLE_STRINGS(cgs__fmutstr_ref_1_generic_assoc, s) \
-    CGS_Buffer*                             : cgs__buf_as_fmutstr_ref(cgs__coerce((s), CGS_Buffer), &(unsigned int){}), \
+    CGS_Buffer*                         : cgs__buf_as_fmutstr_ref(cgs__coerce((s), CGS_Buffer), &(unsigned int){}), \
     char(*)[sizeof(typeof(s))]          : cgs__buf_as_fmutstr_ref(cgs__buf_from_carr(cgs__coerce((s), char*), sizeof(typeof(s))), &(unsigned int){}), \
     unsigned char(*)[sizeof(typeof(s))] : cgs__buf_as_fmutstr_ref(cgs__buf_from_ucarr(cgs__coerce((s), unsigned char*), sizeof(typeof(s))), &(unsigned int){}) \
 )
 
 #define cgs__fmutstr_ref_2(s, lenp) \
 _Generic((typeof(s)*)0, \
-    char**                                  : cgs__buf_as_fmutstr_ref(cgs__buf_from_cstr(cgs__coerce((s), char*)), lenp), \
-    unsigned char**                         : cgs__buf_as_fmutstr_ref(cgs__buf_from_ucstr(cgs__coerce((s), unsigned char*)), lenp), \
+    char**                              : cgs__buf_as_fmutstr_ref(cgs__buf_from_cstr(cgs__coerce((s), char*)), lenp), \
+    unsigned char**                     : cgs__buf_as_fmutstr_ref(cgs__buf_from_ucstr(cgs__coerce((s), unsigned char*)), lenp), \
     char(*)[sizeof(typeof(s))]          : cgs__buf_as_fmutstr_ref(cgs__buf_from_carr(cgs__coerce((s), char*), sizeof(typeof(s))), lenp), \
     unsigned char(*)[sizeof(typeof(s))] : cgs__buf_as_fmutstr_ref(cgs__buf_from_ucarr(cgs__coerce((s), unsigned char*), sizeof(typeof(s))), lenp), \
-    CGS_Buffer*                             : cgs__buf_as_fmutstr_ref(cgs__coerce((s), CGS_Buffer), lenp), \
-    CGS_MutStrRef*                          : cgs__mutstr_ref_as_fmutstr_ref2(cgs__coerce((s), CGS_MutStrRef), lenp) \
+    CGS_Buffer*                         : cgs__buf_as_fmutstr_ref(cgs__coerce((s), CGS_Buffer), lenp), \
+    CGS_MutStrRef*                      : cgs__mutstr_ref_as_fmutstr_ref2(cgs__coerce((s), CGS_MutStrRef), lenp) \
 )
 
 #define cgs__fmutstr_ref_zero_len(s, ...) \
@@ -463,60 +559,82 @@ CGS__MACRO_OVERLOAD(cgs__fmutstr_ref_zero_len, s __VA_OPT__(,) __VA_ARGS__)
 
 #define cgs__fmutstr_ref_zero_len_1(s) \
 _Generic((typeof(s)*)0, \
-    CGS_DStr**                              : cgs__dstr_ptr_as_fmutstr_ref(cgs__coerce((s), CGS_DStr*)), \
-    CGS_Buffer*                             : cgs__buf_as_fmutstr_ref_zero_len(cgs__coerce((s), CGS_Buffer), &(unsigned int){}), \
-    CGS_StrBuf**                            : cgs__strbuf_ptr_as_fmutstr_ref(cgs__coerce((s), CGS_StrBuf*)), \
-    char**                                  : cgs__buf_as_fmutstr_ref_zero_len(cgs__buf_from_cstr(cgs__coerce((s), char*)), &(unsigned int){}), \
-    unsigned char**                         : cgs__buf_as_fmutstr_ref_zero_len(cgs__buf_from_ucstr(cgs__coerce((s), unsigned char*)), &(unsigned int){}), \
-    CGS_MutStrRef*                          : cgs__mutstr_ref_as_fmutstr_ref_zero_len(cgs__coerce((s), CGS_MutStrRef), &(unsigned int){}), \
+    CGS_DStr**                          : cgs__dstr_ptr_as_fmutstr_ref(cgs__coerce((s), CGS_DStr*)), \
+    CGS_Buffer*                         : cgs__buf_as_fmutstr_ref_zero_len(cgs__coerce((s), CGS_Buffer), &(unsigned int){}), \
+    CGS_StrBuf**                        : cgs__strbuf_ptr_as_fmutstr_ref(cgs__coerce((s), CGS_StrBuf*)), \
+    char**                              : cgs__buf_as_fmutstr_ref_zero_len(cgs__buf_from_cstr(cgs__coerce((s), char*)), &(unsigned int){}), \
+    unsigned char**                     : cgs__buf_as_fmutstr_ref_zero_len(cgs__buf_from_ucstr(cgs__coerce((s), unsigned char*)), &(unsigned int){}), \
+    CGS_MutStrRef*                      : cgs__mutstr_ref_as_fmutstr_ref_zero_len(cgs__coerce((s), CGS_MutStrRef), &(unsigned int){}), \
     char(*)[sizeof(typeof(s))]          : cgs__buf_as_fmutstr_ref_zero_len(cgs__buf_from_carr(cgs__coerce((s), char*), sizeof(typeof(s))), &(unsigned int){}), \
     unsigned char(*)[sizeof(typeof(s))] : cgs__buf_as_fmutstr_ref_zero_len(cgs__buf_from_ucarr(cgs__coerce((s), unsigned char*), sizeof(typeof(s))), &(unsigned int){}) \
 )
 
 #define cgs__fmutstr_ref_zero_len_2(s, lenp) \
 _Generic((typeof(s)*)0, \
-    CGS_Buffer*                             : cgs__buf_as_fmutstr_ref_zero_len(cgs__coerce((s), CGS_Buffer), lenp), \
-    char**                                  : cgs__buf_as_fmutstr_ref_zero_len(cgs__buf_from_cstr(cgs__coerce((s), char*)), lenp), \
-    unsigned char**                         : cgs__buf_as_fmutstr_ref_zero_len(cgs__buf_from_ucstr(cgs__coerce((s), unsigned char*)), lenp), \
-    CGS_MutStrRef*                          : cgs__mutstr_ref_as_fmutstr_ref_zero_len(cgs__coerce((s), CGS_MutStrRef), lenp), \
+    CGS_Buffer*                         : cgs__buf_as_fmutstr_ref_zero_len(cgs__coerce((s), CGS_Buffer), lenp), \
+    char**                              : cgs__buf_as_fmutstr_ref_zero_len(cgs__buf_from_cstr(cgs__coerce((s), char*)), lenp), \
+    unsigned char**                     : cgs__buf_as_fmutstr_ref_zero_len(cgs__buf_from_ucstr(cgs__coerce((s), unsigned char*)), lenp), \
+    CGS_MutStrRef*                      : cgs__mutstr_ref_as_fmutstr_ref_zero_len(cgs__coerce((s), CGS_MutStrRef), lenp), \
     char(*)[sizeof(typeof(s))]          : cgs__buf_as_fmutstr_ref_zero_len(cgs__buf_from_carr(cgs__coerce((s), char*), sizeof(typeof(s))), lenp), \
     unsigned char(*)[sizeof(typeof(s))] : cgs__buf_as_fmutstr_ref_zero_len(cgs__buf_from_ucarr(cgs__coerce((s), unsigned char*), sizeof(typeof(s))), lenp) \
 )
 
-#define cgs_len(anystr) \
-_Generic(anystr, \
-    char*                : strlen(cgs__coerce_fallback(anystr, char*, "")), \
-    unsigned char*       : strlen((char*) cgs__coerce_fallback(anystr, unsigned char*, "")), \
-    CGS_DStr             : ((void)0, cgs__coerce((anystr), CGS_DStr).len), \
-    CGS_DStr*            : ((void)0, cgs__coerce((anystr), CGS_DStr*)->len), \
-    CGS_StrView          : ((void)0, cgs__coerce((anystr), CGS_StrView).len), \
-    CGS_ZStrView         : ((void)0, cgs__coerce((anystr), CGS_ZStrView).len), \
-    CGS_StrBuf           : ((void)0, cgs__coerce((anystr), CGS_StrBuf).len), \
-    CGS_StrBuf*          : ((void)0, cgs__coerce((anystr), CGS_StrBuf*)->len), \
-    CGS_MutStrRef        : ((void)0, cgs__mutstr_ref_len(cgs__coerce((anystr), CGS_MutStrRef))), \
-    const char*          : strlen(cgs__coerce_fallback(anystr, const char*, "")), \
-    const unsigned char* : strlen((char*) cgs__coerce_fallback(anystr, const unsigned char*, "")), \
-    const CGS_DStr*      : ((void)0, cgs__coerce((anystr), const CGS_DStr*)->len), \
-    const CGS_StrBuf*    : ((void)0, cgs__coerce((anystr), const CGS_StrBuf*)->len) \
+// @ API: cgs_len
+// @ Synopsis:
+//  unsigned cgs_len(anystr_t src);
+// @ Description:
+//  The length of `src`.
+// @ Return:
+// Calls `strlen` if `src` is `[const] [unsigned] char *`. Returns the `len` member otherwise.
+#define cgs_len(anystr)                                                                                       \
+_Generic(anystr,                                                                                              \
+    char*                : (unsigned) strlen(cgs__coerce_fallback(anystr, char*, "")),                        \
+    unsigned char*       : (unsigned) strlen((char*) cgs__coerce_fallback(anystr, unsigned char*, "")),       \
+    CGS_DStr             : ((void)0, cgs__coerce((anystr), CGS_DStr).len),                                    \
+    CGS_DStr*            : ((void)0, cgs__coerce((anystr), CGS_DStr*)->len),                                  \
+    CGS_StrView          : ((void)0, cgs__coerce((anystr), CGS_StrView).len),                                 \
+    CGS_ZStrView         : ((void)0, cgs__coerce((anystr), CGS_ZStrView).len),                                \
+    CGS_StrBuf           : ((void)0, cgs__coerce((anystr), CGS_StrBuf).len),                                  \
+    CGS_StrBuf*          : ((void)0, cgs__coerce((anystr), CGS_StrBuf*)->len),                                \
+    CGS_MutStrRef        : ((void)0, cgs__mutstr_ref_len(cgs__coerce((anystr), CGS_MutStrRef))),              \
+    const char*          : (unsigned) strlen(cgs__coerce_fallback(anystr, const char*, "")),                  \
+    const unsigned char* : (unsigned) strlen((char*) cgs__coerce_fallback(anystr, const unsigned char*, "")), \
+    const CGS_DStr*      : ((void)0, cgs__coerce((anystr), const CGS_DStr*)->len),                            \
+    const CGS_StrBuf*    : ((void)0, cgs__coerce((anystr), const CGS_StrBuf*)->len)                           \
 )
 
 #define cgs__cap_generic_assoc(T, name, arg) \
 typeof(T)*: cgs__##name##_cap,
 
-#define cgs_cap(anystr)                                                       \
-_Generic((typeof(anystr)*)0,                                              \
-    CGS__T_ALL_STRINGS(cgs__cap_generic_assoc, anystr)                        \
-    char(*)[sizeof(anystr)]: cgs__return_as_u32,                              \
-    unsigned char(*)[sizeof(anystr)]: cgs__return_as_u32                      \
-)(_Generic((typeof(anystr)*){},                                           \
+// @ API: cgs_cap
+// @ Synopsis:
+//  unsigned cgs_cap(anystr_t src);
+// @ Description:
+//  The capacity of `src`.
+// @ Return:
+// Calls `strlen` if `src` is `[const] [unsigned] char *`. If `src` is a CGS_StrView/CGS_ZStrView
+// returns its len. Returns the `cap` member otherwise.
+#define cgs_cap(anystr)                                               \
+_Generic((typeof(anystr)*)0,                                          \
+    CGS__T_ALL_STRINGS(cgs__cap_generic_assoc, anystr)                \
+    char(*)[sizeof(anystr)]: cgs__return_as_u32,                      \
+    unsigned char(*)[sizeof(anystr)]: cgs__return_as_u32              \
+)(_Generic((typeof(anystr)*){},                                       \
     char(*)[sizeof(typeof(anystr))]: sizeof(typeof(anystr)),          \
     unsigned char(*)[sizeof(typeof(anystr))]: sizeof(typeof(anystr)), \
-    default: cgs__strv_type_erasure(anystr)                                   \
+    default: cgs__strv_type_erasure(anystr)                           \
 ))
 
 #define cgs__chars_generic_assoc(T, name, arg) \
 T: cgs__##name##_as_cstr,
 
+// @ API: cgs_chars
+// @ Synopsis:
+//  char *cgs_chars(nulstr_t src);
+// @ Description:
+//  Takes a nulstr_t string type and returns its `char*` pointer.
+// @ Return:
+// A pointer to the chars of `src`.
 #define cgs_chars(anystr) \
 _Generic(anystr, \
     CGS__T_NULL_TERMINATED_STRINGS(cgs__chars_generic_assoc, anystr) \
@@ -527,8 +645,8 @@ _Generic(anystr, \
 cgs__strv_equal(cgs__strv_1(anystr1), cgs__strv_1(anystr2))
 
 // @ API: cgs_dup
-// @ Overloads:
-//  1. CGS_DStr cgs_dup(anystr_t src, CGS_Allocator *allocator = cgs_get_default_allocator());
+// @ Synopsis:
+//  CGS_DStr cgs_dup(anystr_t src, CGS_Allocator *allocator = cgs_get_default_allocator());
 // @ Description:
 //  Alias for cgs_dstr_init_from.
 // @ Return:
@@ -538,12 +656,12 @@ cgs_dstr_init_from((anystr_src), __VA_ARGS__)
 
 // @ API:
 //  cgs_copy
-// @ Overloads:
-//   1. CGS_Error cgs_copy(mutstr_t dst, anystr_t src);
+// @ Synopsis:
+//   CGS_Error cgs_copy(mutstr_t dst, anystr_t src);
 // @ Description:
 //   Copies the src string into the dst string.
 // @ Return:
-//   If the dst is fixed and its capacity is smaller than the length of src CGS_DST_TOO_SMALL is returned.
+//   If the dst is fixed and its capacity is smaller than the length of src, CGS_DST_TOO_SMALL is returned.
 //   If the dst is a CGS_DStr and an allocation error occured, that error is returned.
 #define cgs_copy(mutstr_dst, anystr_src) \
 _Generic(mutstr_dst, \
@@ -552,21 +670,63 @@ _Generic(mutstr_dst, \
     default       : cgs__fmutstr_ref_copy(cgs__fmutstr_ref_zero_len(cgs__coerce_not(mutstr_dst, CGS_MutStrRef, CGS_StrBuf*)), cgs__strv_1(anystr_src)) \
 )
 
+// @ API: cgs_putc
+// @ Synopsis:
+//  CGS_Error cgs_putc(CGS_Writer *dst, char c);
+// @ Description:
+//  Writes a char to dst.
+// @ Return
+//  The CGS_Error returned from the writer's callback.
 #define cgs_putc(writer_dst, c) \
 cgs__invoke_writer(cgs_writer_ptr(writer_dst), (CGS_StrView){.chars = &(char){c}, .len = 1})
 
+// @ API: cgs_append
+// @ Synopsis:
+//  CGS_Error cgs_append(CGS_Writer *dst, anystr_t src);
+// @ Description:
+//  Writes a string to dst.
+// @ Return
+//  The CGS_Error returned from the writer's callback.
 #define cgs_append(writer_dst, anystr_src) \
 cgs__invoke_writer(cgs_writer_ptr(writer_dst), cgs__strv_1(anystr_src))
 
+// @ API: cgs_appendln
+// @ Synopsis:
+//  CGS_Error cgs_appendln(CGS_Writer *dst, anystr_t src);
+// @ Description:
+//  Writes a string to dst followed by a newline (two invocations of the writer's callback).
+// @ Return
+//  The CGS_Error returned from the writer's callback.
 #define cgs_appendln(writer_dst, anystr_src) \
 cgs__invoke_writer_ln(cgs_writer_ptr(writer_dst), cgs__strv_1(anystr_src))
 
+// @ API: cgs_fwrite
+// @ Synopsis:
+//  CGS_Error cgs_fwrite(FILE *dst, anystr_t src);
+// @ Description:
+//  Alias for cgs_append, but restricted to `FILE*`.
+// @ Return
+//  The CGS_Error returned from the writer's callback.
 #define cgs_fwrite(stream, anystr_src) \
 cgs_append(_Generic(stream,FILE*:stream), anystr_src)
 
+// @ API: cgs_fwriteln
+// @ Synopsis:
+//  CGS_Error cgs_fwriteln(FILE *dst, anystr_t src);
+// @ Description:
+//  Alias for cgs_appendln, but restricted to `FILE*`.
+// @ Return
+//  The CGS_Error returned from the writer's callback.
 #define cgs_fwriteln(stream, anystr_src) \
 cgs_appendln(_Generic(stream,FILE*:stream), anystr_src)
 
+// @ API: cgs_write
+// @ Synopsis:
+//  CGS_Error cgs_write(anystr_t src);
+// @ Description:
+//  Alias for cgs_appendln, but restricted to `FILE*`.
+// @ Return
+//  The CGS_Error returned from the writer's callback.
 #define cgs_write(anystr_src) \
 cgs_fwrite(stdout, anystr_src)
 
@@ -684,13 +844,15 @@ _Generic(mutstr_dst, \
 cgs__next_token(strv_ptr, cgs__strv_1(delim_set))
 
 // @ API: cgs_skip
-// @ Overloads:
+// @ Synopsis:
 //  1. CGS_StrView cgs_skip(anystr_t src, char delim);
 //  2. void cgs_skip(CGS_StrView *walk, char delim);
 // @ Description:
-// Skips leading instances of `delim` in `src`.
+//  1. Skips leading instances of `delim` in `src`.
+//  2. Skips leading instances of `delim` in `*walk`.
 // @ Return:
-// A view of `src` after all leading `delim`s have been skipped.
+//  1. A CGS_StrView of `src` after all leading `delim`s have been skipped.
+//  2. none.
 #define cgs_skip(anystr_src, delim) \
 _Generic(anystr_src, \
     CGS_StrView *: cgs__skip_walk(cgs__coerce(anystr_src, CGS_StrView*), delim), \
@@ -972,8 +1134,8 @@ cgs__dstr_init((cap), cgs_get_default_allocator())
 cgs__dstr_init((cap), (allocator))
 
 // @ API: cgs_dstr_init_from
-// @ Overloads:
-//  1. CGS_DStr cgs_dstr_init_from(anystr_t src, CGS_Allocator *allocator = cgs_get_default_allocator());
+// @ Synopsis:
+//  CGS_DStr cgs_dstr_init_from(anystr_t src, CGS_Allocator *allocator = cgs_get_default_allocator());
 // @ Description:
 //  returns a new CGS_DStr using the provided allocator,
 //  or the default allocator if none provided.
