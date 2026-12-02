@@ -675,7 +675,7 @@ _Generic(mutstr_dst, \
 //  CGS_Error cgs_putc(CGS_Writer *dst, char c);
 // @ Description:
 //  Writes a char to dst.
-// @ Return
+// @ Return:
 //  The CGS_Error returned from the writer's callback.
 #define cgs_putc(writer_dst, c) \
 cgs__invoke_writer(cgs_writer_ptr(writer_dst), (CGS_StrView){.chars = &(char){c}, .len = 1})
@@ -685,7 +685,7 @@ cgs__invoke_writer(cgs_writer_ptr(writer_dst), (CGS_StrView){.chars = &(char){c}
 //  CGS_Error cgs_append(CGS_Writer *dst, anystr_t src);
 // @ Description:
 //  Writes a string to dst.
-// @ Return
+// @ Return:
 //  The CGS_Error returned from the writer's callback.
 #define cgs_append(writer_dst, anystr_src) \
 cgs__invoke_writer(cgs_writer_ptr(writer_dst), cgs__strv_1(anystr_src))
@@ -695,7 +695,7 @@ cgs__invoke_writer(cgs_writer_ptr(writer_dst), cgs__strv_1(anystr_src))
 //  CGS_Error cgs_appendln(CGS_Writer *dst, anystr_t src);
 // @ Description:
 //  Writes a string to dst followed by a newline (two invocations of the writer's callback).
-// @ Return
+// @ Return:
 //  The CGS_Error returned from the writer's callback.
 #define cgs_appendln(writer_dst, anystr_src) \
 cgs__invoke_writer_ln(cgs_writer_ptr(writer_dst), cgs__strv_1(anystr_src))
@@ -705,7 +705,7 @@ cgs__invoke_writer_ln(cgs_writer_ptr(writer_dst), cgs__strv_1(anystr_src))
 //  CGS_Error cgs_fwrite(FILE *dst, anystr_t src);
 // @ Description:
 //  Alias for cgs_append, but restricted to `FILE*`.
-// @ Return
+// @ Return:
 //  The CGS_Error returned from the writer's callback.
 #define cgs_fwrite(stream, anystr_src) \
 cgs_append(_Generic(stream,FILE*:stream), anystr_src)
@@ -715,7 +715,7 @@ cgs_append(_Generic(stream,FILE*:stream), anystr_src)
 //  CGS_Error cgs_fwriteln(FILE *dst, anystr_t src);
 // @ Description:
 //  Alias for cgs_appendln, but restricted to `FILE*`.
-// @ Return
+// @ Return:
 //  The CGS_Error returned from the writer's callback.
 #define cgs_fwriteln(stream, anystr_src) \
 cgs_appendln(_Generic(stream,FILE*:stream), anystr_src)
@@ -724,12 +724,19 @@ cgs_appendln(_Generic(stream,FILE*:stream), anystr_src)
 // @ Synopsis:
 //  CGS_Error cgs_write(anystr_t src);
 // @ Description:
-//  Alias for cgs_appendln, but restricted to `FILE*`.
-// @ Return
+//  Same as calling cgs_fwrite on stdout.
+// @ Return:
 //  The CGS_Error returned from the writer's callback.
 #define cgs_write(anystr_src) \
 cgs_fwrite(stdout, anystr_src)
 
+// @ API: cgs_writeln
+// @ Synopsis:
+//  CGS_Error cgs_writeln(anystr_t src);
+// @ Description:
+//  Same as calling cgs_fwriteln on stdout.
+// @ Return:
+//  The CGS_Error returned from the writer's callback.
 #define cgs_writeln(anystr_src) \
 cgs_fwriteln(stdout, anystr_src)
 
