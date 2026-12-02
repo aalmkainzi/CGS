@@ -30,4 +30,4 @@
 - <a href="#CGS_ChainWriter">`CGS_ChainWriter*`</a>
 - <a href="#CGS_CustomWriter">`CGS_CustomWriter*`</a>
 
-## API Reference
+### API Reference

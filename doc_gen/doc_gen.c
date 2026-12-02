@@ -2,6 +2,8 @@
 #include <assert.h>
 #include <ctype.h>
 
+// TODO the Description and Return should be a numbered list
+
 #define non_newline_whitespace " \f\r\t\v"
 #define whitespace non_newline_whitespace "\n"
 #define ident_charset "_0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -165,6 +167,8 @@ int main()
         err |= parse_err;
         it = it->next;
     }
+
+    cgs_putc(&doc, '\n');
 
     API *api = api_head;
     while (api)
