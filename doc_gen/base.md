@@ -1,4 +1,4 @@
-### Types
+# Types
 
 <a id="mutstr_t">`mutstr_t`</a>: Refers to mutable string type. Can be any of:
 
@@ -42,13 +42,3 @@
 - <a href="#CGS_ChainWriter">`CGS_ChainWriter*`</a>
 - <a href="#CGS_CustomWriter">`CGS_CustomWriter*`</a>
 
-<a id="CGS_StrView">`CGS_StrView`</a>: A view into another string, defined as:
-```c
-typedef struct CGS_StrView
-{
-    const char *chars;
-    unsigned int len;
-} CGS_StrView;
-```
-
-### API Reference

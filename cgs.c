@@ -1082,17 +1082,17 @@ CGS_API CGS_StrViewArray cgs__strv_arr_from(const CGS_StrView *carr, unsigned in
     };
 }
 
-CGS_API CGS_Error cgs__strv_split_iter(CGS_StrView str, CGS_StrView delim, bool (*cb)(CGS_StrView found, void *ctx), void *ctx)
+CGS_API CGS_Error cgs__strv_split_iter(CGS_StrView str, CGS_StrView delim, bool (*cb)(CGS_StrView found, void *arg), void *arg)
 {
     if (delim.len > str.len || str.len == 0)
     {
-        return !cb(str, ctx) ? (CGS_Error) {CGS_CALLBACK_EXIT} : (CGS_Error) {CGS_OK};
+        return !cb(str, arg) ? (CGS_Error) {CGS_CALLBACK_EXIT} : (CGS_Error) {CGS_OK};
     }
     else if (delim.len == 0)
     {
         for (unsigned int i = 0; i < str.len; i++)
         {
-            if (!cb(cgs__strv_strv3(str, i, i + 1), ctx))
+            if (!cb(cgs__strv_strv3(str, i, i + 1), arg))
             {
                 return (CGS_Error) {CGS_CALLBACK_EXIT};
             }
@@ -1109,7 +1109,7 @@ CGS_API CGS_Error cgs__strv_split_iter(CGS_StrView str, CGS_StrView delim, bool 
             if (cgs__strv_starts_with(rem, delim))
             {
                 CGS_StrView sub = cgs__strv_strv3(str, prev, i);
-                if (!cb(sub, ctx))
+                if (!cb(sub, arg))
                 {
                     return (CGS_Error) {CGS_CALLBACK_EXIT};
                 }
@@ -1122,7 +1122,7 @@ CGS_API CGS_Error cgs__strv_split_iter(CGS_StrView str, CGS_StrView delim, bool 
             }
         }
 
-        if (!cb(cgs__strv_strv3(str, prev, str.len), ctx))
+        if (!cb(cgs__strv_strv3(str, prev, str.len), arg))
         {
             return (CGS_Error) {CGS_CALLBACK_EXIT};
         }
@@ -1177,13 +1177,13 @@ CGS_API void cgs__split_foreach_next(CGS__SplitForeachIter *iter)
         iter->next_done = true;
 }
 
-CGS_PRIVATE bool cgs__combine_views_into_array(CGS_StrView str, void *ctx)
+CGS_PRIVATE bool cgs__combine_views_into_array(CGS_StrView str, void *arg)
 {
     struct
     {
         CGS_Allocator *allocator;
         CGS_StrViewArray array;
-    } *tctx = ctx;
+    } *tctx = arg;
 
     CGS_StrViewArray *array  = &tctx->array;
     CGS_Allocator *allocator = tctx->allocator;
@@ -1492,12 +1492,12 @@ CGS_API CGS_Error cgs__mutstr_ref_replace_range(CGS_MutStrRef str, unsigned int 
     };
 }
 
-CGS_API CGS_Result(int) cgs__fmutstr_ref_replace(CGS__FixedMutStrRef str, CGS_StrView target, CGS_StrView replacement)
+CGS_API CGS_Result(unsigned) cgs__fmutstr_ref_replace(CGS__FixedMutStrRef str, CGS_StrView target, CGS_StrView replacement)
 {
     CGS_StrView as_strv = cgs__strv_fmutstr_ref2(str, 0);
     if (cgs__is_strv_within(as_strv, target) || cgs__is_strv_within(as_strv, replacement))
     {
-        return (CGS_Result(int)) {.val = 0, .err = {CGS_ALIASING_NOT_SUPPORTED}};
+        return (CGS_Result(unsigned)) {.val = 0, .err = {CGS_ALIASING_NOT_SUPPORTED}};
     }
 
     CGS_Error err     = {CGS_OK};
@@ -1609,15 +1609,15 @@ CGS_API CGS_Result(int) cgs__fmutstr_ref_replace(CGS__FixedMutStrRef str, CGS_St
 out:
     if (replace_count == 0 && err.ec == CGS_OK)
         err.ec = CGS_NOT_FOUND;
-    return (CGS_Result(int)) {.val = replace_count, .err = err};
+    return (CGS_Result(unsigned)) {.val = replace_count, .err = err};
 }
 
-CGS_API CGS_Result(int) cgs__dstr_replace(CGS_DStr *dstr, CGS_StrView target, CGS_StrView replacement)
+CGS_API CGS_Result(unsigned) cgs__dstr_replace(CGS_DStr *dstr, CGS_StrView target, CGS_StrView replacement)
 {
     CGS_StrView as_strv = cgs__strv_dstr_ptr2(dstr, 0);
     if (cgs__is_strv_within(as_strv, target) || cgs__is_strv_within(as_strv, replacement))
     {
-        return (CGS_Result(int)) {.val = 0, .err = {CGS_ALIASING_NOT_SUPPORTED}};
+        return (CGS_Result(unsigned)) {.val = 0, .err = {CGS_ALIASING_NOT_SUPPORTED}};
     }
 
     CGS_Error err     = {CGS_OK};
@@ -1722,10 +1722,10 @@ CGS_API CGS_Result(int) cgs__dstr_replace(CGS_DStr *dstr, CGS_StrView target, CG
 out:
     if (replace_count == 0 && err.ec == CGS_OK)
         err.ec = CGS_NOT_FOUND;
-    return (CGS_Result(int)) {.val = replace_count, .err = err};
+    return (CGS_Result(unsigned)) {.val = replace_count, .err = err};
 }
 
-CGS_API CGS_Result(int) cgs__mutstr_ref_replace(CGS_MutStrRef str, CGS_StrView target, CGS_StrView replacement)
+CGS_API CGS_Result(unsigned) cgs__mutstr_ref_replace(CGS_MutStrRef str, CGS_StrView target, CGS_StrView replacement)
 {
     switch (str.ty)
     {
