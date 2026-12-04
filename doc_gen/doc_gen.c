@@ -37,7 +37,7 @@ typedef struct Overload
 
 typedef struct Example
 {
-    CGS_StrView code;
+    CGS_DStr code;
     struct Example *next;
 } Example;
 
@@ -80,6 +80,8 @@ typedef struct Word
 static bool expect_next_(CGS_StrView *base, CGS_StrView expect);
 static API *parse_api(CGS_StrView src);
 static Type *parse_type(CGS_StrView src);
+void parse_examples(Example **next_example, CGS_StrView *walk);
+
 void collect_to_parse_blocks(ToParse **next_node, CGS_StrView base, const char *identifying_word);
 
 static void free_apis(API *api);
@@ -217,12 +219,12 @@ static Overload parse_func(CGS_StrView *walk, API *api)
 
 static void free_apis(API *api)
 {
-    free_list(api, auto tmp_n = _n; free_list(tmp_n->overloads); free_list(tmp_n->examples););
+    free_list(api, auto tmp_n = _n; free_list(tmp_n->overloads); free_list(tmp_n->examples, cgs_dstr_deinit(&_n->code);););
 }
 
 static void free_types(Type *type)
 {
-    free_list(type, auto tmp_n = _n; free_list(tmp_n->examples););
+    free_list(type, auto tmp_n = _n; free_list(tmp_n->examples, cgs_dstr_deinit(&_n->code);););
 }
 
 static API *parse_api(CGS_StrView src)
@@ -381,7 +383,7 @@ static API *parse_api(CGS_StrView src)
                     return NULL;
                 }
                 cgs_advance(&walk, return_found.val);
-                cgs_skip_any(&walk, whitespace);
+                // cgs_skip_any(&walk, whitespace);
 
                 api->one_ret = api->n_overloads <= 1 || walk.chars[0] != '1';
 
@@ -435,7 +437,7 @@ static API *parse_api(CGS_StrView src)
                         next_boundary = (CGS_Result(unsigned)) {.val = walk.len};
                         stage         = DONE_STAGE;
                     }
-                    o->ret = walk;
+                    o->ret = cgs_strv(walk, 0, next_boundary.val);
                     cgs_advance(&walk, next_boundary.val);
                 }
             }
@@ -443,35 +445,7 @@ static API *parse_api(CGS_StrView src)
 
             case EXAMPLES_STAGE:
             {
-                auto eg_found = cgs_starts_with_tokens(walk, whitespace, "@", "Examples", ":");
-                if (eg_found.err.ec != CGS_OK)
-                {
-                    cgs_fprintfln(stderr, "error finding `@ Examples:`: %?", eg_found.err);
-                    cgs_fwriteln(stderr, cgs_strv(walk, 0, cgs_find(walk, '\n').val));
-                    return NULL;
-                }
-                cgs_advance(&walk, eg_found.val);
-                cgs_skip_any(&walk, whitespace);
-
-                Example **next_example = &api->examples;
-                int i                  = '1';
-                while (walk.chars[0] == i)
-                {
-                    i++;
-                    cgs_advance(&walk, 1);
-                    if (!cgs_starts_with(walk, ".\n"))
-                        return NULL;
-                    cgs_advance(&walk, 2);
-                    auto next_boundary = cgs_find(walk, cgs_strv(((char[]) {i, '.', '\n', 0})));
-                    if (next_boundary.err.ec == CGS_NOT_FOUND)
-                    {
-                        next_boundary = (CGS_Result(unsigned)) {.val = walk.len};
-                    }
-                    *next_example         = calloc(1, sizeof(Example));
-                    (*next_example)->code = cgs_strv(walk, 0, next_boundary.val);
-                    next_example          = &(*next_example)->next;
-                    cgs_advance(&walk, next_boundary.val);
-                }
+                parse_examples(&api->examples, &walk);
 
                 assert(walk.len == 0);
                 stage = DONE_STAGE;
@@ -528,42 +502,81 @@ static Type *parse_type(CGS_StrView src)
 
     if (has_examples)
     {
-        CGS_Result(unsigned) eg_found;
-        if ((eg_found = cgs_starts_with_tokens(walk, whitespace, "@", "Examples", ":")).err.ec != CGS_OK)
-        {
-            cgs_fprintfln(stderr, "expected '@ Examples:'");
-            return NULL;
-        }
-        cgs_advance(&walk, eg_found.val);
-        cgs_skip_any(&walk, whitespace);
-
-        Example **next_example = &type->examples;
-
-        int i = '1';
-        while (walk.chars[0] == i)
-        {
-            cgs_advance(&walk, 1);
-            if (!cgs_starts_with(walk, ".\n"))
-                return NULL;
-            cgs_advance(&walk, 2);
-            i++;
-            auto next_boundary = cgs_find(walk, ((char[]) {i, '.', '\n', 0}));
-            if (next_boundary.err.ec == CGS_NOT_FOUND)
-            {
-                next_boundary = (CGS_Result(unsigned)) {.val = walk.len};
-            }
-
-            *next_example         = calloc(1, sizeof(Example));
-            (*next_example)->code = cgs_strv(walk, 0, next_boundary.val);
-            next_example          = &(*next_example)->next;
-
-            cgs_advance(&walk, next_boundary.val);
-        }
+        parse_examples(&type->examples, &walk);
     }
 
     assert(walk.len == 0);
 
     return type;
+}
+
+void parse_examples(Example **next_example, CGS_StrView *walk)
+{
+    CGS_Result(unsigned) eg_found;
+    if ((eg_found = cgs_starts_with_tokens(*walk, whitespace, "@", "Examples", ":")).err.ec != CGS_OK)
+    {
+        cgs_fprintfln(stderr, "expected '@ Examples:'");
+        return;
+    }
+    cgs_advance(walk, eg_found.val);
+    cgs_skip_any(walk, whitespace);
+
+    int leading_spaces = 0;
+    int i = '1';
+    while (walk->chars[0] == i)
+    {
+        cgs_advance(walk, 1);
+        if (!cgs_starts_with(*walk, ".\n"))
+        {
+            cgs_fprintf(stderr, "Example not starting with %?.", i);
+            return;
+        }
+        cgs_advance(walk, 2);
+        i++;
+
+        auto next_boundary = cgs_find(*walk, ((char[]) {i, '.', '\n', 0}));
+        unsigned int last_newline_of_example = next_boundary.val;
+        if (next_boundary.err.ec == CGS_NOT_FOUND)
+        {
+            last_newline_of_example = walk->len - 1;
+            next_boundary = (CGS_Result(unsigned)) {.val = walk->len}; // TODO `walk->len - 1` to not include `\n`?
+        }
+        else
+        {
+            while (walk->chars[last_newline_of_example] != '\n')
+            {
+                last_newline_of_example--;
+            }
+        }
+
+        bool first = true;
+        int leading_spaces = 0;
+        CGS_StrView example_code = cgs_strv(*walk, 0, last_newline_of_example);
+        CGS_DStr trimmed_example_code = cgs_dstr_init();
+        cgs_split_foreach(example_code, "\n", line)
+        {
+            CGS_StrView leading_spaces_view = cgs_spn(line, " ");
+            if (first)
+            {
+                leading_spaces = leading_spaces_view.len;
+                first = false;
+            }
+            if (leading_spaces_view.len < leading_spaces)
+            {
+                cgs_fprintf(stderr, "non space character appears in leading spaces section of example");
+                return;
+            }
+            cgs_advance(&line, leading_spaces);
+            cgs_appendln(&trimmed_example_code, line);
+
+        }
+
+        *next_example         = calloc(1, sizeof(Example));
+        (*next_example)->code = trimmed_example_code;
+        next_example          = &(*next_example)->next;
+
+        cgs_advance(walk, next_boundary.val);
+    }
 }
 
 static bool expect_next_(CGS_StrView *base, CGS_StrView expect)
@@ -626,6 +639,17 @@ static void write_words(CGS_Writer *dst, CGS_StrView s)
             if (word.s.chars[word.s.len] == '*')
             {
                 word.s.len += 1; // include the * in the word (its probably a pointer type)
+            }
+            if (word.s.chars[word.s.len] == '[' && word.s.chars[word.s.len + 1] == ']')
+            {
+                word.s.len += 2; // include []
+            }
+
+            if (word.s.chars[word.s.len] == '(')
+            {
+                auto close_found = cgs_find(word.s.chars + word.s.len, ')');
+                if (close_found.err.ec == CGS_OK)
+                    word.s.len += close_found.val + 1;
             }
 
             cgs_append_tostr(dst, word);
@@ -800,11 +824,16 @@ static CGS_Error stringify_word(CGS_Writer *dst, Word word, CGS_StrView fmt_arg)
         cgs_advance(&ref_id, strlen("const "));
     if (cgs_ends_with(ref_id, '*'))
         ref_id.len -= 1;
+    if (cgs_ends_with(ref_id, "[]"))
+        ref_id.len -= 2;
+
+    CGS_StrView ref_id_word = cgs_spn(ref_id, ident_charset);
+    if (ref_id_word.chars[ref_id_word.len] == '(')
+        ref_id = ref_id_word;
 
     if (cgs_starts_with(word.s, "CGS_Result"))
-    {
         ref_id = cgs_strv("CGS_Result");
-    }
+
 
     if (type_exists(ref_id) || api_exists(ref_id))
         return cgs_appendf(dst, "<a href=\"#%?\">`%?`</a>", ref_id, word.s);
@@ -812,12 +841,12 @@ static CGS_Error stringify_word(CGS_Writer *dst, Word word, CGS_StrView fmt_arg)
         (cgs_starts_with_tokens(ref_id, non_newline_whitespace, "unsigned", " ").err.ec == CGS_OK))
         return cgs_appendf(dst, "`%?`", word.s); // here
 
-#define is_word_a_cgs_error(e) else if (cgs_equal(word.s, STRLIT(CGS_##e))) to_tick = true;
+#define is_word_a_cgs_error(e) else if (cgs_equal(ref_id, STRLIT(CGS_##e))) to_tick = true;
 
     bool to_tick = false;
 
-    if (0)
-        ;
+    if (cgs_equal(ref_id, "FILE"))
+        to_tick = true;
     CGS__ERROR_NAMES(is_word_a_cgs_error)
 
     if (to_tick)

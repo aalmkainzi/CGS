@@ -1276,7 +1276,7 @@ CGS_API CGS_Result(CGS_StrView) cgs__next_token(CGS_StrView *base, CGS_StrView d
     base->chars += tok.len;
     base->len -= tok.len;
 
-    return (CGS_Result(CGS_StrView)) {.err = {CGS_OK}, .val = tok};
+    return (CGS_Result(CGS_StrView)) {.val = tok};
 }
 
 CGS__NODISCARD("discarding the skipped view")
