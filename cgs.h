@@ -2024,7 +2024,7 @@ CGS__FLOATING_FMT_LAST_GENERIC_ASSOC(ty, extra),
     ) \
 )
 
-// @ Type: cgs_nfmt_t(T, fmt_char)
+// @ Type: cgs_nfmt_t
 // @ Description:
 //  Refers to the type returned by cgs_nfmt for a number of type T and the conversion character
 //  `fmt_char`. The conversion character is part of the type, so `fmt_char` must be a
