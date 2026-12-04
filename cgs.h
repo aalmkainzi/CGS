@@ -1754,8 +1754,8 @@ CGS__FOREACH(cgs__tostr_each, __VA_ARGS__); \
 // @ Synopsis:
 //  void cgs_append_tostr_many(writer_t dst, ...T);
 // @ Description:
-//  For each argument in order, invokes the to_str registered for its type, appending to `dst`.
-//  Each argument can be of any type T that has a registered to_str.
+//  For each argument in order, invokes the tostr registered for its type, appending to `dst`.
+//  Each argument can be of any type T that has a registered tostr.
 // @ Return:
 //  none.
 #define cgs_append_tostr_many(writer_dst, ...) \
@@ -1770,8 +1770,8 @@ do \
 // @ Synopsis:
 //  void cgs_tostr_many(mutstr_t dst, ...T);
 // @ Description:
-//  Clears `dst`. For each argument in order, invokes the to_str registered for its type,
-//  appending to `dst`. Each argument can be of any type T that has a registered to_str.
+//  Clears `dst`. For each argument in order, invokes the tostr registered for its type,
+//  appending to `dst`. Each argument can be of any type T that has a registered tostr.
 // @ Return:
 //  none.
 #define cgs_tostr_many(mutstr_dst, ...) \
@@ -2007,13 +2007,13 @@ CGS__FLOATING_FMT_LAST_GENERIC_ASSOC(ty, extra),
 //  1. cgs_nfmt_t(T, fmt_char) cgs_nfmt(T num, constexpr char fmt_char);
 //  2. cgs_nfmt_t(F, fmt_char) cgs_nfmt(F num, constexpr char fmt_char, int precision);
 // @ Description:
-//  1. Wraps `num` so that its to_str formats it according to `fmt_char`. For integers, `fmt_char`
+//  1. Wraps `num` so that its tostr formats it according to `fmt_char`. For integers, `fmt_char`
 //  is one of 'd', 'x', 'X', 'o' or 'b'. For float and double, it is one of 'f', 'F', 'e', 'E',
 //  'g', 'G', 'a' or 'A'.
 //  2. Same as (1), but only for float and double, using `precision`.
 // @ Return:
 //  An object holding the number and, for float and double, the precision. The conversion
-//  character is part of its type. It can be passed wherever a type with a to_str is accepted.
+//  character is part of its type. It can be passed wherever a type with a tostr is accepted.
 #define cgs_nfmt(x, fmt_chr, ...) \
 ( \
     cgs__static_assertx( (CGS__IS_FLOATING(x) && (fmt_chr == 'f' || fmt_chr == 'g' || fmt_chr == 'e' || fmt_chr == 'a' || fmt_chr == 'F' || fmt_chr == 'G' || fmt_chr == 'E' || fmt_chr == 'A')  ) || (CGS__IS_INTEGER(x) && (fmt_chr == 'd' || fmt_chr == 'x' || fmt_chr == 'o' || fmt_chr == 'b' || fmt_chr == 'X')), "Incorrect formatting char for the type"), \
@@ -2037,13 +2037,13 @@ typeof(cgs_nfmt((ty)0, fmt_chr))
 //  1. CGS_ArrayFmt cgs_arrfmt(T *array, unsigned int nb);
 //  2. CGS_ArrayFmt cgs_arrfmt(T *array, unsigned int nb, anystr_t open, anystr_t close, anystr_t separator, anystr_t trailing_separator = "");
 // @ Description:
-//  1. Wraps the first `nb` elements of `array` so that its to_str formats them using the to_str
+//  1. Wraps the first `nb` elements of `array` so that its tostr formats them using the tostr
 //     of T. The output is enclosed in `"{"` and `"}"`, with `", "` between elements.
 //  2. Same as (1), but uses `open`, `close` and `separator`. `trailing_separator` is written
 //     after the last element, before `close`.
 // @ Return:
 //  A CGS_ArrayFmt. Neither the elements nor the strings are copied, so it is valid only as long
-//  as they are. It can be passed wherever a type with a to_str is accepted.
+//  as they are. It can be passed wherever a type with a tostr is accepted.
 #define cgs_arrfmt(array, nb, ...) \
 CGS__IF_EMPTY(cgs__arrfmt_, __VA_ARGS__) \
 __VA_OPT__(cgs__arrfmt_2) \
@@ -2077,11 +2077,11 @@ __VA_OPT__(cgs__arrfmt_2) \
 // @ Synopsis:
 //  CGS__AlignFmt cgs_alignfmt(T obj, align_mode, unsigned int width, char fill_char = ' ');
 // @ Description:
-//  Wraps `obj` so that its to_str formats it using the to_str of T, aligned within a field of
+//  Wraps `obj` so that its tostr formats it using the tostr of T, aligned within a field of
 //  `width` characters and padded with `fill_char`. `align_mode` must be one of: LEFT, RIGHT or
 //  CENTER.
 // @ Return:
-//  An object with a registered to_str. It holds a pointer to a local copy of `obj`, so it is
+//  An object with a registered tostr. It holds a pointer to a local copy of `obj`, so it is
 //  valid only until the end of the current scope.
 #define cgs_alignfmt(obj_, align_mode_, width_, ...) \
 ((CGS__AlignFmt){ \
@@ -2096,9 +2096,9 @@ __VA_OPT__(cgs__arrfmt_2) \
 // @ Synopsis:
 //  CGS__RepeatFmt cgs_repeatfmt(T obj, unsigned int n);
 // @ Description:
-//  Wraps `obj` so that its to_str formats it `n` times in a row using the to_str of T.
+//  Wraps `obj` so that its tostr formats it `n` times in a row using the tostr of T.
 // @ Return:
-//  An object with a registered to_str. It holds a pointer to a local copy of `obj`, so it is
+//  An object with a registered tostr. It holds a pointer to a local copy of `obj`, so it is
 //  valid only until the end of the current scope.
 #define cgs_repeatfmt(obj_, n_) \
 ((CGS__RepeatFmt){ \
@@ -2306,23 +2306,57 @@ _Generic((ty){}, \
     CGS__TOSTR_P_FUNCS_GENERIC_ASSOCIATIONS \
 )
 
-// TODO rename this to `cgs_to_str`
-// TODO optimization idea, check if whether dst is a string type, and src is a default tostr type, if so, then call an optimized tostr function that writes directly to buffer
+// @ API: cgs_tostr
+// @ Synopsis:
+//  CGS_Error cgs_tostr(mutstr_t dst, T src);
+// @ Description:
+//  Clears `dst`, then invokes the tostr registered for the type of `src`, appending to `dst`.
+// @ Return:
+//  The CGS_Error returned by the tostr of `src`.
 #define cgs_tostr(dst, src) \
 cgs__get_tostr_func(typeof(src))(cgs_writer_ptr(cgs__clear_and_return(cgs_mutstr_ref(dst))), (src), (CGS_StrView){})
 
+// @ API: cgs_append_tostr
+// @ Synopsis:
+//  CGS_Error cgs_append_tostr(writer_t dst, T src);
+// @ Description:
+//  Invokes the tostr registered for the type of `src`, appending to `dst`.
+// @ Return:
+//  The CGS_Error returned by the tostr of `src`.
 #define cgs_append_tostr(dst, src) \
 cgs__get_tostr_func(typeof(src))(cgs_writer_ptr(dst), (src), (CGS_StrView){})
 
+// @ API: cgs_appendln_tostr
+// @ Synopsis:
+//  CGS_Error cgs_appendln_tostr(writer_t dst, T src);
+// @ Description:
+//  Invokes the tostr registered for the type of `src`, appending to `dst`, then appends '\n'.
+// @ Return:
+//  The CGS_Error returned by the tostr of `src`.
 #define cgs_appendln_tostr(dst, src) \
 cgs__invoke_appendln_tostr(cgs_writer_ptr(dst), cgs__as_ptr(src), cgs__get_tostr_p_func(typeof(src)))
 
+// @ API: cgs_has_tostr
+// @ Synopsis:
+//  bool cgs_has_tostr(typename T);
+// @ Description:
+//  Checks whether a tostr is registered for the type T.
+// @ Return:
+//  true if T has a registered tostr, otherwise false.
 #define cgs_has_tostr(ty) \
 (!cgs__has_type(cgs__get_tostr_func_with_default(typeof(ty)), cgs__tostr_fail))
 
 #define cgs_tostr_p(dst, srcp) \
 cgs__get_tostr_p_func(typeof(*(srcp)))(cgs_writer_ptr(dst), (srcp), (CGS_StrView){})
 
+// @ API: cgs_tostr_len
+// @ Synopsis:
+//  unsigned int cgs_tostr_len(T src);
+// @ Description:
+//  Invokes the tostr registered for the type of `src` to measure its output, without writing
+//  it anywhere.
+// @ Return:
+//  The length that would have been written.
 #define cgs_tostr_len(src) \
 cgs__invoke_tostr_len((CGS_Error(*)(CGS_Writer*,const void*, CGS_StrView)) cgs__get_tostr_p_func(typeof(src)), &(typeof(src)[]){src}[0])
 
