@@ -21,61 +21,13 @@
         }                        \
     } while (0)
 
-// TODO should not really do this. Instead, parse '@ Type's and use those
-#define TYPE_KIND_LIST(X, arg) \
-    X(anystr_t, arg)           \
-    X(mutstr_t, arg)           \
-    X(nulstr_t, arg)           \
-    X(CGS_StrView, arg)        \
-    X(CGS_StrBuf, arg)         \
-    X(CGS_DStr, arg)           \
-    X(CGS_MutStrRef, arg)      \
-    X(CGS_Allocator, arg)      \
-    X(CGS_Error, arg)          \
-    X(CGS_Writer, arg)         \
-    X(CGS_ChainWriter, arg)    \
-    X(CGS_LenWriter, arg)      \
-    X(CGS_Result, arg)         \
-    X(CGS_StrViewArray, arg)
-
 #define TYPE_KIND_ENUM_VARIANT(T, arg) TYPE_KIND_##T,
-
-typedef enum TypeKind : unsigned char
-{
-    TYPE_KIND_LIST(TYPE_KIND_ENUM_VARIANT, ignore)
-
-    TYPE_KIND_OTHER,
-    TYPE_KIND_COUNT,
-} TypeKind;
-
-typedef struct Type
-{
-    TypeKind kind;
-    TypeKind of; // for CGS_Result. If we ever decide to use CGS_Tuple, we may need a more robust system
-
-    bool ptr;
-    CGS_StrView view;
-} Type;
 
 #undef TYPE_KIND_ENUM_VARIANT
 
-typedef struct Arg Arg;
-
 typedef struct Overload
 {
-    Type return_type;
-    CGS_StrView name;
-
-    struct Arg
-    {
-        Type type;
-        CGS_StrView name;
-
-        bool is_default_arg;
-        CGS_StrView rhs;
-
-        Arg *next;
-    } *arg;
+    CGS_StrView decl;
 
     CGS_StrView desc;
     CGS_StrView ret;
@@ -104,13 +56,13 @@ typedef struct API
     struct API *next;
 } API;
 
-typedef struct TypeAPI
+typedef struct Type
 {
     CGS_StrView name;
     CGS_StrView desc;
     Example *examples;
-    struct TypeAPI *next;
-} TypeAPI;
+    struct Type *next;
+} Type;
 
 typedef struct ToParse
 {
@@ -127,13 +79,15 @@ typedef struct Word
 
 static bool expect_next_(CGS_StrView *base, CGS_StrView expect);
 static API *parse_api(CGS_StrView src);
-static TypeAPI *parse_type_api(CGS_StrView src);
+static Type *parse_type(CGS_StrView src);
+void collect_to_parse_blocks(ToParse **next_node, CGS_StrView base, const char *identifying_word);
 
-static void free_api(API *api);
+static void free_apis(API *api);
+static void free_types(Type *t);
 
 static CGS_Error stringify_function(CGS_Writer *dst, Overload func, CGS_StrView fmt_arg);
 static CGS_Error stringify_api(CGS_Writer *dst, API api, CGS_StrView fmt_arg);
-static CGS_Error stringify_type(CGS_Writer *dst, TypeAPI type, CGS_StrView fmt_arg);
+static CGS_Error stringify_type(CGS_Writer *dst, Type type, CGS_StrView fmt_arg);
 static CGS_Error stringify_word(CGS_Writer *dst, Word word, CGS_StrView fmt_arg);
 
 #define ADD_TOSTR (Overload, stringify_function)
@@ -145,53 +99,17 @@ static CGS_Error stringify_word(CGS_Writer *dst, Word word, CGS_StrView fmt_arg)
 #define ADD_TOSTR (Word, stringify_word)
 #include "cgs.h"
 
-#define ADD_TOSTR (TypeAPI, stringify_type)
+#define ADD_TOSTR (Type, stringify_type)
 #include "cgs.h"
 
-#define collect_to_parse_blocks(next_node, base, identifying_word)                                                                \
-    do                                                                                                                            \
-    {                                                                                                                             \
-        CGS_StrView walk = cgs_strv(base);                                                                                        \
-        CGS_Result(CGS_StrView) found;                                                                                            \
-        bool first = true; \
-        int leading_spaces = 0; \
-        while ((found = cgs_find_tokens(walk, non_newline_whitespace, "//", "@", identifying_word, ":")), found.err.ec == CGS_OK) \
-        {                                                                                                                         \
-            walk = cgs_strv(walk, found.val.chars - walk.chars);                                                                  \
-                                                                                                                                  \
-            CGS_DStr comment_block = cgs_dstr_init();                                                                             \
-                                                                                                                                  \
-            while (cgs_starts_with(walk, "//"))                                                                                   \
-            {                                                                                                                     \
-                CGS_StrView line = cgs_strv(walk, 2, cgs_find(walk, '\n').val + 1);                                               \
-                if (first) \
-                { \
-                    first = false; \
-                    leading_spaces = cgs_spn(walk, " ").len; \
-                } \
-                else \
-                { \
-                    auto leading = cgs_spn(cgs_strv(walk, 0, leading_spaces), " "); \
-                    if (leading.len < leading_spaces) \
-                        cgs_fprintfln(stderr, "line missing leading spaces"); \
-                } \
-                cgs_append(&comment_block, cgs_strv(line, leading_spaces));                                           \
-                                                                                                                                  \
-                cgs_advance(&walk, 2 + line.len); /* skip the `//` the line content, and the `\n` */                              \
-            }                                                                                                                     \
-                                                                                                                                  \
-            (*next_node)      = calloc(1, sizeof(**next_node));                                                                   \
-            (*next_node)->str = comment_block;                                                                                    \
-            next_node         = &(*next_node)->next;                                                                              \
-        }                                                                                                                         \
-    } while (0)
 
-static API *apis      = NULL;
-static TypeAPI *types = NULL;
+static API *apis   = NULL;
+static Type *types = NULL;
 
 int main()
 {
-    _Defer free_api(apis);
+    _Defer free_apis(apis);
+    _Defer free_types(types);
 
     setvbuf(stdout, NULL, _IONBF, 0);
 
@@ -200,6 +118,7 @@ int main()
     _Defer cgs_dstr_deinit(&cgs_h);
 
     cgs_fread_until(&cgs_h, f, EOF);
+    fclose(f);
 
     ToParse *api_to_parse_head  = NULL;
     ToParse *type_to_parse_head = NULL;
@@ -207,18 +126,13 @@ int main()
     _Defer free_list(api_to_parse_head, cgs_dstr_deinit(&_n->str););
     _Defer free_list(type_to_parse_head, cgs_dstr_deinit(&_n->str););
 
-    ToParse **api_to_parse_next  = &api_to_parse_head;
-    ToParse **type_to_parse_next = &type_to_parse_head;
-
-    collect_to_parse_blocks(api_to_parse_next, cgs_h, "API");
-    collect_to_parse_blocks(type_to_parse_next, cgs_h, "Type");
+    collect_to_parse_blocks(&api_to_parse_head, cgs_strv(cgs_h), "API");
+    collect_to_parse_blocks(&type_to_parse_head, cgs_strv(cgs_h), "Type");
 
     CGS_DStr doc = cgs_dstr_init();
     _Defer cgs_dstr_deinit(&doc);
 
-    FILE *doc_base_file = fopen("base.md", "r");
-    cgs_fread_until(&doc, doc_base_file, EOF);
-    fclose(doc_base_file);
+    cgs_appendf(&doc, "# Types\n\n");
 
     ToParse *it = api_to_parse_head;
     bool err    = false;
@@ -235,28 +149,28 @@ int main()
 
         it = it->next;
     }
-    
-    it = type_to_parse_head;
-    TypeAPI **next_type = &types;
+
+    it               = type_to_parse_head;
+    Type **next_type = &types;
 
     while (it)
     {
-        *next_type = parse_type_api(cgs_strv(it->str));
+        *next_type = parse_type(cgs_strv(it->str));
         err |= (*next_type == NULL);
-        
+
         if (!err)
             next_type = &(*next_type)->next;
 
         it = it->next;
     }
-    
-    TypeAPI *t = types;
+
+    Type *t = types;
     while (t)
     {
         cgs_appendf(&doc, "%?", *t);
         t = t->next;
     }
-    
+
     cgs_append(&doc, "\n# API Reference\n");
 
     API *api = apis;
@@ -280,170 +194,39 @@ int main()
     return err;
 }
 
-static TypeKind parse_type_kind(CGS_StrView *walk)
-{
-    TypeKind ret     = -1;
-    CGS_StrView word = cgs_spn(*walk, ident_charset);
-
-#define assign_type_kind(T, arg)       \
-    else if (cgs_equal(word, #T))      \
-    {                                  \
-        ret = TYPE_KIND_##T;           \
-        cgs_advance(walk, strlen(#T)); \
-    }
-
-    if (0)
-        ;
-    TYPE_KIND_LIST(assign_type_kind, ignore)
-    else
-    {
-        ret = TYPE_KIND_OTHER;
-        cgs_advance(walk, word.len);
-    }
-
-    return ret;
-}
-
-static Type parse_type(CGS_StrView *walk)
-{
-    // This is currently very primtive.
-    // one word + optional '*'
-    // special handling for CGS_Result(T)
-
-    if (!isalpha(walk->chars[0]))
-    {
-        cgs_fprintfln(stderr, "expected identifier, got '%?'", walk->chars[0]);
-        cgs_fwriteln(stderr, cgs_strv(*walk, 0, cgs_find(*walk, '\n').val));
-        return (Type) {.kind = -1};
-    }
-
-    cgs_skip_any(walk, whitespace);
-
-    const char *type_begin = walk->chars;
-    Type type              = {.kind = TYPE_KIND_COUNT};
-
-    type.kind = parse_type_kind(walk);
-
-    const char *type_end = walk->chars;
-
-    cgs_skip_any(walk, whitespace);
-    if (type.kind == TYPE_KIND_CGS_Result)
-    {
-        expect_next(walk, "(");
-
-        type.of = parse_type_kind(walk);
-
-        expect_next(walk, ")");
-        type_end = walk->chars;
-    }
-    else if (walk->chars[0] == '*')
-    {
-        type.ptr = true;
-
-        cgs_advance(walk, 1);
-        type_end = walk->chars;
-    }
-
-    type.view = cgs_strv(type_begin, 0, type_end - type_begin);
-    return type;
-}
-
-static Arg parse_arg(CGS_StrView *walk)
-{
-    Arg arg = {};
-
-    // 1. arg type
-    arg.type = parse_type(walk);
-
-    cgs_skip_any(walk, whitespace);
-
-    // 2. arg name
-    if (!isalpha(walk->chars[0]))
-    {
-        cgs_fprintfln(stderr, "expected identifier, got '%?'", walk->chars[0]);
-        cgs_fwriteln(stderr, cgs_strv(*walk, 0, cgs_find(*walk, '\n').val));
-        return (Arg) {};
-    }
-
-    arg.name = cgs_spn(*walk, ident_charset);
-    cgs_advance(walk, arg.name.len);
-
-    // 3. default arg
-    cgs_skip_any(walk, whitespace);
-    if (walk->chars[0] == '=')
-    {
-        cgs_advance(walk, 1);
-
-        arg.is_default_arg = true;
-        cgs_skip_any(walk, whitespace);
-
-        const char *rhs_begin = walk->chars;
-        int lvl               = 0;
-        while (walk->chars[0] != ',' && !(walk->chars[0] == ')' && lvl == 0))
-        {
-            if (walk->chars[0] == '(')
-                lvl += 1;
-            else if (walk->chars[0] == ')')
-                lvl -= 1;
-
-            cgs_advance(walk, 1);
-        }
-        const char *rhs_end = walk->chars;
-        arg.rhs             = cgs_strv(rhs_begin, 0, rhs_end - rhs_begin);
-    }
-
-    return arg;
-}
-
 static Overload parse_func(CGS_StrView *walk, API *api)
 {
-    Overload func    = {};
-    func.return_type = parse_type(walk);
+    Overload func = {};
 
     cgs_skip_any(walk, whitespace);
+    const char *func_begin = walk->chars;
 
-    func.name = cgs_spn(*walk, ident_charset);
-    if (!cgs_equal(func.name, api->name))
+    auto end_found = cgs_find(*walk, ';');
+    if (end_found.err.ec == CGS_NOT_FOUND)
     {
-        cgs_fprintfln(stderr, "Overload name does not match API name ('%?' vs. '%?')", api->name, func.name);
+        cgs_fprintfln(stderr, "expected ';'");
         return (Overload) {};
     }
 
-    cgs_advance(walk, func.name.len);
+    func.decl = cgs_strv(func_begin, 0, end_found.val + 1);
 
-    expect_next(walk, "(");
-
-    Arg **arg_node = &func.arg;
-
-    bool first = true;
-    while (walk->chars[0] != ')')
-    {
-        if (first)
-            first = false;
-        else
-            expect_next(walk, ",");
-
-        *arg_node  = calloc(1, sizeof(Arg));
-        **arg_node = parse_arg(walk);
-        arg_node   = &arg_node[0]->next;
-
-        cgs_skip_any(walk, whitespace);
-    }
-
-    expect_next(walk, ")");
-    expect_next(walk, ";");
+    cgs_advance(walk, end_found.val + 1);
 
     return func;
 }
 
-static void free_api(API *api)
+static void free_apis(API *api)
 {
-    free_list(api, auto tmp_n = _n; free_list(tmp_n->overloads, auto tmp_nn = _n; free_list(tmp_nn->arg);););
+    free_list(api, auto tmp_n = _n; free_list(tmp_n->overloads); free_list(tmp_n->examples););
+}
+
+static void free_types(Type *type)
+{
+    free_list(type, auto tmp_n = _n; free_list(tmp_n->examples););
 }
 
 static API *parse_api(CGS_StrView src)
 {
-
     enum
     {
         API_STAGE,
@@ -676,8 +459,10 @@ static API *parse_api(CGS_StrView src)
                 {
                     i++;
                     cgs_advance(&walk, 1);
-                    expect_next(&walk, ".");
-                    auto next_boundary = cgs_find(walk, cgs_strv(((char[]) {i, '.', 0})));
+                    if (!cgs_starts_with(walk, ".\n"))
+                        return NULL;
+                    cgs_advance(&walk, 2);
+                    auto next_boundary = cgs_find(walk, cgs_strv(((char[]) {i, '.', '\n', 0})));
                     if (next_boundary.err.ec == CGS_NOT_FOUND)
                     {
                         next_boundary = (CGS_Result(unsigned)) {.val = walk.len};
@@ -701,9 +486,9 @@ static API *parse_api(CGS_StrView src)
     return api;
 }
 
-static TypeAPI *parse_type_api(CGS_StrView src)
+static Type *parse_type(CGS_StrView src)
 {
-    TypeAPI *type = calloc(1, sizeof(TypeAPI));
+    Type *type = calloc(1, sizeof(Type));
 
     CGS_StrView walk = src;
     CGS_Result(unsigned) type_found;
@@ -758,9 +543,11 @@ static TypeAPI *parse_type_api(CGS_StrView src)
         while (walk.chars[0] == i)
         {
             cgs_advance(&walk, 1);
-            expect_next(&walk, ".");
+            if (!cgs_starts_with(walk, ".\n"))
+                return NULL;
+            cgs_advance(&walk, 2);
             i++;
-            auto next_boundary = cgs_find(walk, ((char[]) {i, '.', 0}));
+            auto next_boundary = cgs_find(walk, ((char[]) {i, '.', '\n', 0}));
             if (next_boundary.err.ec == CGS_NOT_FOUND)
             {
                 next_boundary = (CGS_Result(unsigned)) {.val = walk.len};
@@ -795,24 +582,7 @@ static bool expect_next_(CGS_StrView *base, CGS_StrView expect)
 
 static CGS_Error stringify_function(CGS_Writer *dst, Overload func, CGS_StrView fmt_arg)
 {
-    cgs_appendf(dst, "%?%?%?(", func.return_type.view, func.return_type.ptr ? "" : " ", func.name);
-    Arg *arg   = func.arg;
-    bool first = true;
-    while (arg)
-    {
-        if (first)
-            first = false;
-        else
-            cgs_append(dst, ", ");
-
-        cgs_appendf(dst, "%?%?%?", arg->type.view, arg->type.ptr ? "" : " ", arg->name);
-        if (arg->is_default_arg)
-            cgs_appendf(dst, " = %?", arg->rhs);
-
-        arg = arg->next;
-    }
-    cgs_append(dst, ");");
-
+    cgs_appendln(dst, func.decl);
     return (CGS_Error) {CGS_OK};
 }
 
@@ -824,6 +594,40 @@ static void write_words(CGS_Writer *dst, CGS_StrView s)
         if (isalpha(s.chars[0]))
         {
             Word word = {cgs_spn(s, ident_charset)};
+            if (cgs_equal(word.s, "CGS_Result") && s.chars[word.s.len] == '(')
+            {
+                auto close_found = cgs_find(&s.chars[word.s.len], ')');
+                if (close_found.err.ec == CGS_NOT_FOUND)
+                {
+                    cgs_fprintfln(stderr, "expected ')'");
+                    return;
+                }
+                word.s = cgs_strv(s, 0, word.s.len + close_found.val + 1);
+            }
+
+            if (cgs_equal(word.s, "const"))
+            {
+                CGS_StrView walk = s;
+                cgs_advance(&walk, word.s.len);
+                cgs_skip_any(&walk, non_newline_whitespace);
+                CGS_StrView next_word = cgs_spn(walk, ident_charset);
+                word.s                = cgs_strv(s, 0, (next_word.chars + next_word.len) - s.chars);
+            }
+
+            if (cgs_ends_with(word.s, "unsigned"))
+            {
+                CGS_StrView walk = s;
+                cgs_advance(&walk, word.s.len);
+                cgs_skip_any(&walk, non_newline_whitespace);
+                CGS_StrView next_word = cgs_spn(walk, ident_charset);
+                word.s                = cgs_strv(s, 0, (next_word.chars + next_word.len) - s.chars);
+            }
+
+            if (word.s.chars[word.s.len] == '*')
+            {
+                word.s.len += 1; // include the * in the word (its probably a pointer type)
+            }
+
             cgs_append_tostr(dst, word);
             cgs_advance(&s, word.s.len);
             continue;
@@ -932,7 +736,7 @@ static CGS_Error stringify_api(CGS_Writer *dst, API api, CGS_StrView fmt_arg)
         Example *e = api.examples;
         while (e)
         {
-            cgs_appendf(dst, "```c\n%?%?```\n\n", e->code, cgs_ends_with(e->code, '\n') ? "": "\n");
+            cgs_appendf(dst, "```c\n%?%?```\n\n", e->code, cgs_ends_with(e->code, '\n') ? "" : "\n");
             e = e->next;
         }
     }
@@ -940,7 +744,7 @@ static CGS_Error stringify_api(CGS_Writer *dst, API api, CGS_StrView fmt_arg)
     return (CGS_Error) {CGS_OK};
 }
 
-static CGS_Error stringify_type(CGS_Writer *dst, TypeAPI type, CGS_StrView fmt_arg)
+static CGS_Error stringify_type(CGS_Writer *dst, Type type, CGS_StrView fmt_arg)
 {
     cgs_appendf(dst, "<a id=\"%[0]\"></a>\n\n## `%[0]`\n", type.name);
     cgs_appendf(dst, "\n### Description\n\n");
@@ -952,12 +756,12 @@ static CGS_Error stringify_type(CGS_Writer *dst, TypeAPI type, CGS_StrView fmt_a
         Example *e = type.examples;
         while (e)
         {
-            cgs_appendf(dst, "```c\n%?%?```\n\n", e->code, cgs_ends_with(e->code, '\n') ? "": "\n");
+            cgs_appendf(dst, "```c\n%?%?```\n\n", e->code, cgs_ends_with(e->code, '\n') ? "" : "\n");
             e = e->next;
         }
     }
-    
-    return (CGS_Error){CGS_OK};
+
+    return (CGS_Error) {CGS_OK};
 }
 
 #define STRLIT_(s) #s
@@ -975,12 +779,38 @@ static bool api_exists(CGS_StrView name)
     return false;
 }
 
+static bool type_exists(CGS_StrView name)
+{
+    Type *t = types;
+    while (t)
+    {
+        if (cgs_equal(name, t->name))
+            return true;
+        t = t->next;
+    }
+    return false;
+}
+
 static CGS_Error stringify_word(CGS_Writer *dst, Word word, CGS_StrView fmt_arg)
 {
     CGS_StrView walk = word.s;
-    TypeKind t       = parse_type_kind(&walk);
-    if (t < TYPE_KIND_OTHER || api_exists(word.s))
-        return cgs_appendf(dst, "<a href=\"#%[0]\">`%[0]`</a>", word.s);
+
+    CGS_StrView ref_id = cgs_trim_view(word.s);
+    if (cgs_starts_with(ref_id, "const "))
+        cgs_advance(&ref_id, strlen("const "));
+    if (cgs_ends_with(ref_id, '*'))
+        ref_id.len -= 1;
+
+    if (cgs_starts_with(word.s, "CGS_Result"))
+    {
+        ref_id = cgs_strv("CGS_Result");
+    }
+
+    if (type_exists(ref_id) || api_exists(ref_id))
+        return cgs_appendf(dst, "<a href=\"#%?\">`%?`</a>", ref_id, word.s);
+    if ((cgs_starts_with_tokens(ref_id, non_newline_whitespace, "char", " ").err.ec == CGS_OK) ||
+        (cgs_starts_with_tokens(ref_id, non_newline_whitespace, "unsigned", " ").err.ec == CGS_OK))
+        return cgs_appendf(dst, "`%?`", word.s); // here
 
 #define is_word_a_cgs_error(e) else if (cgs_equal(word.s, STRLIT(CGS_##e))) to_tick = true;
 
@@ -994,4 +824,28 @@ static CGS_Error stringify_word(CGS_Writer *dst, Word word, CGS_StrView fmt_arg)
         return cgs_appendf(dst, "`%?`", word.s);
     else
         return cgs_append(dst, word.s);
+}
+
+void collect_to_parse_blocks(ToParse **next_node, CGS_StrView base, const char *identifying_word)
+{
+    CGS_StrView walk = cgs_strv(base);
+    CGS_Result(CGS_StrView) found;
+    while ((found = cgs_find_tokens(walk, non_newline_whitespace, "//", "@", identifying_word, ":")), found.err.ec == CGS_OK)
+    {
+        walk = cgs_strv(walk, found.val.chars - walk.chars);
+
+        CGS_DStr comment_block = cgs_dstr_init();
+
+        while (cgs_starts_with(walk, "//"))
+        {
+            CGS_StrView line = cgs_strv(walk, 2, cgs_find(walk, '\n').val + 1);
+            cgs_append(&comment_block, line);
+
+            cgs_advance(&walk, 2 + line.len); /* skip the `//` and the line content */
+        }
+
+        (*next_node)      = calloc(1, sizeof(**next_node));
+        (*next_node)->str = comment_block;
+        next_node         = &(*next_node)->next;
+    }
 }

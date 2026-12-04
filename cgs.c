@@ -1330,13 +1330,16 @@ CGS_PRIVATE CGS_Result(unsigned) cgs__cspn_result(CGS_StrView src, CGS_StrView c
 
 CGS_API CGS_Result(unsigned) cgs__starts_with_tokens(CGS_StrView src, CGS_StrView delim_set, CGS_StrViewArray tokens)
 {
-    const char *src_start          = src.chars;
+    const char *const src_start          = src.chars;
     unsigned int end_of_last_match = 0;
+    bool prev_explicit_delim = false;
+
     for (unsigned int i = 0; i < tokens.len; i++)
     {
-        // token cannot start with delim, unless it's an *explicit delim token*,
-        // which is a token of length 1 and contains one of the delims in the set.
-        // An explicit delim token matches any of the delims, even if it isn't the delim it contains.
+        // token cannot start with delim, unless it's an *explicit delim token*, which is a token
+        // of length 1 and contains one of the delims in the set. An explicit delim token matches
+        // any of the delims, even if it isn't the delim it contains, or matches the beginning or
+        // end of the string.
         // e.g.
         // given:
         // str1 = "AB";
@@ -1348,12 +1351,31 @@ CGS_API CGS_Result(unsigned) cgs__starts_with_tokens(CGS_StrView src, CGS_StrVie
         // cgs_starts_with(str2, " \t", "A", " ", "B"); // returns CGS_OK, even though " " is not in str2
         cgs_assert(tokens.strs[i].len == 1 || !memchr(delim_set.chars, tokens.strs[i].chars[0], delim_set.len));
 
+        bool explicit_delim = tokens.strs[i].len == 1 && memchr(delim_set.chars, tokens.strs[i].chars[0], delim_set.len);
         unsigned int before_skip_len = src.len;
 
         src = cgs__skip_any(src, delim_set);
-        if (before_skip_len != src.len && tokens.strs[i].len == 1 && memchr(delim_set.chars, tokens.strs[i].chars[0], delim_set.len))
+
+        if (explicit_delim)
         {
-            ; // explicit delim. ok
+            cgs_assert(!prev_explicit_delim);
+            if (i == tokens.len - 1)
+            {
+                if (before_skip_len == src.len && src.len)
+                    return (CGS_Result(unsigned)) {.err.ec = CGS_NOT_FOUND, .val = end_of_last_match};
+
+                // the returned val should not include the trailing delims
+                src.chars -= (before_skip_len - src.len);
+                src.len += (before_skip_len - src.len);
+            }
+            else if (i == 0)
+            {
+                ; // ok regardless
+            }
+            else if (before_skip_len == src.len)
+            {
+                return (CGS_Result(unsigned)) {.err.ec = CGS_NOT_FOUND, .val = end_of_last_match};
+            }
         }
         else if (cgs__strv_starts_with(src, tokens.strs[i]))
         {
@@ -1365,11 +1387,16 @@ CGS_API CGS_Result(unsigned) cgs__starts_with_tokens(CGS_StrView src, CGS_StrVie
             return (CGS_Result(unsigned)) {.err.ec = CGS_NOT_FOUND, .val = end_of_last_match};
         }
 
+        prev_explicit_delim = explicit_delim;
         end_of_last_match = src.chars - src_start;
     }
     return (CGS_Result(unsigned)) {.err.ec = CGS_OK, .val = end_of_last_match};
 }
 
+
+// " ", "X"
+// "hello X"
+//        ^
 CGS_API CGS_Result(CGS_StrView) cgs__find_tokens(CGS_StrView src, CGS_StrView delim_set, CGS_StrViewArray tokens)
 {
     if (tokens.len == 0)
@@ -1377,17 +1404,28 @@ CGS_API CGS_Result(CGS_StrView) cgs__find_tokens(CGS_StrView src, CGS_StrView de
 
     bool leading_delims = tokens.strs[0].len == 1 && memchr(delim_set.chars, tokens.strs[0].chars[0], delim_set.len);
 
+    if (leading_delims)
+    {
+        if (tokens.len == 1)
+            return (CGS_Result(CGS_StrView)){.err.ec = CGS_BAD_TOKEN};
+        if (tokens.strs[1].len == 1 && memchr(delim_set.chars, tokens.strs[1].chars[0], delim_set.len))
+            return (CGS_Result(CGS_StrView)){.err.ec = CGS_BAD_TOKEN};
+    }
+
+    const char *const src_begin = src.chars;
+
     CGS_Result(unsigned) found;
-    while (leading_delims ?
-        (found = cgs__cspn_result(src, tokens.strs[0])).err.ec == CGS_OK :
-        (found = cgs__find(src, tokens.strs[0])).err.ec        == CGS_OK
-    )
+    while ((found = cgs__find(src, tokens.strs[leading_delims])).err.ec == CGS_OK)
     {
         CGS_StrView possible_match = cgs__strv_strv2(src, found.val);
+
         CGS_Result(unsigned) starts_with_toks = cgs__starts_with_tokens(possible_match, delim_set, tokens);
         if (starts_with_toks.err.ec == CGS_OK)
         {
-            return (CGS_Result(CGS_StrView)){.val = cgs__strv_strv3(possible_match, 0, starts_with_toks.val)};
+            if (!leading_delims || possible_match.chars == src_begin || memchr(delim_set.chars, possible_match.chars[-1], delim_set.len))
+            {
+                return (CGS_Result(CGS_StrView)){.val = cgs__strv_strv3(possible_match, 0, starts_with_toks.val)};
+            }
         }
         cgs_advance(&src, 1);
     }

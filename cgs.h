@@ -119,6 +119,17 @@ macro(CGS_DStr*    , dstr_ptr  , arg)         \
 macro(CGS_StrBuf*  , strbuf_ptr, arg)         \
 macro(CGS_MutStrRef, mutstr_ref, arg)
 
+// @ Type: nulstr_t
+// @ Description:
+//  Refers to null terminated string type. Can be any of:
+// - mutstr_t
+// - const char*
+// - const unsigned char*
+// - CGS_ZStrView
+// - CGS_StrBuf
+// - const CGS_StrBuf*
+// - CGS_DStr
+// - const CGS_DStr*
 #define CGS__T_NULL_TERMINATED_STRINGS(macro, arg) \
 CGS__T_APPENDABLE_STRINGS(macro, arg)              \
 macro(char*               , cstr      , arg)       \
@@ -131,6 +142,14 @@ macro(CGS_StrBuf          , strbuf    , arg)       \
 macro(const CGS_DStr*     , dstr_ptr  , arg)       \
 macro(const CGS_StrBuf*   , strbuf_ptr, arg)
 
+// @ Type: mutstr_t
+// @ Description:
+// Refers to a mutable string type, can be any of:
+// - char*
+// - unsigned char*
+// - CGS_StrBuf*
+// - CGS_DStr*
+// - CGS_MutStrRef
 #define CGS__T_MUTABLE_STRINGS(macro, arg) \
 CGS__T_APPENDABLE_STRINGS(macro, arg)      \
 macro(char*         , cstr , arg)          \
@@ -140,8 +159,8 @@ macro(unsigned char*, ucstr, arg)          \
 // @ Description:
 // Refers to a read-only string type, can be any of:
 // - mutstr_t
-// - `const char*`
-// - `const unsigned char*`
+// - const char*
+// - const unsigned char*
 // - CGS_StrView
 // - CGS_ZStrView
 // - CGS_StrBuf
@@ -312,7 +331,7 @@ typedef struct CGS_StrView
 
 // @ Type: CGS_ZStrView
 // @ Description:
-//  Used to view into other strings. Guaranteed that `chars[len] == '\0'`.
+//  Used to view into null terminated strings. Guaranteed that `chars[len] == '\0'`.
 typedef struct CGS_ZStrView
 {
     const char *chars;
@@ -527,11 +546,7 @@ typedef struct CGS_AppenderState
 
 // @ Type: CGS_Result
 // @ Description:
-//  CGS_Result(T) is:
-//  struct {
-//    T val;
-//    CGS_Error err;
-//  }
+//  CGS_Result(T) is a type containing both T and a CGS_Error.
 #define CGS_Result(T) \
 struct CGS__Result_##T { typeof(T) val; CGS_Error err; }
 
@@ -649,7 +664,7 @@ T: cgs__##name##_as_cstr,
 // @ Synopsis:
 //  char *cgs_chars(nulstr_t src);
 // @ Description:
-//  Takes a nulstr_t string type and returns its `char*` pointer.
+//  Takes a nulstr_t string type and returns a pointer to its chars.
 // @ Return:
 // A pointer to the chars of `src`.
 #define cgs_chars(anystr) \
@@ -1149,6 +1164,18 @@ _Generic((typeof(writer)*)0,   \
     cgs__convert_to_writer_generic_associations(writer, cgs__local_ref) \
 )
 
+
+// @ Type: writer_t
+// @ Description:
+//  Refers to an appendable type. Can be any of:
+// - mutstr_t
+// - char[] (using sizeof as capacity)
+// - unsigned char[] (using sizeof as capacity)
+// - FILE*
+// - unsigned int* (sums the number of chars to be written)
+// - CGS_Writer*
+// - CGS_ChainWriter*
+// - CGS_CustomWriter*
 #define cgs_writer_ptr(writer, ...) \
 __VA_OPT__( \
     (CGS_Writer*) cgs__local_ref( \
