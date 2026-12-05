@@ -1091,8 +1091,8 @@ void test_str_copy_edge_cases() {
         char buf[10] = "test";
         // Copying to itself should fail or handle gracefully
         CGS_Error err = cgs_copy(buf, buf);
-        // Might return CGS_ALIASING_NOT_SUPPORTED
-        ASSERT_TRUE(err.ec == CGS_ALIASING_NOT_SUPPORTED || err.ec == CGS_OK);
+        // Might return CGS_ALIASING_ERROR
+        ASSERT_TRUE(err.ec == CGS_ALIASING_ERROR || err.ec == CGS_OK);
     }
     
     TEST("cgs_copy: to CGS_DStr with insufficient capacity");;;

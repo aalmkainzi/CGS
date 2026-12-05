@@ -26,7 +26,7 @@ void test_str_append_edge_cases() {
         CGS_DStr dstr = cgs_dstr_init_from("test");
         CGS_Error err = cgs_append(&dstr, &dstr);
         // Should detect aliasing or handle it
-        ASSERT_TRUE(err.ec == CGS_ALIASING_NOT_SUPPORTED || err.ec == CGS_OK);
+        ASSERT_TRUE(err.ec == CGS_ALIASING_ERROR || err.ec == CGS_OK);
         cgs_dstr_deinit(&dstr);
     }
     
@@ -709,7 +709,1212 @@ void test_str_insert_prepend_edge_cases() {
         ASSERT_TRUE(cgs_equal(&dstr, "test"));
         cgs_dstr_deinit(&dstr);
     }
-    
+
+    TEST("cgs_insert: insert in the middle");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("abcdef");
+        CGS_Error err = cgs_insert(&dstr, "XY", 2);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "abXYcdef"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: insert at the start");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("abc");
+        CGS_Error err = cgs_insert(&dstr, "XY", 0);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "XYabc"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: insert at the end");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("abc");
+        CGS_Error err = cgs_insert(&dstr, "XY", 3);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "abcXY"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: insert into an empty string");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("");
+        CGS_Error err = cgs_insert(&dstr, "XY", 0);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "XY"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: insert single char in the middle of two chars");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("ac");
+        CGS_Error err = cgs_insert(&dstr, "b", 1);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "abc"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: insert single char at position 1");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("abc");
+        CGS_Error err = cgs_insert(&dstr, "X", 1);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "aXbc"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: insert single char at position 2");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("abc");
+        CGS_Error err = cgs_insert(&dstr, "X", 2);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "abXc"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: insert single char at position 0");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("abc");
+        CGS_Error err = cgs_insert(&dstr, "X", 0);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "Xabc"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: insert single char at position 3");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("abc");
+        CGS_Error err = cgs_insert(&dstr, "X", 3);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "abcX"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: insert into a one char string at the start");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("a");
+        CGS_Error err = cgs_insert(&dstr, "XY", 0);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "XYa"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: insert into a one char string at the end");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("a");
+        CGS_Error err = cgs_insert(&dstr, "XY", 1);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "aXY"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: empty src in the middle");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("abc");
+        CGS_Error err = cgs_insert(&dstr, "", 1);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "abc"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: empty src at the start");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("abc");
+        CGS_Error err = cgs_insert(&dstr, "", 0);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "abc"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: empty src at the end");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("abc");
+        CGS_Error err = cgs_insert(&dstr, "", 3);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "abc"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: empty src into an empty string");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("");
+        CGS_Error err = cgs_insert(&dstr, "", 0);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, ""));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: src longer than dst");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("ab");
+        CGS_Error err = cgs_insert(&dstr, "XYZXYZXYZ", 1);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "aXYZXYZXYZb"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: src equal to dst contents");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("abc");
+        CGS_Error err = cgs_insert(&dstr, "abc", 1);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "aabcbc"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: src of repeated chars");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("abc");
+        CGS_Error err = cgs_insert(&dstr, "aaaa", 1);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "aaaaabc"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: whitespace and control chars");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("a b");
+        CGS_Error err = cgs_insert(&dstr, "\t\n", 1);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "a\t\n b"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: high byte in src");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("ab");
+        CGS_Error err = cgs_insert(&dstr, "\377", 1);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "a\377b"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: high bytes in dst and src");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("\351\350");
+        CGS_Error err = cgs_insert(&dstr, "\200\201", 1);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "\351\200\201\350"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: position one past the end");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("abc");
+        CGS_Error err = cgs_insert(&dstr, "X", 4);
+        ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
+        ASSERT_TRUE(cgs_equal(&dstr, "abc"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: position far past the end");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("abc");
+        CGS_Error err = cgs_insert(&dstr, "X", 100);
+        ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
+        ASSERT_TRUE(cgs_equal(&dstr, "abc"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: position is the max unsigned int");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("abc");
+        CGS_Error err = cgs_insert(&dstr, "X", (unsigned int)-1);
+        ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
+        ASSERT_TRUE(cgs_equal(&dstr, "abc"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: position 1 in an empty string");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("");
+        CGS_Error err = cgs_insert(&dstr, "X", 1);
+        ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
+        ASSERT_TRUE(cgs_equal(&dstr, ""));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: empty src with position one past the end");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("abc");
+        CGS_Error err = cgs_insert(&dstr, "", 4);
+        ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
+        ASSERT_TRUE(cgs_equal(&dstr, "abc"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: empty src into an empty string at position 1");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("");
+        CGS_Error err = cgs_insert(&dstr, "", 1);
+        ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
+        ASSERT_TRUE(cgs_equal(&dstr, ""));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: dstr with no capacity grows on insert");
+    {
+        CGS_DStr dstr = cgs_dstr_init();
+        CGS_Error err = cgs_insert(&dstr, "hello", 0);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "hello"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: dstr built up by inserting at the start, middle and end");
+    {
+        CGS_DStr dstr = cgs_dstr_init();
+        CGS_Error e1 = cgs_insert(&dstr, "c", 0);
+        CGS_Error e2 = cgs_insert(&dstr, "a", 0);
+        CGS_Error e3 = cgs_insert(&dstr, "b", 1);
+        CGS_Error e4 = cgs_insert(&dstr, "d", 3);
+        ASSERT_EQ(e1.ec, CGS_OK);
+        ASSERT_EQ(e2.ec, CGS_OK);
+        ASSERT_EQ(e3.ec, CGS_OK);
+        ASSERT_EQ(e4.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "abcd"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: dstr with capacity trimmed to its length");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("abc");
+        cgs_dstr_shrink_to_fit(&dstr);
+        CGS_Error err = cgs_insert(&dstr, "XY", 1);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "aXYbc"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: dstr with a small initial capacity grows past it");
+    {
+        CGS_DStr dstr = cgs_dstr_init(2);
+        CGS_Error e1 = cgs_insert(&dstr, "ab", 0);
+        CGS_Error e2 = cgs_insert(&dstr, "XYZXYZ", 1);
+        ASSERT_EQ(e1.ec, CGS_OK);
+        ASSERT_EQ(e2.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "aXYZXYZb"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: large src into the middle of a dstr");
+    {
+        static char big[10001];
+        static char expected[10003];
+        for (int i = 0; i < 10000; i++) big[i] = 'a';
+        big[10000] = '\0';
+        expected[0] = 'X';
+        for (int i = 0; i < 10000; i++) expected[i + 1] = 'a';
+        expected[10001] = 'Y';
+        expected[10002] = '\0';
+        CGS_DStr dstr = cgs_dstr_init_from("XY");
+        CGS_Error err = cgs_insert(&dstr, big, 1);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, expected));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: large insert into the middle of a large dstr");
+    {
+        static char big[10001];
+        static char expected[20003];
+        for (int i = 0; i < 10000; i++) big[i] = 'a';
+        big[10000] = '\0';
+        CGS_DStr dstr = cgs_dstr_init_from(big);
+        CGS_Error err = cgs_insert(&dstr, "XY", 5000);
+        for (int i = 0; i < 5000; i++) expected[i] = 'a';
+        expected[5000] = 'X';
+        expected[5001] = 'Y';
+        for (int i = 0; i < 5000; i++) expected[5002 + i] = 'a';
+        expected[10002] = '\0';
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, expected));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: many inserts at the end");
+    {
+        static char expected[2001];
+        CGS_DStr dstr = cgs_dstr_init();
+        for (int i = 0; i < 1000; i++) {
+            CGS_Error err = cgs_insert(&dstr, "ab", (unsigned int)(2 * i));
+            ASSERT_EQ(err.ec, CGS_OK);
+            expected[2 * i] = 'a';
+            expected[2 * i + 1] = 'b';
+        }
+        expected[2000] = '\0';
+        ASSERT_TRUE(cgs_equal(&dstr, expected));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: many inserts at the start");
+    {
+        static char expected[2001];
+        CGS_DStr dstr = cgs_dstr_init();
+        for (int i = 0; i < 1000; i++) {
+            CGS_Error err = cgs_insert(&dstr, "ab", 0);
+            ASSERT_EQ(err.ec, CGS_OK);
+            expected[2 * i] = 'a';
+            expected[2 * i + 1] = 'b';
+        }
+        expected[2000] = '\0';
+        ASSERT_TRUE(cgs_equal(&dstr, expected));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: failed insert leaves a dstr usable");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("abc");
+        CGS_Error e1 = cgs_insert(&dstr, "X", 4);
+        CGS_Error e2 = cgs_insert(&dstr, "X", 3);
+        ASSERT_EQ(e1.ec, CGS_INDEX_OUT_OF_BOUNDS);
+        ASSERT_EQ(e2.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "abcX"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: failed insert into a fixed buffer leaves it usable");
+    {
+        char buf[6] = "abcd";
+        CGS_Error e1 = cgs_insert(buf, "XYZ", 2);
+        CGS_Error e2 = cgs_del(buf, 2, 3);
+        CGS_Error e3 = cgs_insert(buf, "Y", 2);
+        ASSERT_EQ(e1.ec, CGS_DST_TOO_SMALL);
+        ASSERT_EQ(e2.ec, CGS_OK);
+        ASSERT_EQ(e3.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(buf, "abYcd"));
+    }
+
+    TEST("cgs_insert: fixed capacity with room for 0, 3 char src at position 0");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 5);
+        CGS_Error err = cgs_insert(&sb, "XYZ", 0);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(&sb, "abcd"));
+        ASSERT_TRUE(mem[4] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 5, 15), "GGGGGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity with room for 0, 3 char src at position 2");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 5);
+        CGS_Error err = cgs_insert(&sb, "XYZ", 2);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(&sb, "abcd"));
+        ASSERT_TRUE(mem[4] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 5, 15), "GGGGGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity with room for 0, 3 char src at position 4");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 5);
+        CGS_Error err = cgs_insert(&sb, "XYZ", 4);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(&sb, "abcd"));
+        ASSERT_TRUE(mem[4] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 5, 15), "GGGGGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity with room for 1, 3 char src at position 0");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 6);
+        CGS_Error err = cgs_insert(&sb, "XYZ", 0);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(&sb, "Xabcd"));
+        ASSERT_TRUE(mem[5] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 6, 15), "GGGGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity with room for 1, 3 char src at position 2");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 6);
+        CGS_Error err = cgs_insert(&sb, "XYZ", 2);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(&sb, "abXcd"));
+        ASSERT_TRUE(mem[5] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 6, 15), "GGGGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity with room for 1, 3 char src at position 4");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 6);
+        CGS_Error err = cgs_insert(&sb, "XYZ", 4);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(&sb, "abcdX"));
+        ASSERT_TRUE(mem[5] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 6, 15), "GGGGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity with room for 2, 3 char src at position 0");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 7);
+        CGS_Error err = cgs_insert(&sb, "XYZ", 0);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(&sb, "XYabcd"));
+        ASSERT_TRUE(mem[6] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 7, 15), "GGGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity with room for 2, 3 char src at position 2");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 7);
+        CGS_Error err = cgs_insert(&sb, "XYZ", 2);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(&sb, "abXYcd"));
+        ASSERT_TRUE(mem[6] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 7, 15), "GGGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity with room for 2, 3 char src at position 4");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 7);
+        CGS_Error err = cgs_insert(&sb, "XYZ", 4);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(&sb, "abcdXY"));
+        ASSERT_TRUE(mem[6] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 7, 15), "GGGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity with room for 3, 3 char src at position 0");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 8);
+        CGS_Error err = cgs_insert(&sb, "XYZ", 0);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&sb, "XYZabcd"));
+        ASSERT_TRUE(mem[7] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 8, 15), "GGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity with room for 3, 3 char src at position 2");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 8);
+        CGS_Error err = cgs_insert(&sb, "XYZ", 2);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&sb, "abXYZcd"));
+        ASSERT_TRUE(mem[7] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 8, 15), "GGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity with room for 3, 3 char src at position 4");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 8);
+        CGS_Error err = cgs_insert(&sb, "XYZ", 4);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&sb, "abcdXYZ"));
+        ASSERT_TRUE(mem[7] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 8, 15), "GGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity with room for 4, 3 char src at position 0");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 9);
+        CGS_Error err = cgs_insert(&sb, "XYZ", 0);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&sb, "XYZabcd"));
+        ASSERT_TRUE(mem[7] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 9, 15), "GGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity with room for 4, 3 char src at position 2");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 9);
+        CGS_Error err = cgs_insert(&sb, "XYZ", 2);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&sb, "abXYZcd"));
+        ASSERT_TRUE(mem[7] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 9, 15), "GGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity with room for 4, 3 char src at position 4");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 9);
+        CGS_Error err = cgs_insert(&sb, "XYZ", 4);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&sb, "abcdXYZ"));
+        ASSERT_TRUE(mem[7] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 9, 15), "GGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity with room for 0, 1 char src at position 0");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 5);
+        CGS_Error err = cgs_insert(&sb, "X", 0);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(&sb, "abcd"));
+        ASSERT_TRUE(mem[4] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 5, 15), "GGGGGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity with room for 0, 1 char src at position 4");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 5);
+        CGS_Error err = cgs_insert(&sb, "X", 4);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(&sb, "abcd"));
+        ASSERT_TRUE(mem[4] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 5, 15), "GGGGGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity with room for 1, 1 char src at position 0");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 6);
+        CGS_Error err = cgs_insert(&sb, "X", 0);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&sb, "Xabcd"));
+        ASSERT_TRUE(mem[5] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 6, 15), "GGGGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity with room for 1, 1 char src at position 4");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 6);
+        CGS_Error err = cgs_insert(&sb, "X", 4);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&sb, "abcdX"));
+        ASSERT_TRUE(mem[5] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 6, 15), "GGGGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity, empty dst, capacity 1, one char src");
+    {
+        char mem[16] = "\000GGGGGGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 1);
+        CGS_Error err = cgs_insert(&sb, "a", 0);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(&sb, ""));
+        ASSERT_TRUE(mem[0] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 1, 15), "GGGGGGGGGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity, empty dst, capacity 1, empty src");
+    {
+        char mem[16] = "\000GGGGGGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 1);
+        CGS_Error err = cgs_insert(&sb, "", 0);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&sb, ""));
+        ASSERT_TRUE(mem[0] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 1, 15), "GGGGGGGGGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity, empty dst, capacity 2, two char src");
+    {
+        char mem[16] = "\000GGGGGGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 2);
+        CGS_Error err = cgs_insert(&sb, "ab", 0);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(&sb, "a"));
+        ASSERT_TRUE(mem[1] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 2, 15), "GGGGGGGGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity, empty dst, capacity 3, two char src fits exactly");
+    {
+        char mem[16] = "\000GGGGGGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 3);
+        CGS_Error err = cgs_insert(&sb, "ab", 0);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&sb, "ab"));
+        ASSERT_TRUE(mem[2] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 3, 15), "GGGGGGGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity, empty dst, capacity 4, three char src fits exactly");
+    {
+        char mem[16] = "\000GGGGGGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 4);
+        CGS_Error err = cgs_insert(&sb, "XYZ", 0);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&sb, "XYZ"));
+        ASSERT_TRUE(mem[3] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 4, 15), "GGGGGGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity, empty dst, capacity 3, three char src");
+    {
+        char mem[16] = "\000GGGGGGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 3);
+        CGS_Error err = cgs_insert(&sb, "XYZ", 0);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(&sb, "XY"));
+        ASSERT_TRUE(mem[2] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 3, 15), "GGGGGGGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity, full dst, empty src at the start");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 5);
+        CGS_Error err = cgs_insert(&sb, "", 0);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&sb, "abcd"));
+        ASSERT_TRUE(mem[4] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 5, 15), "GGGGGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity, full dst, empty src in the middle");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 5);
+        CGS_Error err = cgs_insert(&sb, "", 2);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&sb, "abcd"));
+        ASSERT_TRUE(mem[4] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 5, 15), "GGGGGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity, full dst, empty src at the end");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 5);
+        CGS_Error err = cgs_insert(&sb, "", 4);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&sb, "abcd"));
+        ASSERT_TRUE(mem[4] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 5, 15), "GGGGGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity, src far longer than the capacity");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 6);
+        CGS_Error err = cgs_insert(&sb, "XYZXYZXYZ", 2);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(&sb, "abXcd"));
+        ASSERT_TRUE(mem[5] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 6, 15), "GGGGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity, src far longer than the capacity, at the end");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 6);
+        CGS_Error err = cgs_insert(&sb, "XYZXYZXYZ", 4);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(&sb, "abcdX"));
+        ASSERT_TRUE(mem[5] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 6, 15), "GGGGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity, src far longer than the capacity, at the start");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 6);
+        CGS_Error err = cgs_insert(&sb, "XYZXYZXYZ", 0);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(&sb, "Xabcd"));
+        ASSERT_TRUE(mem[5] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 6, 15), "GGGGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity, position one past the end");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 8);
+        CGS_Error err = cgs_insert(&sb, "X", 5);
+        ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
+        ASSERT_TRUE(cgs_equal(&sb, "abcd"));
+        ASSERT_TRUE(mem[4] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 8, 15), "GGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity, position one past the end of a full dst");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 5);
+        CGS_Error err = cgs_insert(&sb, "X", 5);
+        ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
+        ASSERT_TRUE(cgs_equal(&sb, "abcd"));
+        ASSERT_TRUE(mem[4] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 5, 15), "GGGGGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity, position far past the end");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 8);
+        CGS_Error err = cgs_insert(&sb, "X", 100);
+        ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
+        ASSERT_TRUE(cgs_equal(&sb, "abcd"));
+        ASSERT_TRUE(mem[4] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 8, 15), "GGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity, position is the max unsigned int");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 8);
+        CGS_Error err = cgs_insert(&sb, "X", (unsigned int)-1);
+        ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
+        ASSERT_TRUE(cgs_equal(&sb, "abcd"));
+        ASSERT_TRUE(mem[4] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 8, 15), "GGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity, position past the end with empty src");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 8);
+        CGS_Error err = cgs_insert(&sb, "", 5);
+        ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
+        ASSERT_TRUE(cgs_equal(&sb, "abcd"));
+        ASSERT_TRUE(mem[4] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 8, 15), "GGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity, one char dst, capacity 2, one char src");
+    {
+        char mem[16] = "a\000GGGGGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 2);
+        CGS_Error err = cgs_insert(&sb, "X", 0);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(&sb, "a"));
+        ASSERT_TRUE(mem[1] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 2, 15), "GGGGGGGGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity, one char dst, capacity 2, one char src at the end");
+    {
+        char mem[16] = "a\000GGGGGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 2);
+        CGS_Error err = cgs_insert(&sb, "X", 1);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(&sb, "a"));
+        ASSERT_TRUE(mem[1] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 2, 15), "GGGGGGGGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity, one char dst, capacity 3, two char src");
+    {
+        char mem[16] = "a\000GGGGGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 3);
+        CGS_Error err = cgs_insert(&sb, "XY", 1);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(&sb, "aX"));
+        ASSERT_TRUE(mem[2] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 3, 15), "GGGGGGGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity, high byte src, no room");
+    {
+        char mem[16] = "ab\000GGGGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 3);
+        CGS_Error err = cgs_insert(&sb, "\377", 1);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(&sb, "ab"));
+        ASSERT_TRUE(mem[2] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 3, 15), "GGGGGGGGGGGG"));
+    }
+
+    TEST("cgs_insert: fixed capacity, high byte src, room");
+    {
+        char mem[16] = "ab\000GGGGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 4);
+        CGS_Error err = cgs_insert(&sb, "\377", 1);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&sb, "a\377b"));
+        ASSERT_TRUE(mem[3] == '\0');
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 4, 15), "GGGGGGGGGGG"));
+    }
+
+    TEST("cgs_insert: char array, enough room");
+    {
+        char buf[16] = "abcd";
+        CGS_Error err = cgs_insert(buf, "XY", 2);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(buf, "abXYcd"));
+    }
+
+    TEST("cgs_insert: char array, capacity equals the result length plus one");
+    {
+        char buf[7] = "abcd";
+        CGS_Error err = cgs_insert(buf, "XY", 2);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(buf, "abXYcd"));
+    }
+
+    TEST("cgs_insert: char array, one char short");
+    {
+        char buf[6] = "abcd";
+        CGS_Error err = cgs_insert(buf, "XY", 2);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(buf, "abXcd"));
+    }
+
+    TEST("cgs_insert: char array, one char of room");
+    {
+        char buf[6] = "abcd";
+        CGS_Error err = cgs_insert(buf, "XYZ", 2);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(buf, "abXcd"));
+    }
+
+    TEST("cgs_insert: char array, no room");
+    {
+        char buf[5] = "abcd";
+        CGS_Error err = cgs_insert(buf, "XYZ", 2);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(buf, "abcd"));
+    }
+
+    TEST("cgs_insert: char array, no room, insert at the start");
+    {
+        char buf[5] = "abcd";
+        CGS_Error err = cgs_insert(buf, "X", 0);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(buf, "abcd"));
+    }
+
+    TEST("cgs_insert: char array, no room, insert at the end");
+    {
+        char buf[5] = "abcd";
+        CGS_Error err = cgs_insert(buf, "X", 4);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(buf, "abcd"));
+    }
+
+    TEST("cgs_insert: char array, no room, empty src");
+    {
+        char buf[5] = "abcd";
+        CGS_Error err = cgs_insert(buf, "", 2);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(buf, "abcd"));
+    }
+
+    TEST("cgs_insert: char array, empty dst");
+    {
+        char buf[4] = "";
+        CGS_Error err = cgs_insert(buf, "XYZ", 0);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(buf, "XYZ"));
+    }
+
+    TEST("cgs_insert: char array, empty dst, src too long");
+    {
+        char buf[3] = "";
+        CGS_Error err = cgs_insert(buf, "XYZ", 0);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(buf, "XY"));
+    }
+
+    TEST("cgs_insert: char array, position past the end");
+    {
+        char buf[16] = "abcd";
+        CGS_Error err = cgs_insert(buf, "X", 5);
+        ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
+        ASSERT_TRUE(cgs_equal(buf, "abcd"));
+    }
+
+    TEST("cgs_insert: unsigned char array, enough room");
+    {
+        unsigned char buf[16] = "abcd";
+        CGS_Error err = cgs_insert(buf, "XY", 2);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(buf, "abXYcd"));
+    }
+
+    TEST("cgs_insert: unsigned char array, one char of room");
+    {
+        unsigned char buf[6] = "abcd";
+        CGS_Error err = cgs_insert(buf, "XYZ", 2);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(buf, "abXcd"));
+    }
+
+    TEST("cgs_insert: unsigned char array, no room");
+    {
+        unsigned char buf[5] = "abcd";
+        CGS_Error err = cgs_insert(buf, "X", 0);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(buf, "abcd"));
+    }
+
+    TEST("cgs_insert: unsigned char array, position past the end");
+    {
+        unsigned char buf[16] = "abcd";
+        CGS_Error err = cgs_insert(buf, "X", 5);
+        ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
+        ASSERT_TRUE(cgs_equal(buf, "abcd"));
+    }
+
+    TEST("cgs_insert: mutable ref with capacity, enough room");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_MutStrRef ref = cgs_mutstr_ref(mem, 10);
+        CGS_Error err = cgs_insert(ref, "XY", 2);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(mem, "abXYcd"));
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 10, 15), "GGGGG"));
+    }
+
+    TEST("cgs_insert: mutable ref with capacity, fits exactly");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_MutStrRef ref = cgs_mutstr_ref(mem, 8);
+        CGS_Error err = cgs_insert(ref, "XYZ", 2);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(mem, "abXYZcd"));
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 8, 15), "GGGGGGG"));
+    }
+
+    TEST("cgs_insert: mutable ref with capacity, too small");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_MutStrRef ref = cgs_mutstr_ref(mem, 7);
+        CGS_Error err = cgs_insert(ref, "XYZ", 2);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(mem, "abXYcd"));
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 7, 15), "GGGGGGGG"));
+    }
+
+    TEST("cgs_insert: mutable ref with capacity, no room");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_MutStrRef ref = cgs_mutstr_ref(mem, 5);
+        CGS_Error err = cgs_insert(ref, "XYZ", 4);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(mem, "abcd"));
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 5, 15), "GGGGGGGGGG"));
+    }
+
+    TEST("cgs_insert: mutable ref with capacity, position past the end");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_MutStrRef ref = cgs_mutstr_ref(mem, 10);
+        CGS_Error err = cgs_insert(ref, "X", 5);
+        ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
+        ASSERT_TRUE(cgs_equal(mem, "abcd"));
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 10, 15), "GGGGG"));
+    }
+
+    TEST("cgs_insert: src as char array");
+    {
+        char s[] = "XY";
+        CGS_DStr dstr = cgs_dstr_init_from("abcd");
+        CGS_Error err = cgs_insert(&dstr, s, 2);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "abXYcd"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: src as unsigned char array");
+    {
+        unsigned char s[] = "XY";
+        CGS_DStr dstr = cgs_dstr_init_from("abcd");
+        CGS_Error err = cgs_insert(&dstr, s, 2);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "abXYcd"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: src as char pointer");
+    {
+        char buf[] = "XY";
+        char *s = buf;
+        CGS_DStr dstr = cgs_dstr_init_from("abcd");
+        CGS_Error err = cgs_insert(&dstr, s, 2);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "abXYcd"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: src as a view into a longer string");
+    {
+        CGS_StrView v = cgs_strv("aXYb", 1, 3);
+        CGS_DStr dstr = cgs_dstr_init_from("abcd");
+        CGS_Error err = cgs_insert(&dstr, v, 2);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "abXYcd"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: src as a null terminated view");
+    {
+        CGS_ZStrView z = cgs_zstrv("aXY", 1);
+        CGS_DStr dstr = cgs_dstr_init_from("abcd");
+        CGS_Error err = cgs_insert(&dstr, z, 2);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "abXYcd"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: src as a dstr");
+    {
+        CGS_DStr s = cgs_dstr_init_from("XY");
+        CGS_DStr dstr = cgs_dstr_init_from("abcd");
+        CGS_Error err = cgs_insert(&dstr, s, 2);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "abXYcd"));
+        cgs_dstr_deinit(&dstr);
+        cgs_dstr_deinit(&s);
+    }
+
+    TEST("cgs_insert: src as a dstr pointer");
+    {
+        CGS_DStr s = cgs_dstr_init_from("XY");
+        CGS_DStr dstr = cgs_dstr_init_from("abcd");
+        CGS_Error err = cgs_insert(&dstr, &s, 2);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "abXYcd"));
+        cgs_dstr_deinit(&dstr);
+        cgs_dstr_deinit(&s);
+    }
+
+    TEST("cgs_insert: src as a string buffer");
+    {
+        char mem[8] = "XY";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem);
+        CGS_DStr dstr = cgs_dstr_init_from("abcd");
+        CGS_Error err = cgs_insert(&dstr, sb, 2);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "abXYcd"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: src as a string buffer pointer");
+    {
+        char mem[8] = "XY";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem);
+        CGS_DStr dstr = cgs_dstr_init_from("abcd");
+        CGS_Error err = cgs_insert(&dstr, &sb, 2);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "abXYcd"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: src as a mutable ref");
+    {
+        char mem[8] = "XY";
+        CGS_MutStrRef ref = cgs_mutstr_ref(mem);
+        CGS_DStr dstr = cgs_dstr_init_from("abcd");
+        CGS_Error err = cgs_insert(&dstr, ref, 2);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "abXYcd"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: dst as a mutable ref to a dstr grows it");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("abcd");
+        CGS_MutStrRef ref = cgs_mutstr_ref(&dstr);
+        CGS_Error err = cgs_insert(ref, "XYZXYZXYZ", 2);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&dstr, "abXYZXYZXYZcd"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: dst as a mutable ref to a dstr, position past the end");
+    {
+        CGS_DStr dstr = cgs_dstr_init_from("abcd");
+        CGS_MutStrRef ref = cgs_mutstr_ref(&dstr);
+        CGS_Error err = cgs_insert(ref, "X", 5);
+        ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
+        ASSERT_TRUE(cgs_equal(&dstr, "abcd"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_insert: src is a view into dst starting after idx");
+    {
+        char mem[16] = "abcd";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem);
+        CGS_StrView src = cgs_strv(&sb, 2);
+        CGS_Error err = cgs_insert(&sb, src, 0);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&sb, "cdabcd"));
+    }
+
+    TEST("cgs_insert: src is a single char of dst right after idx");
+    {
+        char mem[16] = "abcd";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem);
+        CGS_StrView src = cgs_strv(&sb, 1, 2);
+        CGS_Error err = cgs_insert(&sb, src, 0);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&sb, "babcd"));
+    }
+
+    TEST("cgs_insert: src is the end of dst, idx in the middle");
+    {
+        char mem[16] = "abcdef";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem);
+        CGS_StrView src = cgs_strv(&sb, 3);
+        CGS_Error err = cgs_insert(&sb, src, 2);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&sb, "abdefcdef"));
+    }
+
+    TEST("cgs_insert: src is a view into dst not adjacent to idx");
+    {
+        char mem[16] = "abcdef";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem);
+        CGS_StrView src = cgs_strv(&sb, 4);
+        CGS_Error err = cgs_insert(&sb, src, 1);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&sb, "aefbcdef"));
+    }
+
+    TEST("cgs_insert: src is a view into dst after idx, char array dst");
+    {
+        char mem[16] = "hello";
+        CGS_StrView src = cgs_strv(mem, 3);
+        CGS_Error err = cgs_insert(mem, src, 0);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(mem, "lohello"));
+    }
+
+    TEST("cgs_insert: src is a view into dst after idx, fixed capacity with room for 1");
+    {
+        char mem[16] = "abcd\000GGGGGGGGGG";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 6);
+        CGS_StrView src = cgs_strv(&sb, 2);
+        CGS_Error err = cgs_insert(&sb, src, 0);
+        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(cgs_equal(&sb, "cabcd"));
+        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 6, 15), "GGGGGGGGG"));
+    }
+
+    TEST("cgs_insert: src is a view into DStr dst after idx, no reallocation");
+    {
+        CGS_DStr d = cgs_dstr_init_from("abcd");
+        cgs_dstr_ensure_cap(&d, 32);
+        CGS_StrView src = cgs_strv(&d, 2);
+        CGS_Error err = cgs_insert(&d, src, 0);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&d, "cdabcd"));
+        cgs_dstr_deinit(&d);
+    }
+
+    TEST("cgs_insert: src is a view into DStr dst, insertion reallocates");
+    {
+        CGS_DStr d = cgs_dstr_init_from("abcd");
+        cgs_dstr_shrink_to_fit(&d);
+        CGS_StrView src = cgs_strv(&d, 2);
+        CGS_Error err = cgs_insert(&d, src, 0);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&d, "cdabcd"));
+        cgs_dstr_deinit(&d);
+    }
+
     TEST("cgs_prepend: to empty string");;;
     {
         CGS_DStr dstr = cgs_dstr_init(10);
@@ -2928,2228 +4133,3050 @@ void test_split_foreach()
 
 void test_starts_with_tokens()
 {
-    TEST("cgs_starts_with_tokens: example from docs");
+    TEST("cgs_starts_with_tokens: single token exact match");
     {
-        CGS_StrView sv = cgs_strv("-> -    \n\n==");
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(sv, " \n", "->", "-", "==");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 12);
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("abc", " ", "abc");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 3);
     }
 
-    TEST("cgs_starts_with_tokens: single token, src is exactly the token");
+    TEST("cgs_starts_with_tokens: single token is a prefix of src");
     {
-        char s[] = "hello";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "hello");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 5);
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("abcdef", " ", "abc");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 3);
     }
 
-    TEST("cgs_starts_with_tokens: single token followed by a delimiter");
+    TEST("cgs_starts_with_tokens: single token not at start");
     {
-        char s[] = "hello world";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "hello");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 5);
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("xabc", " ", "abc");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
     }
 
-    TEST("cgs_starts_with_tokens: two tokens, single delimiter");
+    TEST("cgs_starts_with_tokens: token longer than src");
     {
-        char s[] = "a b";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 3);
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("ab", " ", "abc");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
     }
 
-    TEST("cgs_starts_with_tokens: long run of delimiters between tokens");
+    TEST("cgs_starts_with_tokens: matching is case sensitive");
     {
-        char s[] = "a     b";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 7);
-    }
-
-    TEST("cgs_starts_with_tokens: mixed delimiter characters in one run");
-    {
-        char s[] = "a \t\n \r b";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " \t\n\r", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 8);
-    }
-
-    TEST("cgs_starts_with_tokens: different delimiter runs between each pair");
-    {
-        char s[] = "a b\t\tc\nd";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " \t\n", "a", "b", "c", "d");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 8);
-    }
-
-    TEST("cgs_starts_with_tokens: multi-character tokens");
-    {
-        char s[] = "int main ( void )";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "int", "main", "(", "void", ")");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 17);
-    }
-
-    TEST("cgs_starts_with_tokens: same token repeated");
-    {
-        char s[] = "ab ab ab";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "ab", "ab", "ab");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 8);
-    }
-
-    TEST("cgs_starts_with_tokens: many tokens");
-    {
-        char s[] = "a b c d e f g h";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a", "b", "c", "d", "e", "f", "g", "h");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 15);
-    }
-
-    TEST("cgs_starts_with_tokens: val excludes trailing delimiters after last token");
-    {
-        char s[] = "a b   ";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 3);
-    }
-
-    TEST("cgs_starts_with_tokens: fewer tokens than src has");
-    {
-        char s[] = "a b c d";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 3);
-    }
-
-    TEST("cgs_starts_with_tokens: val can be used to continue parsing");
-    {
-        char s[] = "-> == tail";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "->", "==");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 5);
-        ASSERT_TRUE(cgs_equal(cgs_strv(s, r.val), " tail"));
-    }
-
-    TEST("cgs_starts_with_tokens: duplicate characters in delim_set");
-    {
-        char s[] = "a  b";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, "    ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 4);
-    }
-
-    TEST("cgs_starts_with_tokens: non-whitespace delimiters");
-    {
-        char s[] = "a,,;b";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, ",;", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 5);
-    }
-
-    TEST("cgs_starts_with_tokens: high-bit delimiter characters");
-    {
-        char s[] = "a\xff\xff" "b";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, "\xff", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 4);
-    }
-
-    TEST("cgs_starts_with_tokens: high-bit characters in tokens (UTF-8)");
-    {
-        char s[] = "\xc3\xa9t\xc3\xa9 x";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "\xc3\xa9t\xc3\xa9", "x");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 7);
-    }
-
-    TEST("cgs_starts_with_tokens: no delimiters between any tokens");
-    {
-        char s[] = "a!.";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a", "!", ".");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 3);
-    }
-
-    TEST("cgs_starts_with_tokens: no delimiters between multi-character tokens");
-    {
-        char s[] = "->-==";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "->", "-", "==");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 5);
-    }
-
-    TEST("cgs_starts_with_tokens: some gaps have delimiters, others don't");
-    {
-        char s[] = "a!  .";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a", "!", ".");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 5);
-    }
-
-    TEST("cgs_starts_with_tokens: consecutive identical tokens without delimiters");
-    {
-        char s[] = "aaa";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a", "a", "a");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 3);
-    }
-
-    TEST("cgs_starts_with_tokens: next token overlaps what a longer previous token could have taken");
-    {
-        char s[] = "aab";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a", "ab");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 3);
-    }
-
-    TEST("cgs_starts_with_tokens: no delimiter needed after the last token");
-    {
-        char s[] = "helloworld";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "hello");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 5);
-    }
-
-    TEST("cgs_starts_with_tokens: later last token followed directly by more text");
-    {
-        char s[] = "a bc";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 3);
-    }
-
-    TEST("cgs_starts_with_tokens: token followed directly by text that doesn't start the next token");
-    {
-        char s[] = "-> -- ==";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "->", "-", "==");
-        ASSERT_TRUE(r.err.ec != CGS_OK && r.val == 4);
-    }
-
-    TEST("cgs_starts_with_tokens: a char not in delim_set between tokens is not skipped");
-    {
-        char s[] = "a\tb";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec != CGS_OK && r.val == 1);
-    }
-
-    TEST("cgs_starts_with_tokens: expected token only partially present");
-    {
-        char s[] = "help";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "hello");
-        ASSERT_TRUE(r.err.ec != CGS_OK && r.val == 0);
-    }
-
-    TEST("cgs_starts_with_tokens: comparison is case-sensitive");
-    {
-        char s[] = "Hello";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "hello");
-        ASSERT_TRUE(r.err.ec != CGS_OK && r.val == 0);
-    }
-
-    TEST("cgs_starts_with_tokens: expected token is a single delimiter between tokens");
-    {
-        char s[] = "a -";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a", " ", "-");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 3);
-    }
-
-    TEST("cgs_starts_with_tokens: explicit delimiter token requires the delimiter to be present");
-    {
-        char s[] = "a-";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a", " ", "-");
-        ASSERT_TRUE(r.err.ec != CGS_OK && r.val == 1);
-    }
-
-    TEST("cgs_starts_with_tokens: explicit delimiter token, extra delimiters after it are skipped");
-    {
-        char s[] = "a   -";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a", " ", "-");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 5);
-    }
-
-    TEST("cgs_starts_with_tokens: explicit delimiter token matches any delimiter in delim_set");
-    {
-        char s1[] = "a\t-";
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s1, " \t", "a", " ", "-");
-        ASSERT_TRUE(r1.err.ec == CGS_OK && r1.val == 3);
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s1, " \t", "a", "\t", "-");
-        ASSERT_TRUE(r2.err.ec == CGS_OK && r2.val == 3);
-
-        char s2[] = "a -";
-        CGS_Result(unsigned) r3 = cgs_starts_with_tokens(s2, " \t", "a", "\t", "-");
-        ASSERT_TRUE(r3.err.ec == CGS_OK && r3.val == 3);
-    }
-
-    TEST("cgs_starts_with_tokens: a token char is only an explicit delimiter if it's in delim_set");
-    {
-        char s1[] = "a\t-";
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s1, "\t", "a", " ", "-");
-        ASSERT_TRUE(r1.err.ec != CGS_OK && r1.val == 1);
-
-        char s2[] = "a -";
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s2, "\t", "a", " ", "-");
-        ASSERT_TRUE(r2.err.ec == CGS_OK && r2.val == 3);
-    }
-
-    TEST("cgs_starts_with_tokens: operator-like token starting with a delimiter char never matches");
-    {
-        char s1[] = "a ->";
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s1, " -", "a", "->");
-        ASSERT_TRUE(r1.err.ec != CGS_OK && r1.val == 1);
-
-        char s2[] = "->";
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s2, " -", "->");
-        ASSERT_TRUE(r2.err.ec != CGS_OK && r2.val == 0);
-
-        CGS_Result(unsigned) r3 = cgs_starts_with_tokens(s1, " ", "a", "->");
-        ASSERT_TRUE(r3.err.ec == CGS_OK && r3.val == 4);
-    }
-
-    TEST("cgs_starts_with_tokens: two delimiter tokens back to back never match");
-    {
-        char s1[] = "a  b";
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s1, " ", "a", " ", " ", "b");
-        ASSERT_TRUE(r1.err.ec != CGS_OK && r1.val == 3);
-
-        char s2[] = "a b";
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s2, " ", "a", " ", " ", "b");
-        ASSERT_TRUE(r2.err.ec != CGS_OK && r2.val == 2);
-
-        char s3[] = "a \tb";
-        CGS_Result(unsigned) r3 = cgs_starts_with_tokens(s3, " \t", "a", " ", "\t", "b");
-        ASSERT_TRUE(r3.err.ec != CGS_OK && r3.val == 3);
-    }
-
-    TEST("cgs_starts_with_tokens: explicit delimiter first token matches leading delimiters");
-    {
-        char s1[] = " a";
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s1, " ", " ", "a");
-        ASSERT_TRUE(r1.err.ec == CGS_OK && r1.val == 2);
-
-        char s2[] = "  a";
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s2, " ", " ", "a");
-        ASSERT_TRUE(r2.err.ec == CGS_OK && r2.val == 3);
-    }
-
-    TEST("cgs_starts_with_tokens: explicit delimiter first token matches the beginning of src");
-    {
-        char s1[] = "a";
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s1, " ", " ", "a");
-        ASSERT_TRUE(r1.err.ec == CGS_OK && r1.val == 1);
-
-        char s2[] = "a b";
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s2, " ", " ", "a", "b");
-        ASSERT_TRUE(r2.err.ec == CGS_OK && r2.val == 3);
-
-        char s3[] = "ab";
-        CGS_Result(unsigned) r3 = cgs_starts_with_tokens(s3, " ", " ", "a");
-        ASSERT_TRUE(r3.err.ec == CGS_OK && r3.val == 1);
-    }
-
-    TEST("cgs_starts_with_tokens: explicit delimiter first token matches a run of the other delimiters");
-    {
-        char s[] = "\t\ta";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " \t", " ", "a");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 3);
-    }
-
-    TEST("cgs_starts_with_tokens: explicit delimiter first token, next token fails, val counts the matched leading run");
-    {
-        char s1[] = "x";
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s1, " ", " ", "a");
-        ASSERT_TRUE(r1.err.ec != CGS_OK && r1.val == 0);
-
-        char s2[] = "  x";
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s2, " ", " ", "a");
-        ASSERT_TRUE(r2.err.ec != CGS_OK && r2.val == 2);
-
-        char s3[] = "\t \tx";
-        CGS_Result(unsigned) r3 = cgs_starts_with_tokens(s3, " \t", " ", "a");
-        ASSERT_TRUE(r3.err.ec != CGS_OK && r3.val == 3);
-
-        char s4[] = "  a x";
-        CGS_Result(unsigned) r4 = cgs_starts_with_tokens(s4, " ", " ", "a", "b");
-        ASSERT_TRUE(r4.err.ec != CGS_OK && r4.val == 3);
-    }
-
-    TEST("cgs_starts_with_tokens: explicit delimiter first token, src view starting mid-word counts as the beginning");
-    {
-        char buf[] = "xa b";
-        CGS_StrView v = cgs_strv(buf, 1);
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(v, " ", " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 3);
-    }
-
-    TEST("cgs_starts_with_tokens: explicit delimiter first token on an empty src");
-    {
-        char s[] = "";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", " ", "a");
-        ASSERT_TRUE(r.err.ec != CGS_OK && r.val == 0);
-    }
-
-    TEST("cgs_starts_with_tokens: first token is a space not in delim_set, so it is literal");
-    {
-        char s1[] = "a";
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s1, "\t", " ", "a");
-        ASSERT_TRUE(r1.err.ec != CGS_OK && r1.val == 0);
-
-        char s2[] = " a";
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s2, "\t", " ", "a");
-        ASSERT_TRUE(r2.err.ec == CGS_OK && r2.val == 2);
-
-        char s3[] = "\ta";
-        CGS_Result(unsigned) r3 = cgs_starts_with_tokens(s3, "\t", " ", "a");
-        ASSERT_TRUE(r3.err.ec != CGS_OK && r3.val == 0);
-    }
-
-    TEST("cgs_starts_with_tokens: explicit delimiter last token matches trailing delimiters, val excludes them");
-    {
-        char s1[] = "a ";
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s1, " ", "a", " ");
-        ASSERT_TRUE(r1.err.ec == CGS_OK && r1.val == 1);
-
-        char s2[] = "a   ";
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s2, " ", "a", " ");
-        ASSERT_TRUE(r2.err.ec == CGS_OK && r2.val == 1);
-
-        char s3[] = "a  b";
-        CGS_Result(unsigned) r3 = cgs_starts_with_tokens(s3, " ", "a", " ");
-        ASSERT_TRUE(r3.err.ec == CGS_OK && r3.val == 1);
-    }
-
-    TEST("cgs_starts_with_tokens: explicit delimiter last token matches the end of src");
-    {
-        char s1[] = "a";
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s1, " ", "a", " ");
-        ASSERT_TRUE(r1.err.ec == CGS_OK && r1.val == 1);
-
-        char s2[] = "a b";
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s2, " ", "a", "b", " ");
-        ASSERT_TRUE(r2.err.ec == CGS_OK && r2.val == 3);
-    }
-
-    TEST("cgs_starts_with_tokens: explicit delimiter last token fails on a following non-delimiter");
-    {
-        char s1[] = "ab";
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s1, " ", "a", " ");
-        ASSERT_TRUE(r1.err.ec != CGS_OK && r1.val == 1);
-
-        char s2[] = "a bc";
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s2, " ", "a", "b", " ");
-        ASSERT_TRUE(r2.err.ec != CGS_OK && r2.val == 3);
-    }
-
-    TEST("cgs_starts_with_tokens: explicit delimiter last token matches a run of the other delimiters");
-    {
-        char s[] = "a\t\n";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " \t\n", "a", " ");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 1);
-    }
-
-    TEST("cgs_starts_with_tokens: explicit delimiter last token, end of src view counts as the end");
-    {
-        char buf[] = "ab";
-        CGS_StrView cut = cgs_strv(buf, 0, 1);
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(cut, " ", "a", " ");
-        ASSERT_TRUE(r1.err.ec == CGS_OK && r1.val == 1);
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(buf, " ", "a", " ");
-        ASSERT_TRUE(r2.err.ec != CGS_OK && r2.val == 1);
-    }
-
-    TEST("cgs_starts_with_tokens: explicit delimiter last token after a token ending with a delimiter");
-    {
-        char s1[] = "a ";
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s1, " ", "a ", " ");
-        ASSERT_TRUE(r1.err.ec == CGS_OK && r1.val == 2);
-
-        char s2[] = "a  b";
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s2, " ", "a ", " ");
-        ASSERT_TRUE(r2.err.ec == CGS_OK && r2.val == 2);
-
-        char s3[] = "a b";
-        CGS_Result(unsigned) r3 = cgs_starts_with_tokens(s3, " ", "a ", " ");
-        ASSERT_TRUE(r3.err.ec != CGS_OK && r3.val == 2);
-    }
-
-    TEST("cgs_starts_with_tokens: last token is a space not in delim_set, so it is literal");
-    {
-        char s1[] = "a ";
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s1, "\t", "a", " ");
-        ASSERT_TRUE(r1.err.ec == CGS_OK && r1.val == 2);
-
-        char s2[] = "a";
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s2, "\t", "a", " ");
-        ASSERT_TRUE(r2.err.ec != CGS_OK && r2.val == 1);
-
-        char s3[] = "a\t";
-        CGS_Result(unsigned) r3 = cgs_starts_with_tokens(s3, "\t", "a", " ");
-        ASSERT_TRUE(r3.err.ec != CGS_OK && r3.val == 1);
-    }
-
-    TEST("cgs_starts_with_tokens: explicit delimiter tokens at both ends");
-    {
-        char s1[] = "a";
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s1, " ", " ", "a", " ");
-        ASSERT_TRUE(r1.err.ec == CGS_OK && r1.val == 1);
-
-        char s2[] = "  a  ";
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s2, " ", " ", "a", " ");
-        ASSERT_TRUE(r2.err.ec == CGS_OK && r2.val == 3);
-
-        char s3[] = "ab";
-        CGS_Result(unsigned) r3 = cgs_starts_with_tokens(s3, " ", " ", "a", " ");
-        ASSERT_TRUE(r3.err.ec != CGS_OK && r3.val == 1);
-
-        char s4[] = "xa";
-        CGS_Result(unsigned) r4 = cgs_starts_with_tokens(s4, " ", " ", "a", " ");
-        ASSERT_TRUE(r4.err.ec != CGS_OK && r4.val == 0);
-
-        char s5[] = "a b";
-        CGS_Result(unsigned) r5 = cgs_starts_with_tokens(s5, " ", " ", "a", "b", " ");
-        ASSERT_TRUE(r5.err.ec == CGS_OK && r5.val == 3);
-
-        char s6[] = "  ab";
-        CGS_Result(unsigned) r6 = cgs_starts_with_tokens(s6, " ", " ", "a", " ");
-        ASSERT_TRUE(r6.err.ec != CGS_OK && r6.val == 3);
-
-        char s7[] = "  xa";
-        CGS_Result(unsigned) r7 = cgs_starts_with_tokens(s7, " ", " ", "a", " ");
-        ASSERT_TRUE(r7.err.ec != CGS_OK && r7.val == 2);
-    }
-
-    TEST("cgs_starts_with_tokens: explicit delimiter tokens at both ends, a middle explicit delimiter is still required");
-    {
-        char s1[] = "a b";
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s1, " ", " ", "a", " ", "b", " ");
-        ASSERT_TRUE(r1.err.ec == CGS_OK && r1.val == 3);
-
-        char s2[] = "ab";
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s2, " ", " ", "a", " ", "b", " ");
-        ASSERT_TRUE(r2.err.ec != CGS_OK && r2.val == 1);
-    }
-
-    TEST("cgs_starts_with_tokens: first expected token starting with a delimiter never matches");
-    {
-        char s1[] = " a";
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s1, " ", " a");
-        ASSERT_TRUE(r1.err.ec != CGS_OK && r1.val == 0);
-
-        char s2[] = "a";
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s2, " ", " a");
-        ASSERT_TRUE(r2.err.ec != CGS_OK && r2.val == 0);
-
-        char s3[] = "  a";
-        CGS_Result(unsigned) r3 = cgs_starts_with_tokens(s3, " ", " a");
-        ASSERT_TRUE(r3.err.ec != CGS_OK && r3.val == 0);
-    }
-
-    TEST("cgs_starts_with_tokens: later expected token starting with a delimiter never matches");
-    {
-        char s1[] = "a b";
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s1, " ", "a", " b");
-        ASSERT_TRUE(r1.err.ec != CGS_OK && r1.val == 1);
-
-        char s2[] = "ab";
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s2, " ", "a", " b");
-        ASSERT_TRUE(r2.err.ec != CGS_OK && r2.val == 1);
-
-        char s3[] = "a\t b";
-        CGS_Result(unsigned) r3 = cgs_starts_with_tokens(s3, " \t", "a", " b");
-        ASSERT_TRUE(r3.err.ec != CGS_OK && r3.val == 1);
-    }
-
-    TEST("cgs_starts_with_tokens: token starting with a non-space delimiter never matches");
-    {
-        char s1[] = "\ta";
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s1, " \t", "\ta");
-        ASSERT_TRUE(r1.err.ec != CGS_OK && r1.val == 0);
-
-        char s2[] = "\xff" "a";
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s2, "\xff", "\xff" "a");
-        ASSERT_TRUE(r2.err.ec != CGS_OK && r2.val == 0);
-    }
-
-    TEST("cgs_starts_with_tokens: a token's first char only counts as a delimiter if it's in the delim_set view");
-    {
-        char s[] = "\na";
-        char dset[] = " \n";
-        CGS_StrView space_only = cgs_strv(dset, 0, 1);
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s, space_only, "\na");
-        ASSERT_TRUE(r1.err.ec == CGS_OK && r1.val == 2);
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s, dset, "\na");
-        ASSERT_TRUE(r2.err.ec != CGS_OK && r2.val == 0);
-    }
-
-    TEST("cgs_starts_with_tokens: expected token ends with a delimiter");
-    {
-        char s1[] = "a ";
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s1, " ", "a ");
-        ASSERT_TRUE(r1.err.ec == CGS_OK && r1.val == 2);
-
-        char s2[] = "a";
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s2, " ", "a ");
-        ASSERT_TRUE(r2.err.ec != CGS_OK && r2.val == 0);
-
-        char s3[] = "ab";
-        CGS_Result(unsigned) r3 = cgs_starts_with_tokens(s3, " ", "a ");
-        ASSERT_TRUE(r3.err.ec != CGS_OK && r3.val == 0);
-
-        char s4[] = "a\tb";
-        CGS_Result(unsigned) r4 = cgs_starts_with_tokens(s4, " \t", "a ");
-        ASSERT_TRUE(r4.err.ec != CGS_OK && r4.val == 0);
-    }
-
-    TEST("cgs_starts_with_tokens: expected token ends with a delimiter, val excludes the rest of the run");
-    {
-        char s[] = "a   b";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a ");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 2);
-    }
-
-    TEST("cgs_starts_with_tokens: expected token ends with a delimiter, then another token");
-    {
-        char s[] = "a  b";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a ", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 4);
-    }
-
-    TEST("cgs_starts_with_tokens: later expected token ends with a delimiter");
-    {
-        char s[] = "x a  b";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "x", "a ", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 6);
-    }
-
-    TEST("cgs_starts_with_tokens: expected token starting and ending with a delimiter never matches");
-    {
-        char s1[] = " a ";
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s1, " ", " a ");
-        ASSERT_TRUE(r1.err.ec != CGS_OK && r1.val == 0);
-
-        char s2[] = "x  a  ";
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s2, " ", "x", " a ");
-        ASSERT_TRUE(r2.err.ec != CGS_OK && r2.val == 1);
-    }
-
-    TEST("cgs_starts_with_tokens: expected token with a delimiter in the middle");
-    {
-        char s[] = "a b c";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a b", "c");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 5);
-    }
-
-    TEST("cgs_starts_with_tokens: later expected token with a delimiter in the middle");
-    {
-        char s[] = "x a b c";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "x", "a b", "c");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 7);
-    }
-
-    TEST("cgs_starts_with_tokens: expected token with a delimiter in the middle, after leading delimiters");
-    {
-        char s[] = "  a b";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a b");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 5);
-    }
-
-    TEST("cgs_starts_with_tokens: delimiter inside an expected token must match exactly");
-    {
-        char s1[] = "a\tb";
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s1, " \t", "a b");
-        ASSERT_TRUE(r1.err.ec != CGS_OK && r1.val == 0);
-
-        char s2[] = "a\t b";
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s2, " \t", "a b");
-        ASSERT_TRUE(r2.err.ec != CGS_OK && r2.val == 0);
-
-        char s3[] = "a b";
-        CGS_Result(unsigned) r3 = cgs_starts_with_tokens(s3, " \t", "a b");
-        ASSERT_TRUE(r3.err.ec == CGS_OK && r3.val == 3);
-    }
-
-    TEST("cgs_starts_with_tokens: delimiters inside an expected token are not collapsed");
-    {
-        char s1[] = "a  b";
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s1, " ", "a  b");
-        ASSERT_TRUE(r1.err.ec == CGS_OK && r1.val == 4);
-
-        char s2[] = "a b";
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s2, " ", "a  b");
-        ASSERT_TRUE(r2.err.ec != CGS_OK && r2.val == 0);
-
-        char s3[] = "a   b";
-        CGS_Result(unsigned) r3 = cgs_starts_with_tokens(s3, " ", "a  b");
-        ASSERT_TRUE(r3.err.ec != CGS_OK && r3.val == 0);
-
-        char s4[] = "a\t b";
-        CGS_Result(unsigned) r4 = cgs_starts_with_tokens(s4, " \t", "a  b");
-        ASSERT_TRUE(r4.err.ec != CGS_OK && r4.val == 0);
-    }
-
-    TEST("cgs_starts_with_tokens: non-space delimiter inside an expected token must match exactly");
-    {
-        char s1[] = "a\tb";
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s1, " \t", "a\tb");
-        ASSERT_TRUE(r1.err.ec == CGS_OK && r1.val == 3);
-
-        char s2[] = "a b";
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s2, " \t", "a\tb");
-        ASSERT_TRUE(r2.err.ec != CGS_OK && r2.val == 0);
-    }
-
-    TEST("cgs_starts_with_tokens: high-bit delimiter inside an expected token must match exactly");
-    {
-        char s1[] = "a\xff" "b";
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s1, "\xff", "a\xff" "b");
-        ASSERT_TRUE(r1.err.ec == CGS_OK && r1.val == 3);
-
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s1, " \xff", "a b");
-        ASSERT_TRUE(r2.err.ec != CGS_OK && r2.val == 0);
-
-        char s2[] = "a b";
-        CGS_Result(unsigned) r3 = cgs_starts_with_tokens(s2, " \xff", "a\xff" "b");
-        ASSERT_TRUE(r3.err.ec != CGS_OK && r3.val == 0);
-    }
-
-    TEST("cgs_starts_with_tokens: token of several mixed delimiters never matches");
-    {
-        char s1[] = "a \t\n b";
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s1, " \t\n", "a", " \t\n ", "b");
-        ASSERT_TRUE(r1.err.ec != CGS_OK && r1.val == 1);
-
-        char s2[] = "a\t \n b";
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s2, " \t\n", "a", " \t\n ", "b");
-        ASSERT_TRUE(r2.err.ec != CGS_OK && r2.val == 1);
-    }
-
-    TEST("cgs_starts_with_tokens: token of several identical delimiters never matches");
-    {
-        char s1[] = "a   ";
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s1, " ", "a", "   ");
-        ASSERT_TRUE(r1.err.ec != CGS_OK && r1.val == 1);
-
-        char s2[] = "   ";
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s2, " ", "   ");
-        ASSERT_TRUE(r2.err.ec != CGS_OK && r2.val == 0);
-
-        char s3[] = "a--b";
-        CGS_Result(unsigned) r3 = cgs_starts_with_tokens(s3, " -", "a", "--", "b");
-        ASSERT_TRUE(r3.err.ec != CGS_OK && r3.val == 1);
-
-        char s4[] = "a -- b";
-        CGS_Result(unsigned) r4 = cgs_starts_with_tokens(s4, " -", "a", "--", "b");
-        ASSERT_TRUE(r4.err.ec != CGS_OK && r4.val == 1);
-    }
-
-    TEST("cgs_starts_with_tokens: whitespace not in delim_set is an ordinary token char");
-    {
-        char s[] = "a\tb c";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a\tb", "c");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 5);
-    }
-
-    TEST("cgs_starts_with_tokens: whether a single-char token is a delimiter token follows the delim_set view");
-    {
-        char s[] = "a -";
-        char dset[] = " \t";
-        CGS_StrView space_only = cgs_strv(dset, 0, 1);
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s, space_only, "a", "\t", "-");
-        ASSERT_TRUE(r1.err.ec != CGS_OK && r1.val == 1);
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s, dset, "a", "\t", "-");
-        ASSERT_TRUE(r2.err.ec == CGS_OK && r2.val == 3);
-    }
-
-    TEST("cgs_starts_with_tokens: single delimiter token consumes a mixed run");
-    {
-        char s[] = "a \t \t-";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " \t", "a", " ", "-");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 6);
-    }
-
-    TEST("cgs_starts_with_tokens: failure after a single delimiter token, val includes the consumed run");
-    {
-        char s[] = "a  x";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a", " ", "b");
-        ASSERT_TRUE(r.err.ec != CGS_OK && r.val == 3);
-    }
-
-    TEST("cgs_starts_with_tokens: val with an explicit delimiter last token can be used to continue parsing");
-    {
-        char s[] = "a   tail";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a", " ");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 1);
-        ASSERT_TRUE(cgs_equal(cgs_strv(s, r.val), "   tail"));
-    }
-
-    TEST("cgs_starts_with_tokens: empty expected token matches trivially");
-    {
-        char s[] = "abc";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 0);
-    }
-
-    TEST("cgs_starts_with_tokens: first token does not match");
-    {
-        char s[] = "hello";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "world");
-        ASSERT_TRUE(r.err.ec != CGS_OK && r.val == 0);
-    }
-
-    TEST("cgs_starts_with_tokens: src shorter than first token");
-    {
-        char s[] = "he";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "hello");
-        ASSERT_TRUE(r.err.ec != CGS_OK && r.val == 0);
-    }
-
-    TEST("cgs_starts_with_tokens: second token fails, val is end of first token");
-    {
-        char s[] = "a x";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec != CGS_OK && r.val == 1);
-    }
-
-    TEST("cgs_starts_with_tokens: val excludes delimiters skipped before the failed token");
-    {
-        char s[] = "a     x";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec != CGS_OK && r.val == 1);
-    }
-
-    TEST("cgs_starts_with_tokens: last of several tokens fails");
-    {
-        char s[] = "a b c";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a", "b", "d");
-        ASSERT_TRUE(r.err.ec != CGS_OK && r.val == 3);
-    }
-
-    TEST("cgs_starts_with_tokens: middle token fails, later tokens would have matched");
-    {
-        char s[] = "a x c";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a", "b", "c");
-        ASSERT_TRUE(r.err.ec != CGS_OK && r.val == 1);
-    }
-
-    TEST("cgs_starts_with_tokens: token only partially present at end of src");
-    {
-        char s[] = "-> =";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "->", "==");
-        ASSERT_TRUE(r.err.ec != CGS_OK && r.val == 2);
-    }
-
-    TEST("cgs_starts_with_tokens: expected token longer than remaining src");
-    {
-        char s[] = "a bc";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a", "bcd");
-        ASSERT_TRUE(r.err.ec != CGS_OK && r.val == 1);
-    }
-
-    TEST("cgs_starts_with_tokens: src ends right after a token");
-    {
-        char s[] = "a";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec != CGS_OK && r.val == 1);
-    }
-
-    TEST("cgs_starts_with_tokens: src ends inside the delimiters before a token");
-    {
-        char s[] = "a   ";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec != CGS_OK && r.val == 1);
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("Abc", " ", "abc");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
     }
 
     TEST("cgs_starts_with_tokens: empty src");
     {
-        char s[] = "";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a");
-        ASSERT_TRUE(r.err.ec != CGS_OK && r.val == 0);
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("", " ", "a");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
     }
 
-    TEST("cgs_starts_with_tokens: src is only delimiters");
+    TEST("cgs_starts_with_tokens: empty src with leading delim token");
     {
-        char s[] = "   ";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a");
-        ASSERT_TRUE(r.err.ec != CGS_OK && r.val == 0);
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("", " ", " a");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
     }
 
-    TEST("cgs_starts_with_tokens: empty delim_set, tokens must be directly adjacent");
+    TEST("cgs_starts_with_tokens: src of only delims");
     {
-        char s1[] = "->-";
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s1, "", "->", "-");
-        ASSERT_TRUE(r1.err.ec == CGS_OK && r1.val == 3);
-
-        char s2[] = "-> -";
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s2, "", "->", "-");
-        ASSERT_TRUE(r2.err.ec != CGS_OK && r2.val == 2);
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("   ", " ", "a");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
     }
 
-    TEST("cgs_starts_with_tokens: empty delim_set, space in a token matches only a literal space");
+    TEST("cgs_starts_with_tokens: src of only delims with leading delim token");
     {
-        char s1[] = "a b";
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s1, "", "a", " ", "b");
-        ASSERT_TRUE(r1.err.ec == CGS_OK && r1.val == 3);
-
-        char s2[] = "a\tb";
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s2, "", "a", " ", "b");
-        ASSERT_TRUE(r2.err.ec != CGS_OK && r2.val == 1);
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("   ", " ", " a");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
     }
 
-    TEST("cgs_starts_with_tokens: src ends before the second token");
+    TEST("cgs_starts_with_tokens: leading delims are skipped and counted");
     {
-        char s[] = "->";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, "", "->", "-");
-        ASSERT_TRUE(r.err.ec != CGS_OK && r.val == 2);
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("   abc", " ", "abc");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 6);
     }
 
-    TEST("cgs_starts_with_tokens: respects src view length between tokens");
+    TEST("cgs_starts_with_tokens: mixed leading delims are skipped");
     {
-        char buf[] = "-> - ==";
-        CGS_StrView cut = cgs_strv(buf, 0, 4);
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(cut, " ", "->", "-", "==");
-        ASSERT_TRUE(r1.err.ec != CGS_OK && r1.val == 4);
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(buf, " ", "->", "-", "==");
-        ASSERT_TRUE(r2.err.ec == CGS_OK && r2.val == 7);
+        CGS_Result(unsigned) r = cgs_starts_with_tokens(" \t\n abc", " \t\n", "abc");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 7);
     }
 
-    TEST("cgs_starts_with_tokens: respects src view length inside a token");
+    TEST("cgs_starts_with_tokens: skipped leading delims not counted on failure");
     {
-        char buf[] = "a bcd";
-        CGS_StrView cut = cgs_strv(buf, 0, 4);
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(cut, " ", "a", "bcd");
-        ASSERT_TRUE(r1.err.ec != CGS_OK && r1.val == 1);
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(buf, " ", "a", "bcd");
-        ASSERT_TRUE(r2.err.ec == CGS_OK && r2.val == 5);
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("   x", " ", "a");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
     }
 
-    TEST("cgs_starts_with_tokens: src continuing past the last token doesn't change val");
+    TEST("cgs_starts_with_tokens: tokens with no delims between them");
     {
-        char buf[] = "a bcd";
-        CGS_StrView cut = cgs_strv(buf, 0, 4);
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(cut, " ", "a", "bc");
-        ASSERT_TRUE(r1.err.ec == CGS_OK && r1.val == 4);
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(buf, " ", "a", "bc");
-        ASSERT_TRUE(r2.err.ec == CGS_OK && r2.val == 4);
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("abc", " ", "a", "b", "c");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 3);
     }
 
-    TEST("cgs_starts_with_tokens: respects delim_set view length");
+    TEST("cgs_starts_with_tokens: tokens separated by single delims");
     {
-        char s[] = "a\nb";
-        char dset[] = " \n";
-        CGS_StrView space_only = cgs_strv(dset, 0, 1);
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s, space_only, "a", "b");
-        ASSERT_TRUE(r1.err.ec != CGS_OK && r1.val == 1);
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s, dset, "a", "b");
-        ASSERT_TRUE(r2.err.ec == CGS_OK && r2.val == 3);
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a b c", " ", "a", "b", "c");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 5);
     }
 
-    TEST("cgs_starts_with_tokens: respects token view length");
+    TEST("cgs_starts_with_tokens: tokens separated by delim runs");
     {
-        char s[] = "-> ==";
-        char tok[] = "->XYZ";
-        CGS_StrView arrow = cgs_strv(tok, 0, 2);
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", arrow, "==");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 5);
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a   b \t c", " \t", "a", "b", "c");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 9);
     }
 
-    TEST("cgs_starts_with_tokens: src as char*");
+    TEST("cgs_starts_with_tokens: some tokens separated, some adjacent");
     {
-        char buf[] = "a b";
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a.b..cd", ".", "a", "b", "c", "d");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 7);
+    }
+
+    TEST("cgs_starts_with_tokens: text after the match is ignored");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a b rest", " ", "a", "b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: delims after last token are not counted");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a b   ", " ", "a", "b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: second token fails right after first");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("abx", " ", "ab", "c");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 2);
+    }
+
+    TEST("cgs_starts_with_tokens: failure after delim run counts only matched tokens");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("ab   x", " ", "ab", "c");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 2);
+    }
+
+    TEST("cgs_starts_with_tokens: failure on fourth token");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a b c x", " ", "a", "b", "c", "d");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 5);
+    }
+
+    TEST("cgs_starts_with_tokens: token only partially present");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a  bc", " ", "a", "bcd");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 1);
+    }
+
+    TEST("cgs_starts_with_tokens: src ends before second token");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("abc", " ", "abc", "d");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: src ends in delims before second token");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("abc  ", " ", "abc", "d");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: repeated tokens");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("aaa", "", "a", "a");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 2);
+    }
+
+    TEST("cgs_starts_with_tokens: tokens in wrong order");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("b a", " ", "a", "b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: empty delim charset requires adjacent tokens");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("abcd", "", "ab", "cd");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 4);
+    }
+
+    TEST("cgs_starts_with_tokens: empty delim charset treats space as ordinary char");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("ab cd", "", "ab", "cd");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 2);
+    }
+
+    TEST("cgs_starts_with_tokens: empty delim charset token with leading space is literal");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("ab cd", "", "ab", " cd");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 5);
+    }
+
+    TEST("cgs_starts_with_tokens: empty delim charset does not skip leading spaces");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens(" ab", "", "ab");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: empty delim charset token with trailing space is literal");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("abc d", "", "abc ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 4);
+    }
+
+    TEST("cgs_starts_with_tokens: empty delim charset literal trailing space missing");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("abc", "", "abc ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: whitespace is not a delim unless in charset");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens(" abc", ",", "abc");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: non-whitespace delims");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens(",,a;b", ",;", "a", "b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 5);
+    }
+
+    TEST("cgs_starts_with_tokens: delim inside token matched literally");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a b c", " ", "a b", "c");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 5);
+    }
+
+    TEST("cgs_starts_with_tokens: delim inside token must match exactly");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a\tb", " \t", "a b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: delim run inside token is not collapsed");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a  b", " ", "a b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: leading space not in charset is literal");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a x", ",", "a", " x");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: leading space not in charset after skipped delims");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a, x", ",", "a", " x");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 4);
+    }
+
+    TEST("cgs_starts_with_tokens: leading space not in charset must be present");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a,x", ",", "a", " x");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 1);
+    }
+
+    TEST("cgs_starts_with_tokens: leading delim requires a delim before token");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("ab", " ", "a", " b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 1);
+    }
+
+    TEST("cgs_starts_with_tokens: leading delim satisfied by a single delim");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a b", " ", "a", " b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: leading delim consumes a delim run");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a    b", " ", "a", " b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 6);
+    }
+
+    TEST("cgs_starts_with_tokens: leading delim matches another delim char");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a\tb", " \t", "a", " b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: leading delim matches a mixed delim run");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a \t,b", " \t,", "a", " b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 5);
+    }
+
+    TEST("cgs_starts_with_tokens: leading delim written as a different delim char");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a b", " ,", "a", ",b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: leading delim fails on char not in charset");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a\tb", " ", "a", " b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 1);
+    }
+
+    TEST("cgs_starts_with_tokens: first token leading delim matches start of src");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("int x", " ", " int");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: first token leading delim matches leading delims");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("  int x", " ", " int");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 5);
+    }
+
+    TEST("cgs_starts_with_tokens: first token leading delim does not match mid word");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("xint", " ", " int");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: first token leading delim after delims then word");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("  xint", " ", " int");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: first token leading delim failure does not count delims");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("  x", " ", " a");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: failure after leading delim first token counts its delims");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("  ab x", " ", " ab", "c");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 4);
+    }
+
+    TEST("cgs_starts_with_tokens: leading delim on every token");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a b c", " ", " a", " b", " c");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 5);
+    }
+
+    TEST("cgs_starts_with_tokens: leading delim on every token, one missing");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a bc", " ", " a", " b", " c");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: required and optional delims");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("int x    =y;", " ", " int", " x", "=", "y");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 11);
+    }
+
+    TEST("cgs_starts_with_tokens: required delim missing");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("intx    =y;", " ", " int", " x", "=", "y");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: optional delims absent");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("int x=y;", " ", " int", " x", "=", "y");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 7);
+    }
+
+    TEST("cgs_starts_with_tokens: required delim of wrong kind");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("int\tx", " ", " int", " x");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: loop header with required delim");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("for(int i=0;", " ", "for", "(", "int", " i", "=", "0", ";");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 12);
+    }
+
+    TEST("cgs_starts_with_tokens: loop header with required delim missing");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("for(inti=0;", " ", "for", "(", "int", " i", "=", "0", ";");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 7);
+    }
+
+    TEST("cgs_starts_with_tokens: loop header with only optional delims");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("for(inti=0;", " ", "for", "(", "int", "i", "=", "0", ";");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 11);
+    }
+
+    TEST("cgs_starts_with_tokens: loop header spaced out");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("for ( int i = 0 ;", " ", "for", "(", "int", "i", "=", "0", ";");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 17);
+    }
+
+    TEST("cgs_starts_with_tokens: trailing delim matches end of src");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("abc", " ", "abc ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: trailing delim matches delim, which is not counted");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("abc def", " ", "abc ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: trailing delim run is not counted");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("abc   def", " ", "abc ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: trailing delim at end of src is not counted");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("abc ", " ", "abc ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: trailing delim followed by non-delim");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("abcd", " ", "abc ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+    }
+
+    TEST("cgs_starts_with_tokens: trailing delim matches another delim char");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("abc;", " ;", "abc ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: trailing delim written as a different delim char");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("abc def", " ;", "abc;");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: trailing delim on last of several tokens");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("  a b c", " ", "a", "b", "c ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 7);
+    }
+
+    TEST("cgs_starts_with_tokens: trailing delim with leading delims in src");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("  abc", " ", "a", "b", "c ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 5);
+    }
+
+    TEST("cgs_starts_with_tokens: trailing delim on last of several tokens fails");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a b cd", " ", "a", "b", "c ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+    }
+
+    TEST("cgs_starts_with_tokens: leading and trailing delim on one token");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("int x", " ", " int ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: leading and trailing delim, whole src");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("int", " ", " int ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: leading and trailing delim, longer word");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("integer", " ", " int ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+    }
+
+    TEST("cgs_starts_with_tokens: directive");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("#include <a.h>", " \t", "#", "include");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 8);
+    }
+
+    TEST("cgs_starts_with_tokens: directive with spacing");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("  #  include <a.h>", " \t", "#", "include");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 12);
+    }
+
+    TEST("cgs_starts_with_tokens: directive with trailing delim");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("# include\t<a.h>", " \t", "#", "include ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 9);
+    }
+
+    TEST("cgs_starts_with_tokens: directive with trailing delim at end of src");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("#include", " \t", "#", "include ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 8);
+    }
+
+    TEST("cgs_starts_with_tokens: directive with trailing delim, longer word");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("#includex", " \t", "#", "include ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+    }
+
+    TEST("cgs_starts_with_tokens: else if");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("else \t if (x)", " \t", "else", " if ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 9);
+    }
+
+    TEST("cgs_starts_with_tokens: else if without delim between");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("elseif (x)", " \t", "else", " if ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 4);
+    }
+
+    TEST("cgs_starts_with_tokens: else if, longer word");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("else iffy", " \t", "else", " if ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+    }
+
+    TEST("cgs_starts_with_tokens: misspelled keyword");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("SELECT * FORM users", " ", "SELECT", "*", "FROM");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 8);
+    }
+
+    TEST("cgs_starts_with_tokens: src view starting mid word counts as start");
+    {
+        char s[] = "xint y";
+        CGS_StrView v = cgs_strv(s, 1);
+        CGS_Result(unsigned) a = cgs_starts_with_tokens(v, " ", " int", " y");
+        CGS_Result(unsigned) b = cgs_starts_with_tokens(s, " ", " int", " y");
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_EQ(a.val, 5);
+        ASSERT_EQ(b.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(b.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: src view ending mid word counts as end");
+    {
+        char s[] = "integer";
+        CGS_StrView v = cgs_strv(s, 0, 3);
+        CGS_Result(unsigned) a = cgs_starts_with_tokens(v, " ", "int ");
+        CGS_Result(unsigned) b = cgs_starts_with_tokens(s, " ", "int ");
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_EQ(a.val, 3);
+        ASSERT_EQ(b.err.ec, CGS_NOT_FOUND);
+    }
+
+    TEST("cgs_starts_with_tokens: src view is not read past its end");
+    {
+        char s[] = "abcx";
+        CGS_StrView v = cgs_strv(s, 0, 3);
+        CGS_Result(unsigned) a = cgs_starts_with_tokens(v, "", "abcx");
+        CGS_Result(unsigned) b = cgs_starts_with_tokens(v, "", "abc");
+        ASSERT_EQ(a.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(a.val, 0);
+        ASSERT_EQ(b.err.ec, CGS_OK);
+        ASSERT_EQ(b.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: src view of delims after a word");
+    {
+        char s[] = "ab   ";
+        CGS_StrView v = cgs_strv(s, 2);
+        CGS_Result(unsigned) r = cgs_starts_with_tokens(v, " ", "a");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: empty src view");
+    {
+        char s[] = "abc";
+        CGS_StrView v = cgs_strv(s, 3);
+        CGS_Result(unsigned) r = cgs_starts_with_tokens(v, " ", "a");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: delim charset view excludes chars outside it");
+    {
+        char d[] = " ,;";
+        CGS_StrView dv = cgs_strv(d, 0, 2);
+        CGS_Result(unsigned) a = cgs_starts_with_tokens("a,b", dv, "a", " b");
+        CGS_Result(unsigned) b = cgs_starts_with_tokens("a;b", dv, "a", " b");
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_EQ(a.val, 3);
+        ASSERT_EQ(b.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(b.val, 1);
+    }
+
+    TEST("cgs_starts_with_tokens: token view with leading delim");
+    {
+        char t[] = "x int";
+        CGS_StrView tv = cgs_strv(t, 1);
+        CGS_Result(unsigned) a = cgs_starts_with_tokens("a int", " ", "a", tv);
+        CGS_Result(unsigned) b = cgs_starts_with_tokens("aint", " ", "a", tv);
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_EQ(a.val, 5);
+        ASSERT_EQ(b.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(b.val, 1);
+    }
+
+    TEST("cgs_starts_with_tokens: token view with trailing delim");
+    {
+        char t[] = "abc xyz";
+        CGS_StrView tv = cgs_strv(t, 0, 4);
+        CGS_Result(unsigned) a = cgs_starts_with_tokens("abc", " ", tv);
+        CGS_Result(unsigned) b = cgs_starts_with_tokens("abc d", " ", tv);
+        CGS_Result(unsigned) c = cgs_starts_with_tokens("abcd", " ", tv);
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_EQ(a.val, 3);
+        ASSERT_EQ(b.err.ec, CGS_OK);
+        ASSERT_EQ(b.val, 3);
+        ASSERT_EQ(c.err.ec, CGS_NOT_FOUND);
+    }
+
+    TEST("cgs_starts_with_tokens: token view is not read past its end");
+    {
+        char t[] = "abcdef";
+        CGS_StrView tv = cgs_strv(t, 0, 3);
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("abcxyz", " ", tv);
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: src as unsigned char array");
+    {
+        unsigned char s[] = "  int x";
+        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", " int", " x");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 7);
+    }
+
+    TEST("cgs_starts_with_tokens: src as char pointer");
+    {
+        char buf[] = "  int x";
         char *s = buf;
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 3);
+        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", " int", " x");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 7);
     }
 
-    TEST("cgs_starts_with_tokens: src as unsigned char[]");
+    TEST("cgs_starts_with_tokens: src as CGS_ZStrView");
     {
-        unsigned char s[] = {'a', ' ', 'b', 0};
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 3);
+        char s[] = "ab  int x";
+        CGS_ZStrView z = cgs_zstrv(s, 2);
+        CGS_Result(unsigned) r = cgs_starts_with_tokens(z, " ", " int", " x");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 7);
+    }
+
+    TEST("cgs_starts_with_tokens: src as CGS_ZStrView starting mid word");
+    {
+        char s[] = "xint x";
+        CGS_ZStrView z = cgs_zstrv(s, 1);
+        CGS_Result(unsigned) r = cgs_starts_with_tokens(z, " ", " int", " x");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 5);
     }
 
     TEST("cgs_starts_with_tokens: src as CGS_DStr and CGS_DStr*");
     {
-        CGS_DStr d = cgs_dstr_init_from("a b");
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(d, " ", "a", "b");
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(&d, " ", "a", "b");
-        ASSERT_TRUE(r1.err.ec == CGS_OK && r1.val == 3);
-        ASSERT_TRUE(r2.err.ec == CGS_OK && r2.val == 3);
+        CGS_DStr d = cgs_dstr_init_from("  int x");
+        CGS_Result(unsigned) a = cgs_starts_with_tokens(d, " ", " int", " x");
+        CGS_Result(unsigned) b = cgs_starts_with_tokens(&d, " ", " int", " x");
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_EQ(a.val, 7);
+        ASSERT_EQ(b.err.ec, CGS_OK);
+        ASSERT_EQ(b.val, 7);
         cgs_dstr_deinit(&d);
     }
 
     TEST("cgs_starts_with_tokens: src as CGS_StrBuf and CGS_StrBuf*");
     {
-        char buf[64] = "a b";
-        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(buf, sizeof(buf));
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(sb, " ", "a", "b");
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(&sb, " ", "a", "b");
-        ASSERT_TRUE(r1.err.ec == CGS_OK && r1.val == 3);
-        ASSERT_TRUE(r2.err.ec == CGS_OK && r2.val == 3);
+        char buf[32] = "  int x";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(buf);
+        CGS_Result(unsigned) a = cgs_starts_with_tokens(sb, " ", " int", " x");
+        CGS_Result(unsigned) b = cgs_starts_with_tokens(&sb, " ", " int", " x");
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_EQ(a.val, 7);
+        ASSERT_EQ(b.err.ec, CGS_OK);
+        ASSERT_EQ(b.val, 7);
     }
 
     TEST("cgs_starts_with_tokens: src as CGS_MutStrRef");
     {
-        char buf[] = "a b";
-        CGS_MutStrRef ref = cgs_mutstr_ref(buf);
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(ref, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 3);
+        char buf[32] = "  int x";
+        CGS_MutStrRef m = cgs_mutstr_ref(buf);
+        CGS_Result(unsigned) r = cgs_starts_with_tokens(m, " ", " int", " x");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 7);
     }
 
-    TEST("cgs_starts_with_tokens: delim_set as CGS_DStr");
+    TEST("cgs_starts_with_tokens: src as CGS_MutStrRef to a CGS_DStr");
     {
-        char s[] = "a b";
-        CGS_DStr delims = cgs_dstr_init_from(" ");
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, delims, "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 3);
-        cgs_dstr_deinit(&delims);
+        CGS_DStr d = cgs_dstr_init_from("  int x");
+        CGS_MutStrRef m = cgs_mutstr_ref(&d);
+        CGS_Result(unsigned) r = cgs_starts_with_tokens(m, " ", " int", " x");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 7);
+        cgs_dstr_deinit(&d);
     }
 
-    TEST("cgs_starts_with_tokens: tokens of mixed anystr types");
+    TEST("cgs_starts_with_tokens: delim charset as unsigned char array");
     {
-        char s[] = "a b c";
-        char t1[] = "a";
-        CGS_StrView t2 = cgs_strv("b");
-        CGS_DStr t3 = cgs_dstr_init_from("c");
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", t1, t2, t3);
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 5);
-        cgs_dstr_deinit(&t3);
+        unsigned char d[] = ";";
+        CGS_Result(unsigned) a = cgs_starts_with_tokens("a;b", d, "a", ";b");
+        CGS_Result(unsigned) b = cgs_starts_with_tokens("ab", d, "a", ";b");
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_EQ(a.val, 3);
+        ASSERT_EQ(b.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(b.val, 1);
     }
 
-    TEST("cgs_starts_with_tokens: leading delimiters before the first token are skipped");
+    TEST("cgs_starts_with_tokens: delim charset as CGS_ZStrView");
     {
-        char s[] = " ->";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "->");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 3);
+        char s[] = "x;";
+        CGS_ZStrView z = cgs_zstrv(s, 1);
+        CGS_Result(unsigned) a = cgs_starts_with_tokens("a;b", z, "a", ";b");
+        CGS_Result(unsigned) b = cgs_starts_with_tokens("axb", z, "a", ";b");
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_EQ(a.val, 3);
+        ASSERT_EQ(b.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(b.val, 1);
     }
 
-    TEST("cgs_starts_with_tokens: long run of leading delimiters");
+    TEST("cgs_starts_with_tokens: delim charset as CGS_DStr and CGS_DStr*");
     {
-        char s[] = "     ->";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "->");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 7);
+        CGS_DStr d = cgs_dstr_init_from(";");
+        CGS_Result(unsigned) a = cgs_starts_with_tokens("a;;b", d, "a", ";b");
+        CGS_Result(unsigned) b = cgs_starts_with_tokens("a;;b", &d, "a", ";b");
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_EQ(a.val, 4);
+        ASSERT_EQ(b.err.ec, CGS_OK);
+        ASSERT_EQ(b.val, 4);
+        cgs_dstr_deinit(&d);
     }
 
-    TEST("cgs_starts_with_tokens: mixed leading delimiter characters");
+    TEST("cgs_starts_with_tokens: delim charset as CGS_StrBuf and CGS_StrBuf*");
     {
-        char s[] = " \t\n->";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " \t\n", "->");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 5);
+        char buf[8] = ";";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(buf);
+        CGS_Result(unsigned) a = cgs_starts_with_tokens("a;b", sb, "a", ";b");
+        CGS_Result(unsigned) b = cgs_starts_with_tokens("a;b", &sb, "a", ";b");
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_EQ(a.val, 3);
+        ASSERT_EQ(b.err.ec, CGS_OK);
+        ASSERT_EQ(b.val, 3);
     }
 
-    TEST("cgs_starts_with_tokens: leading delimiters followed by several tokens");
+    TEST("cgs_starts_with_tokens: delim charset as CGS_MutStrRef");
     {
-        char s[] = "  a b";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 5);
+        char buf[8] = ";";
+        CGS_MutStrRef m = cgs_mutstr_ref(buf);
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a;b", m, "a", ";b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 3);
     }
 
-    TEST("cgs_starts_with_tokens: docs example with leading delimiters");
+    TEST("cgs_starts_with_tokens: token with leading delim as unsigned char array");
     {
-        CGS_StrView sv = cgs_strv("\n\n-> -    \n\n==");
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(sv, " \n", "->", "-", "==");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 14);
+        unsigned char t[] = " int";
+        CGS_Result(unsigned) a = cgs_starts_with_tokens("a int", " ", "a", t);
+        CGS_Result(unsigned) b = cgs_starts_with_tokens("aint", " ", "a", t);
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_EQ(a.val, 5);
+        ASSERT_EQ(b.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(b.val, 1);
     }
 
-    TEST("cgs_starts_with_tokens: leading delimiters, first token fails, val is 0");
+    TEST("cgs_starts_with_tokens: token with leading delim as CGS_ZStrView");
     {
-        char s[] = "   x";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a");
-        ASSERT_TRUE(r.err.ec != CGS_OK && r.val == 0);
+        char t[] = "x int";
+        CGS_ZStrView z = cgs_zstrv(t, 1);
+        CGS_Result(unsigned) a = cgs_starts_with_tokens("a int", " ", "a", z);
+        CGS_Result(unsigned) b = cgs_starts_with_tokens("aint", " ", "a", z);
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_EQ(a.val, 5);
+        ASSERT_EQ(b.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(b.val, 1);
     }
 
-    TEST("cgs_starts_with_tokens: leading delimiters, second token fails, val is end of first token");
+    TEST("cgs_starts_with_tokens: token with leading delim as CGS_DStr and CGS_DStr*");
     {
-        char s[] = "  a x";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec != CGS_OK && r.val == 3);
+        CGS_DStr t = cgs_dstr_init_from(" int");
+        CGS_Result(unsigned) a = cgs_starts_with_tokens("a int", " ", "a", t);
+        CGS_Result(unsigned) b = cgs_starts_with_tokens("aint", " ", "a", &t);
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_EQ(a.val, 5);
+        ASSERT_EQ(b.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(b.val, 1);
+        cgs_dstr_deinit(&t);
     }
 
-    TEST("cgs_starts_with_tokens: leading delimiters, no delimiter needed after the token");
+    TEST("cgs_starts_with_tokens: token with leading delim as CGS_StrBuf and CGS_StrBuf*");
     {
-        char s[] = "  helloworld";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "hello");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 7);
+        char buf[16] = " int";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(buf);
+        CGS_Result(unsigned) a = cgs_starts_with_tokens("a int", " ", "a", sb);
+        CGS_Result(unsigned) b = cgs_starts_with_tokens("aint", " ", "a", &sb);
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_EQ(a.val, 5);
+        ASSERT_EQ(b.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(b.val, 1);
     }
 
-    TEST("cgs_starts_with_tokens: leading char not in delim_set is not skipped");
+    TEST("cgs_starts_with_tokens: token with trailing delim as CGS_MutStrRef");
     {
-        char s[] = "\t->";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "->");
-        ASSERT_TRUE(r.err.ec != CGS_OK && r.val == 0);
+        char buf[16] = "int ";
+        CGS_MutStrRef m = cgs_mutstr_ref(buf);
+        CGS_Result(unsigned) a = cgs_starts_with_tokens("int x", " ", m);
+        CGS_Result(unsigned) b = cgs_starts_with_tokens("intx", " ", m);
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_EQ(a.val, 3);
+        ASSERT_EQ(b.err.ec, CGS_NOT_FOUND);
     }
 
-    TEST("cgs_starts_with_tokens: empty delim_set skips nothing at the start");
+    TEST("cgs_starts_with_tokens: tokens of every string type in one call");
     {
-        char s[] = " ->";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, "", "->");
-        ASSERT_TRUE(r.err.ec != CGS_OK && r.val == 0);
+        char tz[] = "x c";
+        char tbuf1[8] = " f";
+        char tbuf2[8] = " g";
+        char tbuf3[8] = " h";
+        unsigned char tu[] = " i";
+        CGS_StrView tv = cgs_strv(" b");
+        CGS_ZStrView z = cgs_zstrv(tz, 1);
+        CGS_DStr d1 = cgs_dstr_init_from(" d");
+        CGS_DStr d2 = cgs_dstr_init_from(" e");
+        CGS_StrBuf sb1 = cgs_strbuf_init_from_cstr(tbuf1);
+        CGS_StrBuf sb2 = cgs_strbuf_init_from_cstr(tbuf2);
+        CGS_MutStrRef m = cgs_mutstr_ref(tbuf3);
+        CGS_Result(unsigned) a = cgs_starts_with_tokens("a b c d e f g h i", " ", "a", tv, z, &d1, d2, &sb1, sb2, m, tu);
+        CGS_Result(unsigned) b = cgs_starts_with_tokens("a b c d e f g hi", " ", "a", tv, z, &d1, d2, &sb1, sb2, m, tu);
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_EQ(a.val, 17);
+        ASSERT_EQ(b.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(b.val, 15);
+        cgs_dstr_deinit(&d1);
+        cgs_dstr_deinit(&d2);
     }
 
-    TEST("cgs_starts_with_tokens: leading delimiters respect delim_set view length");
+    TEST("cgs_starts_with_tokens: trailing delim on middle token requires a delim after it");
     {
-        char s[] = "\n->";
-        char dset[] = " \n";
-        CGS_StrView space_only = cgs_strv(dset, 0, 1);
-        CGS_Result(unsigned) r1 = cgs_starts_with_tokens(s, space_only, "->");
-        ASSERT_TRUE(r1.err.ec != CGS_OK && r1.val == 0);
-        CGS_Result(unsigned) r2 = cgs_starts_with_tokens(s, dset, "->");
-        ASSERT_TRUE(r2.err.ec == CGS_OK && r2.val == 3);
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("ab", " ", "a ", "b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
     }
 
-    TEST("cgs_starts_with_tokens: leading delimiters in a view starting mid-buffer, val is relative to the view");
+    TEST("cgs_starts_with_tokens: trailing delim on middle token satisfied by a single delim");
     {
-        char buf[] = "x  ->";
-        CGS_StrView sv = cgs_strv(buf, 1);
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(sv, " ", "->");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 4);
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a b", " ", "a ", "b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 3);
     }
 
-    TEST("cgs_starts_with_tokens: leading delimiters, val can be used to continue parsing");
+    TEST("cgs_starts_with_tokens: trailing delim on middle token consumes a delim run");
     {
-        char s[] = "  -> tail";
-        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "->");
-        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 4);
-        ASSERT_TRUE(cgs_equal(cgs_strv(s, r.val), " tail"));
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a    b", " ", "a ", "b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 6);
+    }
+
+    TEST("cgs_starts_with_tokens: trailing delim on middle token matches another delim char");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a\tb", " \t", "a ", "b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: trailing delim on middle token matches a mixed delim run");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a ,\tb", " ,\t", "a ", "b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 5);
+    }
+
+    TEST("cgs_starts_with_tokens: trailing delim on middle token written as a different delim char");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a b", " ,", "a,", "b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: trailing delim on middle token fails on char not in charset");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a\tb", " ", "a ", "b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+    }
+
+    TEST("cgs_starts_with_tokens: trailing delim on middle token followed by non-delim");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a bc d", " ", "a", "b ", "c");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+    }
+
+    TEST("cgs_starts_with_tokens: trailing delim on middle token does not constrain what precedes it");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("ab c", " ", "a", "b ", "c");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 4);
+    }
+
+    TEST("cgs_starts_with_tokens: trailing delim on first token");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("int x", " ", "int ", "x");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 5);
+    }
+
+    TEST("cgs_starts_with_tokens: trailing delim on first token, longer word");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("integer x", " ", "int ", "x");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+    }
+
+    TEST("cgs_starts_with_tokens: trailing delim on first token, first token absent");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("x b", " ", "a ", "b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: trailing delim on every token");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a b c", " ", "a ", "b ", "c ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 5);
+    }
+
+    TEST("cgs_starts_with_tokens: trailing delim on every token, followed by more text");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a b c d", " ", "a ", "b ", "c ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 5);
+    }
+
+    TEST("cgs_starts_with_tokens: trailing delim on every token, one missing");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a bc", " ", "a ", "b ", "c ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+    }
+
+    TEST("cgs_starts_with_tokens: trailing delim on every token, repeated token");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a a a", " ", "a ", "a ", "a ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 5);
+    }
+
+    TEST("cgs_starts_with_tokens: trailing delim on every token, repeated token glued");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a aa", " ", "a ", "a ", "a ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+    }
+
+    TEST("cgs_starts_with_tokens: trailing and leading delim share one boundary");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a b", " ", "a ", " b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: shared boundary over a delim run");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a  \t b", " \t", "a ", " b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 6);
+    }
+
+    TEST("cgs_starts_with_tokens: shared boundary written with different delim chars");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a;b", " ;", "a ", ";b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: shared boundary still requires a delim");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("ab", " ", "a ", " b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+    }
+
+    TEST("cgs_starts_with_tokens: shared boundary on every token");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a b c", " ", " a ", " b ", " c ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 5);
+    }
+
+    TEST("cgs_starts_with_tokens: shared boundary on every token, one missing");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a bc", " ", " a ", " b ", " c ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+    }
+
+    TEST("cgs_starts_with_tokens: leading and trailing delim on middle token");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("x int y", " ", "x", " int ", "y");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 7);
+    }
+
+    TEST("cgs_starts_with_tokens: leading and trailing delim on middle token, glued after");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("x inty", " ", "x", " int ", "y");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+    }
+
+    TEST("cgs_starts_with_tokens: leading and trailing delim on middle token, glued before");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("xint y", " ", "x", " int ", "y");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 1);
+    }
+
+    TEST("cgs_starts_with_tokens: leading delim on first token, trailing on middle");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("  int x;", " ", " int ", "x", ";");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 8);
+    }
+
+    TEST("cgs_starts_with_tokens: end of src satisfies trailing delim on middle token");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a", " ", "a ", "b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 1);
+    }
+
+    TEST("cgs_starts_with_tokens: end of src before leading delim token after trailing delim token");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a", " ", "a ", " b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 1);
+    }
+
+    TEST("cgs_starts_with_tokens: src ends in delims after trailing delim token");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a  ", " ", "a ", "b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+    }
+
+    TEST("cgs_starts_with_tokens: declaration with trailing delims");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("int  x = 1", " ", "int ", " x ", "= ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 8);
+    }
+
+    TEST("cgs_starts_with_tokens: declaration with optional delims");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("int x=1;", " ", "int ", "x", "=", "1", ";");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 8);
+    }
+
+    TEST("cgs_starts_with_tokens: declaration with required delim missing");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("intx=1;", " ", "int ", "x", "=", "1", ";");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+    }
+
+    TEST("cgs_starts_with_tokens: else if with trailing delims");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("else \t if (x)", " \t", "else ", "if ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 9);
+    }
+
+    TEST("cgs_starts_with_tokens: else if with trailing delims, no delim between");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("elseif (x)", " \t", "else ", "if ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+    }
+
+    TEST("cgs_starts_with_tokens: else if with trailing delims, longer word");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("else iffy", " \t", "else ", "if ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+    }
+
+    TEST("cgs_starts_with_tokens: trailing delim satisfied by a delim that is then skipped");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("return(x);", " (", "return ", "x");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 8);
+    }
+
+    TEST("cgs_starts_with_tokens: trailing delim not satisfied when char is not a delim");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("return(x);", " ", "return ", "x");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+    }
+
+    TEST("cgs_starts_with_tokens: empty delim charset: trailing space on middle token is literal");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("ab cd", "", "ab ", "cd");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 5);
+    }
+
+    TEST("cgs_starts_with_tokens: empty delim charset: literal trailing space missing");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("abcd", "", "ab ", "cd");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: trailing space not in charset is literal");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a b", ",", "a ", "b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: trailing space not in charset, then optional delims");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a ,b", ",", "a ", "b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 4);
+    }
+
+    TEST("cgs_starts_with_tokens: trailing space not in charset must be present");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a,b", ",", "a ", "b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: boundary written before, after or on both sides is equivalent");
+    {
+        CGS_Result(unsigned) a = cgs_starts_with_tokens("a  b", " ", "a ", "b");
+        CGS_Result(unsigned) b = cgs_starts_with_tokens("a  b", " ", "a", " b");
+        CGS_Result(unsigned) c = cgs_starts_with_tokens("a  b", " ", "a ", " b");
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_EQ(a.val, 4);
+        ASSERT_EQ(b.err.ec, CGS_OK);
+        ASSERT_EQ(b.val, 4);
+        ASSERT_EQ(c.err.ec, CGS_OK);
+        ASSERT_EQ(c.val, 4);
+    }
+
+    TEST("cgs_starts_with_tokens: boundary written before, after or on both sides fails alike");
+    {
+        CGS_Result(unsigned) a = cgs_starts_with_tokens("ab", " ", "a ", "b");
+        CGS_Result(unsigned) b = cgs_starts_with_tokens("ab", " ", "a", " b");
+        CGS_Result(unsigned) c = cgs_starts_with_tokens("ab", " ", "a ", " b");
+        ASSERT_EQ(a.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(b.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(c.err.ec, CGS_NOT_FOUND);
+    }
+    TEST("cgs_starts_with_tokens: fails at first of four tokens");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("x b c d", " ", "a", "b", "c", "d");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: fails at second of four tokens");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a x c d", " ", "a", "b", "c", "d");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 1);
+    }
+
+    TEST("cgs_starts_with_tokens: fails at third of four tokens");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a b x d", " ", "a", "b", "c", "d");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: later tokens match but first does not");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("x b c", " ", "a", "b", "c");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: case mismatch in first token");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("A b c", " ", "a", "b", "c");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: case mismatch in middle token");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a B c", " ", "a", "b", "c");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 1);
+    }
+
+    TEST("cgs_starts_with_tokens: case mismatch in last token");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a b C", " ", "a", "b", "c");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: second token longer than the remaining src");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a b", " ", "a", "bc");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 1);
+    }
+
+    TEST("cgs_starts_with_tokens: src one char shorter than token");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("abc", " ", "abcd");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: src is a proper prefix of first token");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("ab", " ", "abc", "d");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: repeated token needs two occurrences");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a", " ", "a", "a");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 1);
+    }
+
+    TEST("cgs_starts_with_tokens: repeated token needs two occurrences after delims");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a  ", " ", "a", "a");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 1);
+    }
+
+    TEST("cgs_starts_with_tokens: match exists after a leading non-delim char");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("x a b", " ", "a", "b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: match exists after a leading non-delim char with leading delim token");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("x a b", " ", " a", " b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: non-delim char between tokens");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a-b", " ", "a", "b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 1);
+    }
+
+    TEST("cgs_starts_with_tokens: char not in charset between tokens");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a\tb", " ", "a", "b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 1);
+    }
+
+    TEST("cgs_starts_with_tokens: char not in charset between tokens, charset of several chars");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a\tb", " ,", "a", "b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 1);
+    }
+
+    TEST("cgs_starts_with_tokens: leading delim token, src ends right after previous token");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a", " ", "a", " b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 1);
+    }
+
+    TEST("cgs_starts_with_tokens: leading delim token, src ends in delims after previous token");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a  ", " ", "a", " b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 1);
+    }
+
+    TEST("cgs_starts_with_tokens: empty src, empty charset");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("", "", "a");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: empty src, token with trailing delim");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("", " ", "a ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: empty src, token with both delims");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("", " ", " a ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: src of only delims, token with trailing delim");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("   ", " ", "a ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: src of only delims, token with both delims");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("   ", " ", " a ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: src of only delims, empty charset");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("   ", "", "a");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: empty charset: literal space token");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("   ", "", " ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 1);
+    }
+
+    TEST("cgs_starts_with_tokens: empty charset: two literal space tokens");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("   ", "", " ", " ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 2);
+    }
+
+    TEST("cgs_starts_with_tokens: empty charset: literal space token absent");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a  ", "", " ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: high byte as delim");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a\377b", "\377", "a", "b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: high byte as delim, required");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a\377b", "\377", "a", "\377b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: high byte run as delims");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a\377\377\377b", "\377", "a", "b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 5);
+    }
+
+    TEST("cgs_starts_with_tokens: high byte as leading delim on first token");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("\377\377a", "\377", "\377a");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 3);
+    }
+
+    TEST("cgs_starts_with_tokens: high byte not in charset is not a delim");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a\377b", " ", "a", "b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 1);
+    }
+
+    TEST("cgs_starts_with_tokens: other high byte is not a delim");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a\377b", "\200", "a", "b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 1);
+    }
+
+    TEST("cgs_starts_with_tokens: byte 0x7f is not the delim 0xff");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a\177b", "\377", "a", "b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 1);
+    }
+
+    TEST("cgs_starts_with_tokens: byte 0x01 is not the delim 0x81");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a\001b", "\201", "a", "b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 1);
+    }
+
+    TEST("cgs_starts_with_tokens: byte 0x81 is not the delim 0x01");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a\201b", "\001", "a", "b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 1);
+    }
+
+    TEST("cgs_starts_with_tokens: high byte in token matches exactly");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("caf\351", " ", "caf\351");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 4);
+    }
+
+    TEST("cgs_starts_with_tokens: high byte in token differs");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("caf\351", " ", "caf\350");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: high byte token is not matched by its low-bit neighbour");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("\377", " ", "\177");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: low byte token is not matched by its high-bit neighbour");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("\177", " ", "\377");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: src view cuts the first token");
+    {
+        char s[] = "abcd";
+        CGS_StrView v = cgs_strv(s, 0, 2);
+        CGS_Result(unsigned) r = cgs_starts_with_tokens(v, " ", "abc");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: src view cuts the second token");
+    {
+        char s[] = "a bcd";
+        CGS_StrView v = cgs_strv(s, 0, 3);
+        CGS_Result(unsigned) r = cgs_starts_with_tokens(v, " ", "a", "bc");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 1);
+    }
+
+    TEST("cgs_starts_with_tokens: src view starting after the first token");
+    {
+        char s[] = "ab";
+        CGS_StrView v = cgs_strv(s, 1);
+        CGS_Result(unsigned) a = cgs_starts_with_tokens(v, " ", "a");
+        CGS_Result(unsigned) b = cgs_starts_with_tokens(v, " ", "b");
+        ASSERT_EQ(a.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(a.val, 0);
+        ASSERT_EQ(b.err.ec, CGS_OK);
+        ASSERT_EQ(b.val, 1);
+    }
+
+    TEST("cgs_starts_with_tokens: src view ends inside a delim run before the second token");
+    {
+        char s[] = "a   b";
+        CGS_StrView v = cgs_strv(s, 0, 3);
+        CGS_Result(unsigned) r = cgs_starts_with_tokens(v, " ", "a", "b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 1);
+    }
+
+    TEST("cgs_starts_with_tokens: long delim run between tokens");
+    {
+        static char src[5010];
+        int n = 0;
+        src[n++] = 'a';
+        for (int i = 0; i < 5000; i++) src[n++] = ' ';
+        src[n++] = 'b';
+        src[n] = '\0';
+        CGS_Result(unsigned) a = cgs_starts_with_tokens(src, " ", "a", "b");
+        CGS_Result(unsigned) b = cgs_starts_with_tokens(src, " ", "a", "c");
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_EQ(a.val, 5002);
+        ASSERT_EQ(b.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(b.val, 1);
+    }
+
+    TEST("cgs_starts_with_tokens: long token beyond 16 bit lengths");
+    {
+        static char src[70010];
+        for (int i = 0; i < 70000; i++) src[i] = 'a';
+        src[70000] = 'b';
+        src[70001] = '\0';
+        CGS_StrView t = cgs_strv(src, 0, 70000);
+        CGS_StrView shorter = cgs_strv(src, 0, 69999);
+        CGS_Result(unsigned) a = cgs_starts_with_tokens(src, " ", t);
+        CGS_Result(unsigned) b = cgs_starts_with_tokens(src, " ", t, "b");
+        CGS_Result(unsigned) c = cgs_starts_with_tokens(src, " ", t, "c");
+        CGS_Result(unsigned) d = cgs_starts_with_tokens(shorter, " ", t);
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_EQ(a.val, 70000);
+        ASSERT_EQ(b.err.ec, CGS_OK);
+        ASSERT_EQ(b.val, 70001);
+        ASSERT_EQ(c.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(c.val, 70000);
+        ASSERT_EQ(d.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(d.val, 0);
+    }
+
+    TEST("cgs_starts_with_tokens: embedded null is an ordinary char");
+    {
+        char s[4] = {'a', '\0', 'b', '\0'};
+        CGS_StrView v = cgs_strv(s, 0, 3);
+        CGS_Result(unsigned) a = cgs_starts_with_tokens(v, " ", v);
+        CGS_Result(unsigned) b = cgs_starts_with_tokens(v, " ", "a", "b");
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_EQ(a.val, 3);
+        ASSERT_EQ(b.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(b.val, 1);
+    }
+
+    TEST("cgs_starts_with_tokens: embedded null in the delim charset is a delim");
+    {
+        char s[4] = {'a', '\0', 'b', '\0'};
+        char d[3] = {' ', '\0', '\0'};
+        CGS_StrView v = cgs_strv(s, 0, 3);
+        CGS_StrView dv = cgs_strv(d, 0, 2);
+        CGS_Result(unsigned) r = cgs_starts_with_tokens(v, dv, "a", "b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 3);
     }
 }
 
 void test_find_tokens()
 {
-    TEST("cgs_find_tokens: single token at the start of src");
+    TEST("cgs_find_tokens: single token at start");
     {
-        char s[] = "hello world";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "hello");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "hello") && r.val.chars == &s[0]);
+        char src[] = "abc def";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "abc");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "abc"));
+        ASSERT_TRUE(r.val.chars == src);
     }
 
-    TEST("cgs_find_tokens: single token in the middle of src");
+    TEST("cgs_find_tokens: single token in middle");
     {
-        char s[] = "say hello world";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "hello");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "hello") && r.val.chars == &s[4]);
+        char src[] = "xx abc yy";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "abc");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "abc"));
+        ASSERT_TRUE(r.val.chars == src + 3);
     }
 
-    TEST("cgs_find_tokens: single token at the end of src");
+    TEST("cgs_find_tokens: single token at end");
     {
-        char s[] = "say hello";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "hello");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "hello") && r.val.chars == &s[4]);
+        char src[] = "xxabc";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "abc");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "abc"));
+        ASSERT_TRUE(r.val.chars == src + 2);
     }
 
-    TEST("cgs_find_tokens: src is exactly the match");
+    TEST("cgs_find_tokens: single token is whole src");
     {
-        char s[] = "a b";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a b") && r.val.chars == &s[0]);
+        char src[] = "abc";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "abc");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "abc"));
+        ASSERT_TRUE(r.val.chars == src);
     }
 
-    TEST("cgs_find_tokens: two tokens in the middle of src");
+    TEST("cgs_find_tokens: token absent");
     {
-        char s[] = "x a b y";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a b") && r.val.chars == &s[2]);
-    }
-
-    TEST("cgs_find_tokens: delimiter run between tokens is inside the view");
-    {
-        char s[] = "x a    b y";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a    b") && r.val.chars == &s[2]);
-    }
-
-    TEST("cgs_find_tokens: mixed delimiter characters between tokens");
-    {
-        char s[] = "x a \t\n b";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " \t\n", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a \t\n b") && r.val.chars == &s[2]);
-    }
-
-    TEST("cgs_find_tokens: docs-style token list in the middle of src");
-    {
-        char s[] = "foo -> -    \n\n== bar";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " \n", "->", "-", "==");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "-> -    \n\n==") && r.val.chars == &s[4]);
-    }
-
-    TEST("cgs_find_tokens: multi-character tokens");
-    {
-        char s[] = "static int main ( void ) {";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "int", "main", "(", "void", ")");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "int main ( void )") && r.val.chars == &s[7]);
-    }
-
-    TEST("cgs_find_tokens: view excludes delimiters after the last token");
-    {
-        char s[] = "x a b   y";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a b") && r.val.chars == &s[2]);
-    }
-
-    TEST("cgs_find_tokens: many tokens");
-    {
-        char s[] = "> a b c d e f g h <";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", "b", "c", "d", "e", "f", "g", "h");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a b c d e f g h") && r.val.chars == &s[2]);
-    }
-
-    TEST("cgs_find_tokens: same token repeated");
-    {
-        char s[] = "x ab ab ab";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "ab", "ab", "ab");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "ab ab ab") && r.val.chars == &s[2]);
-    }
-
-    TEST("cgs_find_tokens: the view can be used to continue parsing after the match");
-    {
-        char s[] = "x -> == tail";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "->", "==");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "-> ==") && r.val.chars == &s[2]);
-        unsigned int end = (unsigned int)(r.val.chars - s) + r.val.len;
-        ASSERT_TRUE(cgs_equal(cgs_strv(s, end), " tail"));
-    }
-
-    TEST("cgs_find_tokens: match starts in the middle of a word");
-    {
-        char s[] = "xa b";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a b") && r.val.chars == &s[1]);
-    }
-
-    TEST("cgs_find_tokens: match ends in the middle of a word");
-    {
-        char s[] = "a bc";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a b") && r.val.chars == &s[0]);
-    }
-
-    TEST("cgs_find_tokens: match starts and ends in the middle of words");
-    {
-        char s[] = "xa by";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a b") && r.val.chars == &s[1]);
-    }
-
-    TEST("cgs_find_tokens: single token found inside a longer word");
-    {
-        char s[] = "abc";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "b") && r.val.chars == &s[1]);
-    }
-
-    TEST("cgs_find_tokens: no delimiters between tokens");
-    {
-        char s[] = "x->-==y";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "->", "-", "==");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "->-==") && r.val.chars == &s[1]);
-    }
-
-    TEST("cgs_find_tokens: some gaps have delimiters, others don't");
-    {
-        char s[] = "x a!  . y";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", "!", ".");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a!  .") && r.val.chars == &s[2]);
-    }
-
-    TEST("cgs_find_tokens: explicit delimiter first token skips a mid-word occurrence");
-    {
-        char s[] = "xa b a b";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a b") && r.val.chars == &s[5]);
-    }
-
-    TEST("cgs_find_tokens: explicit delimiter first token, only a mid-word occurrence exists");
-    {
-        char s[] = "xa b";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_NOT_FOUND && r.val.len == 0);
-    }
-
-    TEST("cgs_find_tokens: two full occurrences, the first is returned");
-    {
-        char s[] = "a b a b";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a b") && r.val.chars == &s[0]);
-    }
-
-    TEST("cgs_find_tokens: occurrences with different spacing, the first is returned");
-    {
-        char s[] = "a  b a b";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a  b") && r.val.chars == &s[0]);
-    }
-
-    TEST("cgs_find_tokens: partial match first, full match later");
-    {
-        char s[] = "a x a b";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a b") && r.val.chars == &s[4]);
-    }
-
-    TEST("cgs_find_tokens: several partial matches before the full match");
-    {
-        char s[] = "-> x -> - -> - ==";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "->", "-", "==");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "-> - ==") && r.val.chars == &s[10]);
-    }
-
-    TEST("cgs_find_tokens: retries one char later after a failed partial match");
-    {
-        char s[] = "aab";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "ab") && r.val.chars == &s[1]);
-    }
-
-    TEST("cgs_find_tokens: real match starts inside a failed partial match");
-    {
-        char s[] = "a a a b";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a a b") && r.val.chars == &s[2]);
-    }
-
-    TEST("cgs_find_tokens: real match starts inside a failed partial match, no delimiters");
-    {
-        char s[] = "aaab";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "aab") && r.val.chars == &s[1]);
-    }
-
-    TEST("cgs_find_tokens: overlapping single-char tokens");
-    {
-        char s[] = "---";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "-", "-");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "--") && r.val.chars == &s[0]);
-    }
-
-    TEST("cgs_find_tokens: match at the very end of src");
-    {
-        char s[] = "x y a b";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a b") && r.val.chars == &s[4]);
-    }
-
-    TEST("cgs_find_tokens: char not in delim_set between tokens blocks that occurrence");
-    {
-        char s[] = "a\tb";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_NOT_FOUND && r.val.len == 0);
-    }
-
-    TEST("cgs_find_tokens: blocked occurrence skipped, later occurrence found");
-    {
-        char s[] = "a\tb a b";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a b") && r.val.chars == &s[4]);
-    }
-
-    TEST("cgs_find_tokens: empty delim_set requires tokens to be adjacent");
-    {
-        char s[] = "x a b ab";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, "", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "ab") && r.val.chars == &s[6]);
-    }
-
-    TEST("cgs_find_tokens: non-whitespace delimiters");
-    {
-        char s[] = "x,a,,;b";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, ",;", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a,,;b") && r.val.chars == &s[2]);
-    }
-
-    TEST("cgs_find_tokens: duplicate characters in delim_set");
-    {
-        char s[] = "x a  b";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, "    ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a  b") && r.val.chars == &s[2]);
-    }
-
-    TEST("cgs_find_tokens: high-bit delimiter characters");
-    {
-        char s[] = "x a\xff\xff" "b";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, "\xff", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(r.val.len == 4 && r.val.chars == &s[2]);
-    }
-
-    TEST("cgs_find_tokens: high-bit characters in tokens (UTF-8)");
-    {
-        char s[] = "x \xc3\xa9t\xc3\xa9 y";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "\xc3\xa9t\xc3\xa9", "y");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "\xc3\xa9t\xc3\xa9 y") && r.val.chars == &s[2]);
-    }
-
-    TEST("cgs_find_tokens: explicit delimiter first token, view excludes the delimiter run");
-    {
-        char s[] = "x   a";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", " ", "a");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a") && r.val.chars == &s[4]);
-    }
-
-    TEST("cgs_find_tokens: explicit delimiter first token, delimiter run at the start of src");
-    {
-        char s[] = "  a";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", " ", "a");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a") && r.val.chars == &s[2]);
-    }
-
-    TEST("cgs_find_tokens: explicit delimiter first token, mixed delimiter run");
-    {
-        char s[] = "x\t a";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " \t", " ", "a");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a") && r.val.chars == &s[3]);
-    }
-
-    TEST("cgs_find_tokens: explicit delimiter first token, delimiters elsewhere but not before the token");
-    {
-        char s[] = "xa b";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", " ", "a");
-        ASSERT_TRUE(r.err.ec == CGS_NOT_FOUND && r.val.len == 0);
-    }
-
-    TEST("cgs_find_tokens: explicit delimiter first token, src has no delimiters");
-    {
-        char s[] = "xa";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", " ", "a");
-        ASSERT_TRUE(r.err.ec == CGS_NOT_FOUND && r.val.len == 0);
-    }
-
-    TEST("cgs_find_tokens: explicit delimiter token between tokens requires a delimiter");
-    {
-        char s1[] = "a-";
-        CGS_Result(CGS_StrView) r1 = cgs_find_tokens(s1, " ", "a", " ", "-");
-        ASSERT_TRUE(r1.err.ec == CGS_NOT_FOUND && r1.val.len == 0);
-
-        char s2[] = "a- a -";
-        CGS_Result(CGS_StrView) r2 = cgs_find_tokens(s2, " ", "a", " ", "-");
-        ASSERT_TRUE(r2.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r2.val, "a -") && r2.val.chars == &s2[3]);
-    }
-
-    TEST("cgs_find_tokens: explicit delimiter token between tokens consumes the whole run");
-    {
-        char s[] = "x a   - y";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", " ", "-");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a   -") && r.val.chars == &s[2]);
-    }
-
-    TEST("cgs_find_tokens: explicit delimiter token matches any delimiter in delim_set");
-    {
-        char s[] = "x a\t-";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " \t", "a", " ", "-");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a\t-") && r.val.chars == &s[2]);
-    }
-
-    TEST("cgs_find_tokens: explicit delimiter last token, view excludes the trailing run");
-    {
-        char s[] = "a   b";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", " ");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a") && r.val.chars == &s[0]);
-    }
-
-    TEST("cgs_find_tokens: explicit delimiter last token needs a delimiter or the end of src after the token");
-    {
-        char s1[] = "ab";
-        CGS_Result(CGS_StrView) r1 = cgs_find_tokens(s1, " ", "a", " ");
-        ASSERT_TRUE(r1.err.ec == CGS_NOT_FOUND && r1.val.len == 0);
-
-        char s2[] = "ab a ";
-        CGS_Result(CGS_StrView) r2 = cgs_find_tokens(s2, " ", "a", " ");
-        ASSERT_TRUE(r2.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r2.val, "a") && r2.val.chars == &s2[3]);
-
-        char s3[] = "ab a";
-        CGS_Result(CGS_StrView) r3 = cgs_find_tokens(s3, " ", "a", " ");
-        ASSERT_TRUE(r3.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r3.val, "a") && r3.val.chars == &s3[3]);
-    }
-
-    TEST("cgs_find_tokens: explicit delimiter first token matches the beginning of src");
-    {
-        char s1[] = "a b";
-        CGS_Result(CGS_StrView) r1 = cgs_find_tokens(s1, " ", " ", "a");
-        ASSERT_TRUE(r1.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r1.val, "a") && r1.val.chars == &s1[0]);
-
-        char s2[] = "ab";
-        CGS_Result(CGS_StrView) r2 = cgs_find_tokens(s2, " ", " ", "a");
-        ASSERT_TRUE(r2.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r2.val, "a") && r2.val.chars == &s2[0]);
-    }
-
-    TEST("cgs_find_tokens: explicit delimiter first token, beginning of src beats a later occurrence");
-    {
-        char s[] = "a x a";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", " ", "a");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a") && r.val.chars == &s[0]);
-    }
-
-    TEST("cgs_find_tokens: explicit delimiter first token, only index 0 counts as the beginning");
-    {
-        char s[] = "xa a";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", " ", "a");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a") && r.val.chars == &s[3]);
-    }
-
-    TEST("cgs_find_tokens: explicit delimiter first token, start of the src view counts as the beginning");
-    {
-        char buf[] = "xa b";
-        CGS_StrView v = cgs_strv(buf, 1);
-        CGS_Result(CGS_StrView) r1 = cgs_find_tokens(v, " ", " ", "a");
-        ASSERT_TRUE(r1.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r1.val, "a") && r1.val.chars == &buf[1]);
-        CGS_Result(CGS_StrView) r2 = cgs_find_tokens(buf, " ", " ", "a");
-        ASSERT_TRUE(r2.err.ec == CGS_NOT_FOUND && r2.val.len == 0);
-    }
-
-    TEST("cgs_find_tokens: explicit delimiter last token matches the end of src");
-    {
-        char s[] = "x a";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", " ");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a") && r.val.chars == &s[2]);
-    }
-
-    TEST("cgs_find_tokens: explicit delimiter last token, end of the src view counts as the end");
-    {
-        char buf[] = "x ab";
-        CGS_StrView cut = cgs_strv(buf, 0, 3);
-        CGS_Result(CGS_StrView) r1 = cgs_find_tokens(cut, " ", "a", " ");
-        ASSERT_TRUE(r1.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r1.val, "a") && r1.val.chars == &buf[2]);
-        CGS_Result(CGS_StrView) r2 = cgs_find_tokens(buf, " ", "a", " ");
-        ASSERT_TRUE(r2.err.ec == CGS_NOT_FOUND && r2.val.len == 0);
-    }
-
-    TEST("cgs_find_tokens: explicit delimiter last token matches a run of the other delimiters");
-    {
-        char s[] = "x a\t\n";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " \t\n", "a", " ");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a") && r.val.chars == &s[2]);
-    }
-
-    TEST("cgs_find_tokens: explicit delimiter last token skips a mid-word occurrence");
-    {
-        char s[] = "ab a b";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", " ");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a") && r.val.chars == &s[3]);
-    }
-
-    TEST("cgs_find_tokens: last token is a space not in delim_set, so it is literal");
-    {
-        char s1[] = "a\ta ";
-        CGS_Result(CGS_StrView) r1 = cgs_find_tokens(s1, "\t", "a", " ");
-        ASSERT_TRUE(r1.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r1.val, "a ") && r1.val.chars == &s1[2]);
-
-        char s2[] = "a\t";
-        CGS_Result(CGS_StrView) r2 = cgs_find_tokens(s2, "\t", "a", " ");
-        ASSERT_TRUE(r2.err.ec == CGS_NOT_FOUND && r2.val.len == 0);
-    }
-
-    TEST("cgs_find_tokens: explicit delimiter tokens at both ends find a whole word");
-    {
-        char s[] = "xa ab a b";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", " ", "a", " ");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a") && r.val.chars == &s[6]);
-    }
-
-    TEST("cgs_find_tokens: explicit delimiter tokens at both ends, word is the whole src");
-    {
-        char s1[] = "a";
-        CGS_Result(CGS_StrView) r1 = cgs_find_tokens(s1, " ", " ", "a", " ");
-        ASSERT_TRUE(r1.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r1.val, "a") && r1.val.chars == &s1[0]);
-
-        char s2[] = "ab";
-        CGS_Result(CGS_StrView) r2 = cgs_find_tokens(s2, " ", " ", "a", " ");
-        ASSERT_TRUE(r2.err.ec == CGS_NOT_FOUND && r2.val.len == 0);
-
-        char s3[] = "ba";
-        CGS_Result(CGS_StrView) r3 = cgs_find_tokens(s3, " ", " ", "a", " ");
-        ASSERT_TRUE(r3.err.ec == CGS_NOT_FOUND && r3.val.len == 0);
-    }
-
-    TEST("cgs_find_tokens: explicit delimiter tokens at both ends, several tokens");
-    {
-        char s[] = "xa b a b";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", " ", "a", "b", " ");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a b") && r.val.chars == &s[5]);
-    }
-
-    TEST("cgs_find_tokens: explicit delimiter tokens at both ends, other delimiters around the word");
-    {
-        char s[] = "\ta\n";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " \t\n", " ", "a", " ");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a") && r.val.chars == &s[1]);
-    }
-
-    TEST("cgs_find_tokens: explicit delimiter tokens at both ends, a middle explicit delimiter is still required");
-    {
-        char s1[] = "ab a b";
-        CGS_Result(CGS_StrView) r1 = cgs_find_tokens(s1, " ", " ", "a", " ", "b", " ");
-        ASSERT_TRUE(r1.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r1.val, "a b") && r1.val.chars == &s1[3]);
-
-        char s2[] = "ab";
-        CGS_Result(CGS_StrView) r2 = cgs_find_tokens(s2, " ", " ", "a", " ", "b", " ");
-        ASSERT_TRUE(r2.err.ec == CGS_NOT_FOUND && r2.val.len == 0);
-    }
-
-    TEST("cgs_find_tokens: explicit delimiter tokens at both ends agree with cgs_starts_with_tokens");
-    {
-        char s[] = "  a  ";
-        CGS_Result(CGS_StrView) f = cgs_find_tokens(s, " ", " ", "a", " ");
-        CGS_Result(unsigned) sw = cgs_starts_with_tokens(s, " ", " ", "a", " ");
-        ASSERT_TRUE(f.err.ec == CGS_OK && sw.err.ec == CGS_OK);
-        ASSERT_TRUE(f.val.chars == &s[2] && f.val.chars + f.val.len == &s[sw.val]);
-    }
-
-    TEST("cgs_find_tokens: view with an explicit delimiter last token can be used to continue parsing");
-    {
-        char s[] = "x a   tail";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", " ");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a") && r.val.chars == &s[2]);
-        unsigned int end = (unsigned int)(r.val.chars - s) + r.val.len;
-        ASSERT_TRUE(cgs_equal(cgs_strv(s, end), "   tail"));
-    }
-
-    TEST("cgs_find_tokens: single-char token not in delim_set is matched literally");
-    {
-        char s[] = "a\t- a -";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, "\t", "a", " ", "-");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a -") && r.val.chars == &s[4]);
-    }
-
-    TEST("cgs_find_tokens: two delimiter tokens back to back never match");
-    {
-        char s[] = "a  b a b";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", " ", " ", "b");
-        ASSERT_TRUE(r.err.ec == CGS_NOT_FOUND && r.val.len == 0);
-    }
-
-    TEST("cgs_find_tokens: token starting with a delimiter never matches, even if it appears literally");
-    {
-        char s[] = "x  a";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", " a");
-        ASSERT_TRUE(r.err.ec == CGS_NOT_FOUND && r.val.len == 0);
-    }
-
-    TEST("cgs_find_tokens: later token starting with a delimiter never matches");
-    {
-        char s[] = "a b";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", " b");
-        ASSERT_TRUE(r.err.ec == CGS_NOT_FOUND && r.val.len == 0);
-    }
-
-    TEST("cgs_find_tokens: token of several delimiters never matches");
-    {
-        char s1[] = "a   b";
-        CGS_Result(CGS_StrView) r1 = cgs_find_tokens(s1, " ", "a", "   ");
-        ASSERT_TRUE(r1.err.ec == CGS_NOT_FOUND && r1.val.len == 0);
-
-        char s2[] = "a--b";
-        CGS_Result(CGS_StrView) r2 = cgs_find_tokens(s2, " -", "a", "--", "b");
-        ASSERT_TRUE(r2.err.ec == CGS_NOT_FOUND && r2.val.len == 0);
-    }
-
-    TEST("cgs_find_tokens: token with a delimiter in the middle matches exactly");
-    {
-        char s[] = "x a b c";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a b", "c");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a b c") && r.val.chars == &s[2]);
-    }
-
-    TEST("cgs_find_tokens: delimiter inside a token must match byte for byte");
-    {
-        char s[] = "x a\tb a b";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " \t", "a b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a b") && r.val.chars == &s[6]);
-    }
-
-    TEST("cgs_find_tokens: delimiters inside a token are not collapsed");
-    {
-        char s[] = "a b a  b";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a  b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a  b") && r.val.chars == &s[4]);
-    }
-
-    TEST("cgs_find_tokens: token ending with a delimiter");
-    {
-        char s[] = "x a  b";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a ");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a ") && r.val.chars == &s[2]);
-    }
-
-    TEST("cgs_find_tokens: token ending with a delimiter, then another token");
-    {
-        char s[] = "x a  b";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a ", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a  b") && r.val.chars == &s[2]);
-    }
-
-    TEST("cgs_find_tokens: whitespace not in delim_set is an ordinary token char");
-    {
-        char s[] = "x a\tb c";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a\tb", "c");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a\tb c") && r.val.chars == &s[2]);
-    }
-
-    TEST("cgs_find_tokens: view excludes leading delimiters at the start of src");
-    {
-        char s[] = "   ->";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "->");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "->") && r.val.chars == &s[3]);
-    }
-
-    TEST("cgs_find_tokens: view excludes delimiters before a match in the middle of src");
-    {
-        char s[] = "x  -> ==";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "->", "==");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "-> ==") && r.val.chars == &s[3]);
-    }
-
-    TEST("cgs_find_tokens: view excludes a mixed leading delimiter run");
-    {
-        char s[] = " \t\n->";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " \t\n", "->");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "->") && r.val.chars == &s[3]);
-    }
-
-    TEST("cgs_find_tokens: leading char not in delim_set is skipped by the search");
-    {
-        char s[] = "\t->";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "->");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "->") && r.val.chars == &s[1]);
+        char src[] = "abcdef";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "xyz");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
     }
 
     TEST("cgs_find_tokens: empty src");
     {
-        char s[] = "";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a");
-        ASSERT_TRUE(r.err.ec == CGS_NOT_FOUND && r.val.len == 0);
+        char src[] = "";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "a");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
     }
 
-    TEST("cgs_find_tokens: src is only delimiters");
+    TEST("cgs_find_tokens: empty src with leading delim token");
     {
-        char s[] = "    ";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a");
-        ASSERT_TRUE(r.err.ec == CGS_NOT_FOUND && r.val.len == 0);
+        char src[] = "";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " a");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
     }
 
-    TEST("cgs_find_tokens: first token never appears");
+    TEST("cgs_find_tokens: src of only delims");
     {
-        char s[] = "x y z";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_NOT_FOUND && r.val.len == 0);
+        char src[] = "   ";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "a");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
     }
 
-    TEST("cgs_find_tokens: first token appears but the rest never follows");
+    TEST("cgs_find_tokens: token longer than src");
     {
-        char s[] = "a x a y a";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_NOT_FOUND && r.val.len == 0);
+        char src[] = "ab";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "abc");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
     }
 
-    TEST("cgs_find_tokens: partial match runs into the end of src");
+    TEST("cgs_find_tokens: token cut off at end of src");
     {
-        char s[] = "x a b";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", "b", "c");
-        ASSERT_TRUE(r.err.ec == CGS_NOT_FOUND && r.val.len == 0);
+        char src[] = "xxab";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "abc");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
     }
 
-    TEST("cgs_find_tokens: last token cut off by the end of src");
+    TEST("cgs_find_tokens: matching is case sensitive");
     {
-        char s[] = "x -> =";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "->", "==");
-        ASSERT_TRUE(r.err.ec == CGS_NOT_FOUND && r.val.len == 0);
+        char src[] = "ABC abc";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "abc");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "abc"));
+        ASSERT_TRUE(r.val.chars == src + 4);
     }
 
-    TEST("cgs_find_tokens: src shorter than the token");
+    TEST("cgs_find_tokens: leftmost occurrence wins");
     {
-        char s[] = "he";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "hello");
-        ASSERT_TRUE(r.err.ec == CGS_NOT_FOUND && r.val.len == 0);
+        char src[] = "ab ab";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "ab");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "ab"));
+        ASSERT_TRUE(r.val.chars == src);
     }
 
-    TEST("cgs_find_tokens: comparison is case-sensitive");
+    TEST("cgs_find_tokens: overlapping candidate");
     {
-        char s[] = "say Hello";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "hello");
-        ASSERT_TRUE(r.err.ec == CGS_NOT_FOUND && r.val.len == 0);
+        char src[] = "aab";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, "", "ab");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "ab"));
+        ASSERT_TRUE(r.val.chars == src + 1);
     }
 
-    TEST("cgs_find_tokens: all tokens present but in the wrong order");
+    TEST("cgs_find_tokens: match inside a word");
     {
-        char s[] = "b a";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_NOT_FOUND && r.val.len == 0);
+        char src[] = "print(x);";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "int");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int"));
+        ASSERT_TRUE(r.val.chars == src + 2);
     }
 
-    TEST("cgs_find_tokens: tokens present but separated by another word");
+    TEST("cgs_find_tokens: adjacent tokens");
     {
-        char s[] = "a x b";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_NOT_FOUND && r.val.len == 0);
+        char src[] = "x = max(a, b);";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " \t", "max", "(");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "max("));
+        ASSERT_TRUE(r.val.chars == src + 4);
     }
 
-    TEST("cgs_find_tokens: respects src view length between tokens");
+    TEST("cgs_find_tokens: delims between tokens are in the view");
     {
-        char buf[] = "x a b";
-        CGS_StrView cut = cgs_strv(buf, 0, 4);
-        CGS_Result(CGS_StrView) r1 = cgs_find_tokens(cut, " ", "a", "b");
-        ASSERT_TRUE(r1.err.ec == CGS_NOT_FOUND && r1.val.len == 0);
-        CGS_Result(CGS_StrView) r2 = cgs_find_tokens(buf, " ", "a", "b");
-        ASSERT_TRUE(r2.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r2.val, "a b") && r2.val.chars == &buf[2]);
+        char src[] = "x = max \t (a, b);";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " \t", "max", "(");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "max \t ("));
+        ASSERT_TRUE(r.val.chars == src + 4);
     }
 
-    TEST("cgs_find_tokens: respects src view length inside a token");
+    TEST("cgs_find_tokens: view excludes delims before first token");
     {
-        char buf[] = "x a bcd";
-        CGS_StrView cut = cgs_strv(buf, 0, 6);
-        CGS_Result(CGS_StrView) r1 = cgs_find_tokens(cut, " ", "a", "bcd");
-        ASSERT_TRUE(r1.err.ec == CGS_NOT_FOUND && r1.val.len == 0);
-        CGS_Result(CGS_StrView) r2 = cgs_find_tokens(cut, " ", "a", "bc");
-        ASSERT_TRUE(r2.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r2.val, "a bc") && r2.val.chars == &buf[2]);
+        char src[] = "  abc";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "a", "b", "c ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "abc"));
+        ASSERT_TRUE(r.val.chars == src + 2);
     }
 
-    TEST("cgs_find_tokens: src view starting mid-buffer, view points into the buffer");
+    TEST("cgs_find_tokens: view includes mixed delim run");
     {
-        char buf[] = "a b a b";
-        CGS_StrView v = cgs_strv(buf, 1);
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(v, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a b") && r.val.chars == &buf[4]);
+        char src[] = "a \t b";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " \t", "a", "b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "a \t b"));
+        ASSERT_TRUE(r.val.chars == src);
     }
 
-    TEST("cgs_find_tokens: respects delim_set view length");
+    TEST("cgs_find_tokens: retries after a partial match");
     {
-        char s[] = "x a\nb";
-        char dset[] = " \n";
-        CGS_StrView space_only = cgs_strv(dset, 0, 1);
-        CGS_Result(CGS_StrView) r1 = cgs_find_tokens(s, space_only, "a", "b");
-        ASSERT_TRUE(r1.err.ec == CGS_NOT_FOUND && r1.val.len == 0);
-        CGS_Result(CGS_StrView) r2 = cgs_find_tokens(s, dset, "a", "b");
-        ASSERT_TRUE(r2.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r2.val, "a\nb") && r2.val.chars == &s[2]);
+        char src[] = "a a b";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "a", "b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "a b"));
+        ASSERT_TRUE(r.val.chars == src + 2);
     }
 
-    TEST("cgs_find_tokens: respects token view length");
+    TEST("cgs_find_tokens: retries after a partial match with leading delim");
     {
-        char s[] = "x -> ==";
-        char tok[] = "->XYZ";
-        CGS_StrView arrow = cgs_strv(tok, 0, 2);
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", arrow, "==");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "-> ==") && r.val.chars == &s[2]);
+        char src[] = "a ab b";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "ab", " b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "ab b"));
+        ASSERT_TRUE(r.val.chars == src + 2);
     }
 
-    TEST("cgs_find_tokens: src as char*");
+    TEST("cgs_find_tokens: tokens across lines");
     {
-        char buf[] = "x a b";
+        char src[] = "SELECT * FROM t ORDER \n BY id";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " \n", "ORDER", "BY");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "ORDER \n BY"));
+        ASSERT_TRUE(r.val.chars == src + 16);
+    }
+
+    TEST("cgs_find_tokens: tokens present but in wrong order");
+    {
+        char src[] = "b a";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "a", "b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: non-delim between tokens");
+    {
+        char src[] = "a x b";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "a", "b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: delim inside token matched literally");
+    {
+        char src[] = "a  b a b";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "a b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "a b"));
+        ASSERT_TRUE(r.val.chars == src + 5);
+    }
+
+    TEST("cgs_find_tokens: delim run inside token is not collapsed");
+    {
+        char src[] = "a  b";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "a b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: empty delim charset");
+    {
+        char src[] = "hello world";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, "", "lo", " w");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "lo w"));
+        ASSERT_TRUE(r.val.chars == src + 3);
+    }
+
+    TEST("cgs_find_tokens: empty delim charset requires adjacent tokens");
+    {
+        char src[] = "ab cd";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, "", "ab", "cd");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: empty delim charset trailing space is literal");
+    {
+        char src[] = "abc abc";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, "", "abc ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "abc "));
+        ASSERT_TRUE(r.val.chars == src);
+    }
+
+    TEST("cgs_find_tokens: whitespace is not a delim unless in charset");
+    {
+        char src[] = "a b";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, ",", "a", "b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: non-whitespace delims");
+    {
+        char src[] = "x=1;y=2;";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, ";", "1", "y");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "1;y"));
+        ASSERT_TRUE(r.val.chars == src + 2);
+    }
+
+    TEST("cgs_find_tokens: leading space not in charset is literal");
+    {
+        char src[] = "a x";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, ",", "a", " x");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "a x"));
+        ASSERT_TRUE(r.val.chars == src);
+    }
+
+    TEST("cgs_find_tokens: leading space not in charset must be present");
+    {
+        char src[] = "a,x";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, ",", "a", " x");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: leading delim matches start of src");
+    {
+        char src[] = "int x";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " int");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int"));
+        ASSERT_TRUE(r.val.chars == src);
+    }
+
+    TEST("cgs_find_tokens: leading delim matches start of src with delims");
+    {
+        char src[] = "  int";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " int");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int"));
+        ASSERT_TRUE(r.val.chars == src + 2);
+    }
+
+    TEST("cgs_find_tokens: leading delim after delim");
+    {
+        char src[] = "print int";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " int");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int"));
+        ASSERT_TRUE(r.val.chars == src + 6);
+    }
+
+    TEST("cgs_find_tokens: leading delim skips occurrence inside word");
+    {
+        char src[] = "printf int x";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " int");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int"));
+        ASSERT_TRUE(r.val.chars == src + 7);
+    }
+
+    TEST("cgs_find_tokens: leading delim, only occurrence inside word");
+    {
+        char src[] = "printint";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " int");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: leading delim run excluded from view");
+    {
+        char src[] = "x \t int";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " \t", " int");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int"));
+        ASSERT_TRUE(r.val.chars == src + 4);
+    }
+
+    TEST("cgs_find_tokens: leading delim on first and second token");
+    {
+        char src[] = "intx int x";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " int", " x");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int x"));
+        ASSERT_TRUE(r.val.chars == src + 5);
+    }
+
+    TEST("cgs_find_tokens: required and optional delims");
+    {
+        char src[] = "int x    =y;";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " int", " x", "=", "y");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int x    =y"));
+        ASSERT_TRUE(r.val.chars == src);
+    }
+
+    TEST("cgs_find_tokens: required and optional delims in longer text");
+    {
+        char src[] = "a = 1; int x    =y;";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " int", " x", "=", "y");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int x    =y"));
+        ASSERT_TRUE(r.val.chars == src + 7);
+    }
+
+    TEST("cgs_find_tokens: required delim missing");
+    {
+        char src[] = "intx=y;";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " int", " x", "=", "y");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: leading delim matches another delim char");
+    {
+        char src[] = "int\tx";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " \t", " int", " x");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int\tx"));
+        ASSERT_TRUE(r.val.chars == src);
+    }
+
+    TEST("cgs_find_tokens: leading delim fails on char not in charset");
+    {
+        char src[] = "int\tx";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " int", " x");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: retries with leading delim on second token");
+    {
+        char src[] = "x y x  z";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "x", " z");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "x  z"));
+        ASSERT_TRUE(r.val.chars == src + 4);
+    }
+
+    TEST("cgs_find_tokens: leading delim on every token");
+    {
+        char src[] = "a b c";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " a", " b", " c");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "a b c"));
+        ASSERT_TRUE(r.val.chars == src);
+    }
+
+    TEST("cgs_find_tokens: leading delim on every token, one missing");
+    {
+        char src[] = "a bc";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " a", " b", " c");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: leftmost leading delim match at start");
+    {
+        char src[] = "b a b";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "b"));
+        ASSERT_TRUE(r.val.chars == src);
+    }
+
+    TEST("cgs_find_tokens: trailing delim matches end of src");
+    {
+        char src[] = "xx abc";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "abc ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "abc"));
+        ASSERT_TRUE(r.val.chars == src + 3);
+    }
+
+    TEST("cgs_find_tokens: trailing delim matched delim excluded");
+    {
+        char src[] = "abc def";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "abc ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "abc"));
+        ASSERT_TRUE(r.val.chars == src);
+    }
+
+    TEST("cgs_find_tokens: trailing delim skips occurrence followed by non-delim");
+    {
+        char src[] = "abcd abc";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "abc ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "abc"));
+        ASSERT_TRUE(r.val.chars == src + 5);
+    }
+
+    TEST("cgs_find_tokens: trailing delim, only occurrence followed by non-delim");
+    {
+        char src[] = "abcd";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "abc ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: trailing delim matches another delim char");
+    {
+        char src[] = "ifx if(";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " (", "if ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "if"));
+        ASSERT_TRUE(r.val.chars == src + 4);
+    }
+
+    TEST("cgs_find_tokens: trailing delim matches semicolon");
+    {
+        char src[] = "abc;";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ;", "abc ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "abc"));
+        ASSERT_TRUE(r.val.chars == src);
+    }
+
+    TEST("cgs_find_tokens: whole word");
+    {
+        char src[] = "intern int_x int";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " int ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int"));
+        ASSERT_TRUE(r.val.chars == src + 13);
+    }
+
+    TEST("cgs_find_tokens: whole word in middle");
+    {
+        char src[] = "a int b";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " int ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int"));
+        ASSERT_TRUE(r.val.chars == src + 2);
+    }
+
+    TEST("cgs_find_tokens: whole word absent");
+    {
+        char src[] = "integer printint";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " int ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: whole word after word containing it");
+    {
+        char src[] = "static int i;";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " int ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int"));
+        ASSERT_TRUE(r.val.chars == src + 7);
+    }
+
+    TEST("cgs_find_tokens: whole word absent, word contains it");
+    {
+        char src[] = "print(x);";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " int ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: trailing delim on last of several tokens");
+    {
+        char src[] = "  a b c d";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "a", "b", "c ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "a b c"));
+        ASSERT_TRUE(r.val.chars == src + 2);
+    }
+
+    TEST("cgs_find_tokens: trailing delim retries on later occurrence");
+    {
+        char src[] = "a b cd a b c";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "a", "b", "c ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "a b c"));
+        ASSERT_TRUE(r.val.chars == src + 7);
+    }
+
+    TEST("cgs_find_tokens: match at start has the length cgs_starts_with_tokens returns");
+    {
+        char src[] = "int x    =y;";
+        CGS_Result(unsigned) a = cgs_starts_with_tokens(src, " ", " int", " x", "=", "y");
+        CGS_Result(CGS_StrView) b = cgs_find_tokens(src, " ", " int", " x", "=", "y");
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_EQ(b.err.ec, CGS_OK);
+        ASSERT_TRUE(b.val.chars == src);
+        ASSERT_EQ(b.val.len, a.val);
+    }
+
+    TEST("cgs_find_tokens: match at start with trailing delim has the length cgs_starts_with_tokens returns");
+    {
+        char src[] = "max \t (a) b";
+        CGS_Result(unsigned) a = cgs_starts_with_tokens(src, " \t", "max", "(", "a", ") ");
+        CGS_Result(CGS_StrView) b = cgs_find_tokens(src, " \t", "max", "(", "a", ") ");
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_EQ(b.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(b.val, "max \t (a)"));
+        ASSERT_TRUE(b.val.chars == src);
+        ASSERT_EQ(b.val.len, a.val);
+    }
+
+    TEST("cgs_find_tokens: src view starting mid word counts as start");
+    {
+        char s[] = "print x";
+        CGS_StrView v = cgs_strv(s, 2);
+        CGS_Result(CGS_StrView) a = cgs_find_tokens(v, " ", " int");
+        CGS_Result(CGS_StrView) b = cgs_find_tokens(s, " ", " int");
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(a.val, "int"));
+        ASSERT_TRUE(a.val.chars == s + 2);
+        ASSERT_EQ(b.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(b.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: src view ending mid word counts as end");
+    {
+        char s[] = "a integer";
+        CGS_StrView v = cgs_strv(s, 0, 5);
+        CGS_Result(CGS_StrView) a = cgs_find_tokens(v, " ", " int ");
+        CGS_Result(CGS_StrView) b = cgs_find_tokens(s, " ", " int ");
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(a.val, "int"));
+        ASSERT_TRUE(a.val.chars == s + 2);
+        ASSERT_EQ(b.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(b.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: src view is not read past its end");
+    {
+        char s[] = "xxabcx";
+        CGS_StrView v = cgs_strv(s, 0, 5);
+        CGS_Result(CGS_StrView) a = cgs_find_tokens(v, "", "abcx");
+        CGS_Result(CGS_StrView) b = cgs_find_tokens(s, "", "abcx");
+        ASSERT_EQ(a.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(a.val.len, 0);
+        ASSERT_EQ(b.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(b.val, "abcx"));
+        ASSERT_TRUE(b.val.chars == s + 2);
+    }
+
+    TEST("cgs_find_tokens: src view starting inside a match");
+    {
+        char s[] = "abc";
+        CGS_StrView v = cgs_strv(s, 1);
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(v, "", "abc");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: empty src view");
+    {
+        char s[] = "abc";
+        CGS_StrView v = cgs_strv(s, 3);
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(v, " ", "a");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: delim charset view excludes chars outside it");
+    {
+        char d[] = " ,;";
+        char src[] = "a;b a,b";
+        CGS_StrView dv = cgs_strv(d, 0, 2);
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, dv, "a", " b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "a,b"));
+        ASSERT_TRUE(r.val.chars == src + 4);
+    }
+
+    TEST("cgs_find_tokens: token view with leading delim");
+    {
+        char t[] = "x int";
+        char src[] = "printint int";
+        CGS_StrView tv = cgs_strv(t, 1);
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", tv);
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int"));
+        ASSERT_TRUE(r.val.chars == src + 9);
+    }
+
+    TEST("cgs_find_tokens: token view with trailing delim");
+    {
+        char t[] = "abc xyz";
+        char src[] = "abcd abc";
+        CGS_StrView tv = cgs_strv(t, 0, 4);
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", tv);
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "abc"));
+        ASSERT_TRUE(r.val.chars == src + 5);
+    }
+
+    TEST("cgs_find_tokens: token view is not read past its end");
+    {
+        char t[] = "abcdef";
+        char src[] = "xxabcd";
+        CGS_StrView tv = cgs_strv(t, 0, 3);
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", tv);
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "abc"));
+        ASSERT_TRUE(r.val.chars == src + 2);
+    }
+
+    TEST("cgs_find_tokens: src as unsigned char array");
+    {
+        unsigned char s[] = "x  int y";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", " int", " y");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int y"));
+        ASSERT_TRUE(r.val.chars == (const char *)s + 3);
+    }
+
+    TEST("cgs_find_tokens: src as char pointer");
+    {
+        char buf[] = "x  int y";
         char *s = buf;
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a b") && r.val.chars == &buf[2]);
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", " int", " y");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int y"));
+        ASSERT_TRUE(r.val.chars == buf + 3);
     }
 
-    TEST("cgs_find_tokens: src as unsigned char[]");
+    TEST("cgs_find_tokens: src as CGS_ZStrView");
     {
-        unsigned char s[] = {'x', ' ', 'a', ' ', 'b', 0};
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a b") && r.val.chars == (char *)&s[2]);
+        char s[] = "ab x  int y";
+        CGS_ZStrView z = cgs_zstrv(s, 3);
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(z, " ", " int", " y");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int y"));
+        ASSERT_TRUE(r.val.chars == s + 6);
     }
 
-    TEST("cgs_find_tokens: src as CGS_StrView");
+    TEST("cgs_find_tokens: src as CGS_ZStrView starting mid word");
     {
-        CGS_StrView v = cgs_strv("x a b");
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(v, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a b") && r.val.chars == v.chars + 2);
+        char s[] = "xint y";
+        CGS_ZStrView z = cgs_zstrv(s, 1);
+        CGS_Result(CGS_StrView) a = cgs_find_tokens(z, " ", " int", " y");
+        CGS_Result(CGS_StrView) b = cgs_find_tokens(s, " ", " int", " y");
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(a.val, "int y"));
+        ASSERT_TRUE(a.val.chars == s + 1);
+        ASSERT_EQ(b.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(b.val.len, 0);
     }
 
-    TEST("cgs_find_tokens: src as CGS_DStr and CGS_DStr*, view points into its buffer");
+    TEST("cgs_find_tokens: src as CGS_DStr and CGS_DStr*");
     {
-        CGS_DStr d = cgs_dstr_init_from("x a b");
-        char *base = cgs_chars(d);
-        CGS_Result(CGS_StrView) r1 = cgs_find_tokens(d, " ", "a", "b");
-        CGS_Result(CGS_StrView) r2 = cgs_find_tokens(&d, " ", "a", "b");
-        ASSERT_TRUE(r1.err.ec == CGS_OK && cgs_equal(r1.val, "a b") && r1.val.chars == base + 2);
-        ASSERT_TRUE(r2.err.ec == CGS_OK && cgs_equal(r2.val, "a b") && r2.val.chars == base + 2);
+        CGS_DStr d = cgs_dstr_init_from("x  int y");
+        const char *base = cgs_strv(&d).chars;
+        CGS_Result(CGS_StrView) a = cgs_find_tokens(d, " ", " int", " y");
+        CGS_Result(CGS_StrView) b = cgs_find_tokens(&d, " ", " int", " y");
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(a.val, "int y"));
+        ASSERT_TRUE(a.val.chars == base + 3);
+        ASSERT_EQ(b.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(b.val, "int y"));
+        ASSERT_TRUE(b.val.chars == base + 3);
         cgs_dstr_deinit(&d);
     }
 
     TEST("cgs_find_tokens: src as CGS_StrBuf and CGS_StrBuf*");
     {
-        char buf[64] = "x a b";
-        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(buf, sizeof(buf));
-        CGS_Result(CGS_StrView) r1 = cgs_find_tokens(sb, " ", "a", "b");
-        CGS_Result(CGS_StrView) r2 = cgs_find_tokens(&sb, " ", "a", "b");
-        ASSERT_TRUE(r1.err.ec == CGS_OK && cgs_equal(r1.val, "a b") && r1.val.chars == &buf[2]);
-        ASSERT_TRUE(r2.err.ec == CGS_OK && cgs_equal(r2.val, "a b") && r2.val.chars == &buf[2]);
+        char buf[32] = "x  int y";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(buf);
+        CGS_Result(CGS_StrView) a = cgs_find_tokens(sb, " ", " int", " y");
+        CGS_Result(CGS_StrView) b = cgs_find_tokens(&sb, " ", " int", " y");
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(a.val, "int y"));
+        ASSERT_TRUE(a.val.chars == buf + 3);
+        ASSERT_EQ(b.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(b.val, "int y"));
+        ASSERT_TRUE(b.val.chars == buf + 3);
     }
 
     TEST("cgs_find_tokens: src as CGS_MutStrRef");
     {
-        char buf[] = "x a b";
-        CGS_MutStrRef ref = cgs_mutstr_ref(buf);
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(ref, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a b") && r.val.chars == &buf[2]);
+        char buf[32] = "x  int y";
+        CGS_MutStrRef m = cgs_mutstr_ref(buf);
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(m, " ", " int", " y");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int y"));
+        ASSERT_TRUE(r.val.chars == buf + 3);
     }
 
-    TEST("cgs_find_tokens: delim_set as CGS_DStr and CGS_StrView");
+    TEST("cgs_find_tokens: src as CGS_MutStrRef to a CGS_DStr");
     {
-        char s[] = "x a b";
-        CGS_DStr d = cgs_dstr_init_from(" ");
-        CGS_StrView v = cgs_strv(" ");
-        CGS_Result(CGS_StrView) r1 = cgs_find_tokens(s, d, "a", "b");
-        CGS_Result(CGS_StrView) r2 = cgs_find_tokens(s, v, "a", "b");
-        ASSERT_TRUE(r1.err.ec == CGS_OK && cgs_equal(r1.val, "a b") && r1.val.chars == &s[2]);
-        ASSERT_TRUE(r2.err.ec == CGS_OK && cgs_equal(r2.val, "a b") && r2.val.chars == &s[2]);
+        CGS_DStr d = cgs_dstr_init_from("x  int y");
+        const char *base = cgs_strv(&d).chars;
+        CGS_MutStrRef m = cgs_mutstr_ref(&d);
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(m, " ", " int", " y");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int y"));
+        ASSERT_TRUE(r.val.chars == base + 3);
         cgs_dstr_deinit(&d);
     }
 
-    TEST("cgs_find_tokens: tokens of mixed anystr types");
+    TEST("cgs_find_tokens: delim charset as unsigned char array");
     {
-        char s[] = "x a b c";
-        char t1[] = "a";
-        CGS_StrView t2 = cgs_strv("b");
-        CGS_DStr t3 = cgs_dstr_init_from("c");
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", t1, t2, t3);
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a b c") && r.val.chars == &s[2]);
-        cgs_dstr_deinit(&t3);
+        unsigned char d[] = ";";
+        char src[] = "a b a;b";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, d, "a", ";b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "a;b"));
+        ASSERT_TRUE(r.val.chars == src + 4);
     }
 
-    TEST("cgs_find_tokens: match at offset 0 ends where cgs_starts_with_tokens' val says");
+    TEST("cgs_find_tokens: delim charset as CGS_ZStrView");
     {
-        char s[] = "-> - == tail";
-        CGS_Result(CGS_StrView) f = cgs_find_tokens(s, " ", "->", "-", "==");
-        CGS_Result(unsigned) sw = cgs_starts_with_tokens(s, " ", "->", "-", "==");
-        ASSERT_TRUE(f.err.ec == CGS_OK && sw.err.ec == CGS_OK);
-        ASSERT_TRUE(f.val.chars == &s[0] && f.val.len == (unsigned int)sw.val);
+        char s[] = "x;";
+        char src[] = "a b a;b";
+        CGS_ZStrView z = cgs_zstrv(s, 1);
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, z, "a", ";b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "a;b"));
+        ASSERT_TRUE(r.val.chars == src + 4);
     }
 
-    TEST("cgs_find_tokens: match after leading delimiters ends where cgs_starts_with_tokens' val says");
+    TEST("cgs_find_tokens: delim charset as CGS_DStr and CGS_DStr*");
     {
-        char s[] = "  -> ==";
-        CGS_Result(CGS_StrView) f = cgs_find_tokens(s, " ", "->", "==");
-        CGS_Result(unsigned) sw = cgs_starts_with_tokens(s, " ", "->", "==");
-        ASSERT_TRUE(f.err.ec == CGS_OK && sw.err.ec == CGS_OK);
-        ASSERT_TRUE(f.val.chars == &s[2] && f.val.chars + f.val.len == &s[sw.val]);
+        CGS_DStr d = cgs_dstr_init_from(";");
+        char src[] = "a b a;b";
+        CGS_Result(CGS_StrView) a = cgs_find_tokens(src, d, "a", ";b");
+        CGS_Result(CGS_StrView) b = cgs_find_tokens(src, &d, "a", ";b");
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(a.val, "a;b"));
+        ASSERT_TRUE(a.val.chars == src + 4);
+        ASSERT_EQ(b.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(b.val, "a;b"));
+        ASSERT_TRUE(b.val.chars == src + 4);
+        cgs_dstr_deinit(&d);
     }
 
-    TEST("cgs_find_tokens: found at a later offset where cgs_starts_with_tokens fails");
+    TEST("cgs_find_tokens: delim charset as CGS_StrBuf and CGS_StrBuf*");
     {
-        char s[] = "x -> ==";
-        CGS_Result(unsigned) sw = cgs_starts_with_tokens(s, " ", "->", "==");
-        CGS_Result(CGS_StrView) f = cgs_find_tokens(s, " ", "->", "==");
-        ASSERT_TRUE(sw.err.ec != CGS_OK);
-        ASSERT_TRUE(f.err.ec == CGS_OK && cgs_equal(f.val, "-> ==") && f.val.chars == &s[2]);
+        char buf[8] = ";";
+        char src[] = "a b a;b";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(buf);
+        CGS_Result(CGS_StrView) a = cgs_find_tokens(src, sb, "a", ";b");
+        CGS_Result(CGS_StrView) b = cgs_find_tokens(src, &sb, "a", ";b");
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(a.val, "a;b"));
+        ASSERT_TRUE(a.val.chars == src + 4);
+        ASSERT_EQ(b.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(b.val, "a;b"));
+        ASSERT_TRUE(b.val.chars == src + 4);
     }
 
-    TEST("cgs_find_tokens: match near the end of a long src");
+    TEST("cgs_find_tokens: delim charset as CGS_MutStrRef");
     {
-        char s[206];
-        memset(s, 'x', 200);
-        memcpy(&s[200], " a  b", 6);
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a  b") && r.val.chars == &s[201]);
+        char buf[8] = ";";
+        char src[] = "a b a;b";
+        CGS_MutStrRef m = cgs_mutstr_ref(buf);
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, m, "a", ";b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "a;b"));
+        ASSERT_TRUE(r.val.chars == src + 4);
     }
 
-    TEST("cgs_find_tokens: long src of repeated partial matches, then the full match");
+    TEST("cgs_find_tokens: token with leading delim as unsigned char array");
     {
-        char s[64];
-        for (unsigned int i = 0; i < 20; i++)
-        {
-            memcpy(&s[3 * i], "a ", 2);
-            s[3 * i + 2] = 'x';
-        }
-        memcpy(&s[60], "a b", 4);
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a b") && r.val.chars == &s[60]);
+        unsigned char t[] = " int";
+        char src[] = "printint int";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", t);
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int"));
+        ASSERT_TRUE(r.val.chars == src + 9);
     }
 
-    TEST("cgs_find_tokens: token starting and ending with a delimiter never matches");
+    TEST("cgs_find_tokens: token with leading delim as CGS_ZStrView");
     {
-        char s1[] = "x  a  ";
-        CGS_Result(CGS_StrView) r1 = cgs_find_tokens(s1, " ", " a ");
-        ASSERT_TRUE(r1.err.ec == CGS_NOT_FOUND && r1.val.len == 0);
-
-        char s2[] = "x a b";
-        CGS_Result(CGS_StrView) r2 = cgs_find_tokens(s2, " ", "x", " a ", "b");
-        ASSERT_TRUE(r2.err.ec == CGS_NOT_FOUND && r2.val.len == 0);
+        char t[] = "x int";
+        char src[] = "printint int";
+        CGS_ZStrView z = cgs_zstrv(t, 1);
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", z);
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int"));
+        ASSERT_TRUE(r.val.chars == src + 9);
     }
 
-    TEST("cgs_find_tokens: token starting with a delimiter, src starts with that token literally");
+    TEST("cgs_find_tokens: token with leading delim as CGS_DStr and CGS_DStr*");
     {
-        char s[] = " a";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", " a");
-        ASSERT_TRUE(r.err.ec == CGS_NOT_FOUND && r.val.len == 0);
+        CGS_DStr t = cgs_dstr_init_from(" int");
+        char src[] = "printint int";
+        CGS_Result(CGS_StrView) a = cgs_find_tokens(src, " ", t);
+        CGS_Result(CGS_StrView) b = cgs_find_tokens(src, " ", &t);
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(a.val, "int"));
+        ASSERT_TRUE(a.val.chars == src + 9);
+        ASSERT_EQ(b.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(b.val, "int"));
+        ASSERT_TRUE(b.val.chars == src + 9);
+        cgs_dstr_deinit(&t);
     }
 
-    TEST("cgs_find_tokens: token starting with a non-space delimiter never matches");
+    TEST("cgs_find_tokens: token with leading delim as CGS_StrBuf and CGS_StrBuf*");
     {
-        char s[] = "x\ta";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " \t", "\ta");
-        ASSERT_TRUE(r.err.ec == CGS_NOT_FOUND && r.val.len == 0);
+        char buf[16] = " int";
+        char src[] = "printint int";
+        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(buf);
+        CGS_Result(CGS_StrView) a = cgs_find_tokens(src, " ", sb);
+        CGS_Result(CGS_StrView) b = cgs_find_tokens(src, " ", &sb);
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(a.val, "int"));
+        ASSERT_TRUE(a.val.chars == src + 9);
+        ASSERT_EQ(b.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(b.val, "int"));
+        ASSERT_TRUE(b.val.chars == src + 9);
     }
 
-    TEST("cgs_find_tokens: token starting with a char not in delim_set is an ordinary token");
+    TEST("cgs_find_tokens: token with trailing delim as CGS_MutStrRef");
     {
-        char s[] = "x\ta";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "\ta");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "\ta") && r.val.chars == &s[1]);
+        char buf[16] = "int ";
+        char src[] = "intx int";
+        CGS_MutStrRef m = cgs_mutstr_ref(buf);
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", m);
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int"));
+        ASSERT_TRUE(r.val.chars == src + 5);
     }
 
-    TEST("cgs_find_tokens: token ending with a delimiter must end with that exact delimiter");
+    TEST("cgs_find_tokens: tokens of every string type in one call");
     {
-        char s1[] = "x a\tb";
-        CGS_Result(CGS_StrView) r1 = cgs_find_tokens(s1, " \t", "a ");
-        ASSERT_TRUE(r1.err.ec == CGS_NOT_FOUND && r1.val.len == 0);
-
-        char s2[] = "x a\tb a b";
-        CGS_Result(CGS_StrView) r2 = cgs_find_tokens(s2, " \t", "a ");
-        ASSERT_TRUE(r2.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r2.val, "a ") && r2.val.chars == &s2[6]);
+        char tz[] = "x c";
+        char tbuf1[8] = " f";
+        char tbuf2[8] = " g";
+        char tbuf3[8] = " h";
+        unsigned char tu[] = " i";
+        char src[] = "x a b c d e f g h i";
+        CGS_StrView tv = cgs_strv(" b");
+        CGS_ZStrView z = cgs_zstrv(tz, 1);
+        CGS_DStr d1 = cgs_dstr_init_from(" d");
+        CGS_DStr d2 = cgs_dstr_init_from(" e");
+        CGS_StrBuf sb1 = cgs_strbuf_init_from_cstr(tbuf1);
+        CGS_StrBuf sb2 = cgs_strbuf_init_from_cstr(tbuf2);
+        CGS_MutStrRef m = cgs_mutstr_ref(tbuf3);
+        CGS_Result(CGS_StrView) a = cgs_find_tokens(src, " ", "a", tv, z, &d1, d2, &sb1, sb2, m, tu);
+        CGS_Result(CGS_StrView) b = cgs_find_tokens("a b c d e f g hi", " ", "a", tv, z, &d1, d2, &sb1, sb2, m, tu);
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(a.val, "a b c d e f g h i"));
+        ASSERT_TRUE(a.val.chars == src + 2);
+        ASSERT_EQ(b.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(b.val.len, 0);
+        cgs_dstr_deinit(&d1);
+        cgs_dstr_deinit(&d2);
     }
 
-    TEST("cgs_find_tokens: token ending with a high-bit delimiter");
+    TEST("cgs_find_tokens: trailing delim on middle token");
     {
-        char s1[] = "x a\xff" "b";
-        CGS_Result(CGS_StrView) r1 = cgs_find_tokens(s1, "\xff", "a\xff");
-        ASSERT_TRUE(r1.err.ec == CGS_OK);
-        ASSERT_TRUE(r1.val.len == 2 && r1.val.chars == &s1[2]);
-
-        char s2[] = "x a b";
-        CGS_Result(CGS_StrView) r2 = cgs_find_tokens(s2, " \xff", "a\xff");
-        ASSERT_TRUE(r2.err.ec == CGS_NOT_FOUND && r2.val.len == 0);
+        char src[] = "ab a b";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "a ", "b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "a b"));
+        ASSERT_TRUE(r.val.chars == src + 3);
     }
 
-    TEST("cgs_find_tokens: token ending with a delimiter, src ends right after the letter");
+    TEST("cgs_find_tokens: trailing delim on middle token never satisfied");
     {
-        char s[] = "x a";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a ");
-        ASSERT_TRUE(r.err.ec == CGS_NOT_FOUND && r.val.len == 0);
+        char src[] = "ab abc";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "a ", "b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
     }
 
-    TEST("cgs_find_tokens: token ending with a delimiter, src ends right after the delimiter");
+    TEST("cgs_find_tokens: trailing delim on middle token matches another delim char");
     {
-        char s[] = "x a ";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "a ");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a ") && r.val.chars == &s[2]);
+        char src[] = "a,b";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ,", "a ", "b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "a,b"));
+        ASSERT_TRUE(r.val.chars == src);
     }
 
-    TEST("cgs_find_tokens: token ending with a delimiter, next char is not a delimiter");
+    TEST("cgs_find_tokens: trailing delim on middle token, delim run in view");
     {
-        char s1[] = "x ab";
-        CGS_Result(CGS_StrView) r1 = cgs_find_tokens(s1, " ", "a ");
-        ASSERT_TRUE(r1.err.ec == CGS_NOT_FOUND && r1.val.len == 0);
-
-        char s2[] = "x ab a ";
-        CGS_Result(CGS_StrView) r2 = cgs_find_tokens(s2, " ", "a ");
-        ASSERT_TRUE(r2.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r2.val, "a ") && r2.val.chars == &s2[5]);
+        char src[] = "xa \t b";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " \t", "a ", "b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "a \t b"));
+        ASSERT_TRUE(r.val.chars == src + 1);
     }
 
-    TEST("cgs_find_tokens: token ending with a delimiter, view stops before a following mixed run");
+    TEST("cgs_find_tokens: trailing delim on middle token at end of src");
     {
-        char s[] = "x a \t\tb";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " \t", "a ");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a ") && r.val.chars == &s[2]);
+        char src[] = "a";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "a ", "b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
     }
 
-    TEST("cgs_find_tokens: later token ending with a delimiter, then another token");
+    TEST("cgs_find_tokens: trailing delim token may start mid word");
     {
-        char s[] = "y x a  b";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "x", "a ", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "x a  b") && r.val.chars == &s[2]);
+        char src[] = "print x";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "int ", "x");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int x"));
+        ASSERT_TRUE(r.val.chars == src + 2);
     }
 
-    TEST("cgs_find_tokens: later token ending with a delimiter as the last token");
+    TEST("cgs_find_tokens: trailing delim skips occurrence followed by non-delim");
     {
-        char s[] = "y x a  b";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "x", "a ");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "x a ") && r.val.chars == &s[2]);
+        char src[] = "integer y; int y";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "int ", "y");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int y"));
+        ASSERT_TRUE(r.val.chars == src + 11);
     }
 
-    TEST("cgs_find_tokens: later token ending with a delimiter, first occurrence lacks it");
+    TEST("cgs_find_tokens: trailing delim with delim run in later text");
     {
-        char s[] = "x ab x a b";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "x", "a ", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "x a b") && r.val.chars == &s[5]);
+        char src[] = "x = 1; int  y = 2;";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "int ", "y");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int  y"));
+        ASSERT_TRUE(r.val.chars == src + 7);
     }
 
-    TEST("cgs_find_tokens: token ending with a delimiter, then an explicit delimiter token");
+    TEST("cgs_find_tokens: trailing delim on every token");
     {
-        char s1[] = "x a  b";
-        CGS_Result(CGS_StrView) r1 = cgs_find_tokens(s1, " ", "a ", " ");
-        ASSERT_TRUE(r1.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r1.val, "a ") && r1.val.chars == &s1[2]);
-
-        char s2[] = "x a b";
-        CGS_Result(CGS_StrView) r2 = cgs_find_tokens(s2, " ", "a ", " ");
-        ASSERT_TRUE(r2.err.ec == CGS_NOT_FOUND && r2.val.len == 0);
-
-        char s3[] = "x a ";
-        CGS_Result(CGS_StrView) r3 = cgs_find_tokens(s3, " ", "a ", " ");
-        ASSERT_TRUE(r3.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r3.val, "a ") && r3.val.chars == &s3[2]);
+        char src[] = "a bc a b c";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "a ", "b ", "c ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "a b c"));
+        ASSERT_TRUE(r.val.chars == src + 5);
     }
 
-    TEST("cgs_find_tokens: explicit space first token matches a tab when src has no spaces");
+    TEST("cgs_find_tokens: trailing delim on every token, never satisfied");
     {
-        char s[] = "x\ta";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " \t", " ", "a");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a") && r.val.chars == &s[2]);
+        char src[] = "a bc abc";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "a ", "b ", "c ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
     }
 
-    TEST("cgs_find_tokens: explicit tab first token matches spaces when src has no tabs");
+    TEST("cgs_find_tokens: shared boundary");
     {
-        char s[] = "x  a";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " \t", "\t", "a");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a") && r.val.chars == &s[3]);
+        char src[] = "ab a b";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "a ", " b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "a b"));
+        ASSERT_TRUE(r.val.chars == src + 3);
     }
 
-    TEST("cgs_find_tokens: explicit space first token, view excludes a run of the other delimiters");
+    TEST("cgs_find_tokens: shared boundary retried after mismatch");
     {
-        char s[] = "x\t\t\na";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " \t\n", " ", "a");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a") && r.val.chars == &s[4]);
+        char src[] = "a  xa b";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "a ", " b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "a b"));
+        ASSERT_TRUE(r.val.chars == src + 4);
     }
 
-    TEST("cgs_find_tokens: explicit space first token, src starts with the other delimiters");
+    TEST("cgs_find_tokens: shared boundary never satisfied");
     {
-        char s[] = "\t\ta";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " \t", " ", "a");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a") && r.val.chars == &s[2]);
+        char src[] = "ab xab";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "a ", " b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
     }
 
-    TEST("cgs_find_tokens: explicit space first token, other delimiters between every token");
+    TEST("cgs_find_tokens: whole word sequence");
     {
-        char s[] = "x\na\tb";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " \t\n", " ", "a", "b");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a\tb") && r.val.chars == &s[2]);
+        char src[] = "intx int  x";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " int ", " x ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int  x"));
+        ASSERT_TRUE(r.val.chars == src + 5);
     }
 
-    TEST("cgs_find_tokens: explicit space first token skips a mid-word occurrence, src has only tabs");
+    TEST("cgs_find_tokens: whole word sequence, second word glued");
     {
-        char s[] = "xa\tb\ta";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " \t", " ", "a");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a") && r.val.chars == &s[5]);
+        char src[] = "int xy";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " int ", " x ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
     }
 
-    TEST("cgs_find_tokens: explicit comma first token matches a semicolon");
+    TEST("cgs_find_tokens: whole word keyword pair");
     {
-        char s[] = "x;;a";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, ",;", ",", "a");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a") && r.val.chars == &s[3]);
+        char src[] = "x elseif y else if z";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " else ", " if ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "else if"));
+        ASSERT_TRUE(r.val.chars == src + 11);
     }
 
-    TEST("cgs_find_tokens: explicit space first token matches a high-bit delimiter");
+    TEST("cgs_find_tokens: argument list with boundaries");
     {
-        char s[] = "x\xff" "a";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " \xff", " ", "a");
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a") && r.val.chars == &s[2]);
+        char src[] = "f(a, b)";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " (,)", "f", " a ", " b ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "f(a, b"));
+        ASSERT_TRUE(r.val.chars == src);
     }
 
-    TEST("cgs_find_tokens: explicit space first token, src is only the other delimiters");
+    TEST("cgs_find_tokens: argument list with boundary missing");
     {
-        char s[] = "\t\t";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " \t", " ", "a");
-        ASSERT_TRUE(r.err.ec == CGS_NOT_FOUND && r.val.len == 0);
+        char src[] = "f(ab, b)";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " (,)", "f", " a ", " b ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
     }
 
-    TEST("cgs_find_tokens: explicit space first token, other delimiter run not right before the token");
+    TEST("cgs_find_tokens: empty delim charset: trailing space on middle token is literal");
     {
-        char s[] = "x\tya";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " \t", " ", "a");
-        ASSERT_TRUE(r.err.ec == CGS_NOT_FOUND && r.val.len == 0);
+        char src[] = "xab cd";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, "", "ab ", "cd");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "ab cd"));
+        ASSERT_TRUE(r.val.chars == src + 1);
     }
 
-    TEST("cgs_find_tokens: chars outside delim_set don't count as delimiters for an explicit first token");
+    TEST("cgs_find_tokens: trailing space not in charset is literal");
     {
-        char s[] = "x\ta";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", " ", "a");
-        ASSERT_TRUE(r.err.ec == CGS_NOT_FOUND && r.val.len == 0);
+        char src[] = "a,b a b";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, ",", "a ", "b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "a b"));
+        ASSERT_TRUE(r.val.chars == src + 4);
     }
 
-    TEST("cgs_find_tokens: other delimiter cut out of the delim_set view");
+    TEST("cgs_find_tokens: boundary written before, after or on both sides is equivalent");
     {
-        char s[] = "x\ta";
-        char dset[] = " \t";
-        CGS_StrView space_only = cgs_strv(dset, 0, 1);
-        CGS_Result(CGS_StrView) r1 = cgs_find_tokens(s, space_only, " ", "a");
-        ASSERT_TRUE(r1.err.ec == CGS_NOT_FOUND && r1.val.len == 0);
-        CGS_Result(CGS_StrView) r2 = cgs_find_tokens(s, dset, " ", "a");
-        ASSERT_TRUE(r2.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r2.val, "a") && r2.val.chars == &s[2]);
+        char src[] = "ab a  b";
+        CGS_Result(CGS_StrView) a = cgs_find_tokens(src, " ", "a ", "b");
+        CGS_Result(CGS_StrView) b = cgs_find_tokens(src, " ", "a", " b");
+        CGS_Result(CGS_StrView) c = cgs_find_tokens(src, " ", "a ", " b");
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(a.val, "a  b"));
+        ASSERT_TRUE(a.val.chars == src + 3);
+        ASSERT_EQ(b.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(b.val, "a  b"));
+        ASSERT_TRUE(b.val.chars == src + 3);
+        ASSERT_EQ(c.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(c.val, "a  b"));
+        ASSERT_TRUE(c.val.chars == src + 3);
     }
 
-    TEST("cgs_find_tokens: first token is a space but space is not in delim_set, so it is literal");
+    TEST("cgs_find_tokens: match at start with middle trailing delim has the length cgs_starts_with_tokens returns");
     {
-        char s1[] = "x\ta";
-        CGS_Result(CGS_StrView) r1 = cgs_find_tokens(s1, "\t", " ", "a");
-        ASSERT_TRUE(r1.err.ec == CGS_NOT_FOUND && r1.val.len == 0);
+        char src[] = "int  x = 1";
+        CGS_Result(unsigned) a = cgs_starts_with_tokens(src, " ", "int ", " x ", "= ");
+        CGS_Result(CGS_StrView) b = cgs_find_tokens(src, " ", "int ", " x ", "= ");
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_EQ(b.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(b.val, "int  x ="));
+        ASSERT_TRUE(b.val.chars == src);
+        ASSERT_EQ(b.val.len, a.val);
+    }
 
-        char s2[] = "x\ta x a";
-        CGS_Result(CGS_StrView) r2 = cgs_find_tokens(s2, "\t", " ", "a");
-        ASSERT_TRUE(r2.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r2.val, " a") && r2.val.chars == &s2[5]);
+    TEST("cgs_find_tokens: tokens in reverse order");
+    {
+        char src[] = "c b a";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "a", "b", "c");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: every candidate fails at the last token");
+    {
+        char src[] = "a b x a b x a b";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "a", "b", "c");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: every occurrence breaks a whole word");
+    {
+        char src[] = "xint printint intx";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " int ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: overlapping candidates, none completes");
+    {
+        char src[] = "aaaa";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, "", "aab");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: repeating pattern, none completes");
+    {
+        char src[] = "abababab";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, "", "abc");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: case mismatch everywhere");
+    {
+        char src[] = "ABC Abc aBc";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "abc");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: char not in charset between tokens");
+    {
+        char src[] = "a\tb";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "a", "b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: src one char shorter than token");
+    {
+        char src[] = "abc";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "abcd");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: second token longer than the remaining src");
+    {
+        char src[] = "a b";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "a", "bc");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: empty src, empty charset");
+    {
+        char src[] = "";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, "", "a");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: empty src, token with trailing delim");
+    {
+        char src[] = "";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "a ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: empty src, token with both delims");
+    {
+        char src[] = "";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " a ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: src of only delims, token with trailing delim");
+    {
+        char src[] = "   ";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "a ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: src of only delims, token with both delims");
+    {
+        char src[] = "   ";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " a ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: whole word is the whole src");
+    {
+        char src[] = "int";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " int ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int"));
+        ASSERT_TRUE(r.val.chars == src);
+    }
+
+    TEST("cgs_find_tokens: whole word surrounded by delims");
+    {
+        char src[] = " int ";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " int ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int"));
+        ASSERT_TRUE(r.val.chars == src + 1);
+    }
+
+    TEST("cgs_find_tokens: whole word at start only");
+    {
+        char src[] = "int x";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " int ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int"));
+        ASSERT_TRUE(r.val.chars == src);
+    }
+
+    TEST("cgs_find_tokens: whole word at end only");
+    {
+        char src[] = "x int";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " int ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int"));
+        ASSERT_TRUE(r.val.chars == src + 2);
+    }
+
+    TEST("cgs_find_tokens: empty charset: literal space token found");
+    {
+        char src[] = "a  b";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, "", "  ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "  "));
+        ASSERT_TRUE(r.val.chars == src + 1);
+    }
+
+    TEST("cgs_find_tokens: empty charset: literal space token absent");
+    {
+        char src[] = "a b";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, "", "  ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: high byte as delim");
+    {
+        char src[] = "x a\377b";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, "\377", "a", "b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "a\377b"));
+        ASSERT_TRUE(r.val.chars == src + 2);
+    }
+
+    TEST("cgs_find_tokens: high byte as delim, required");
+    {
+        char src[] = "ab a\377b";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, "\377", "a", "\377b");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "a\377b"));
+        ASSERT_TRUE(r.val.chars == src + 3);
+    }
+
+    TEST("cgs_find_tokens: high byte not in charset is not a delim");
+    {
+        char src[] = "a\377b";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "a", "b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: other high byte is not a delim");
+    {
+        char src[] = "a\377b";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, "\200", "a", "b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: byte 0x7f is not the delim 0xff");
+    {
+        char src[] = "a\177b";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, "\377", "a", "b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: byte 0x01 is not the delim 0x81");
+    {
+        char src[] = "a\001b";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, "\201", "a", "b");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: high byte in token");
+    {
+        char src[] = "x caf\351 y";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "caf\351");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "caf\351"));
+        ASSERT_TRUE(r.val.chars == src + 2);
+    }
+
+    TEST("cgs_find_tokens: high byte in token differs");
+    {
+        char src[] = "caf\350";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", "caf\351");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: high byte as a whole word");
+    {
+        char src[] = "x\351 \351 \351x";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " \351 ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "\351"));
+        ASSERT_TRUE(r.val.chars == src + 3);
+    }
+
+    TEST("cgs_find_tokens: high byte whole word absent");
+    {
+        char src[] = "x\351 \351x";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " \351 ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: only match lies after the end of the src view");
+    {
+        char s[] = "xx abc";
+        CGS_StrView v = cgs_strv(s, 0, 2);
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(v, " ", "abc");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: only match lies before the start of the src view");
+    {
+        char s[] = "abc xx";
+        CGS_StrView v = cgs_strv(s, 3);
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(v, " ", "abc");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: match straddling the start of the src view");
+    {
+        char s[] = "abcd";
+        CGS_StrView v = cgs_strv(s, 1, 4);
+        CGS_Result(CGS_StrView) a = cgs_find_tokens(v, "", "abc");
+        CGS_Result(CGS_StrView) b = cgs_find_tokens(v, "", "bcd");
+        ASSERT_EQ(a.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(a.val.len, 0);
+        ASSERT_EQ(b.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(b.val, "bcd"));
+        ASSERT_TRUE(b.val.chars == s + 1);
+    }
+
+    TEST("cgs_find_tokens: match straddling the end of the src view");
+    {
+        char s[] = "abcd";
+        CGS_StrView v = cgs_strv(s, 0, 3);
+        CGS_Result(CGS_StrView) a = cgs_find_tokens(v, "", "bcd");
+        CGS_Result(CGS_StrView) b = cgs_find_tokens(v, "", "abc");
+        ASSERT_EQ(a.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(a.val.len, 0);
+        ASSERT_EQ(b.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(b.val, "abc"));
+        ASSERT_TRUE(b.val.chars == s);
+    }
+
+    TEST("cgs_find_tokens: long delim run between tokens");
+    {
+        static char src[5010];
+        int n = 0;
+        src[n++] = 'a';
+        for (int i = 0; i < 5000; i++) src[n++] = ' ';
+        src[n++] = 'b';
+        src[n] = '\0';
+        CGS_Result(CGS_StrView) a = cgs_find_tokens(src, " ", "a", "b");
+        CGS_Result(CGS_StrView) b = cgs_find_tokens(src, " ", "b", "a");
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_EQ(a.val.len, 5002);
+        ASSERT_TRUE(a.val.chars == src);
+        ASSERT_EQ(b.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(b.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: match far into a long src");
+    {
+        static char src[70010];
+        for (int i = 0; i < 70000; i++) src[i] = 'a';
+        src[70000] = 'b';
+        src[70001] = '\0';
+        CGS_Result(CGS_StrView) a = cgs_find_tokens(src, " ", "aab");
+        CGS_Result(CGS_StrView) b = cgs_find_tokens(src, " ", "abb");
+        CGS_Result(CGS_StrView) c = cgs_find_tokens(src, " ", "ba");
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(a.val, "aab"));
+        ASSERT_TRUE(a.val.chars == src + 69998);
+        ASSERT_EQ(b.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(b.val.len, 0);
+        ASSERT_EQ(c.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(c.val.len, 0);
+    }
+
+    TEST("cgs_find_tokens: embedded null is an ordinary char");
+    {
+        char s[5] = {'x', 'a', '\0', 'b', '\0'};
+        CGS_StrView v = cgs_strv(s, 0, 4);
+        CGS_StrView t = cgs_strv(s, 1, 4);
+        CGS_Result(CGS_StrView) a = cgs_find_tokens(v, " ", t);
+        CGS_Result(CGS_StrView) b = cgs_find_tokens(v, " ", "a", "b");
+        ASSERT_EQ(a.err.ec, CGS_OK);
+        ASSERT_EQ(a.val.len, 3);
+        ASSERT_TRUE(a.val.chars == s + 1);
+        ASSERT_EQ(b.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(b.val.len, 0);
     }
 }

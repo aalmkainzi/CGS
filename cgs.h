@@ -265,7 +265,7 @@ cgs__allocator_invoke_alloc(allocator, _Alignof(T), sizeof((T){}), (n))
 // @ Description:
 //  Invokes the dealloc callback of the allocator to deallocate `p` of size `sizeof(T) * n`.
 // @ Return:
-//  none.
+//  None.
 #define cgs_dealloc(allocator, ptr, T, n) \
 cgs__allocator_invoke_dealloc((allocator), (ptr), sizeof((T){}), (n))
 
@@ -298,7 +298,7 @@ cgs__allocator_invoke_alloc((allocator), _Alignof(max_align_t), 1, (n))
 // @ Description:
 //  Invokes the dealloc callback of the allocator to deallocate `p` of size `n`.
 // @ Return:
-//  none.
+//  None.
 #define cgs_dealloc_bytes(allocator, ptr, n) \
 cgs__allocator_invoke_dealloc((allocator), (ptr), 1, (n))
 
@@ -383,20 +383,20 @@ typedef struct CGS_MutStrRef
     } str;
 } CGS_MutStrRef;
 
-#define CGS__ERROR_NAMES(X)   \
-    X(OK)                     \
-    X(DST_TOO_SMALL)          \
-    X(ALLOC_ERROR)            \
-    X(INDEX_OUT_OF_BOUNDS)    \
-    X(BAD_RANGE)              \
-    X(NOT_FOUND)              \
-    X(BAD_TOKEN)              \
-    X(ALIASING_NOT_SUPPORTED) \
-    X(ENCODING_ERROR)         \
-    X(IO_ERROR)               \
-    X(CALLBACK_EXIT)          \
-    X(TOO_MANY_ARGS)          \
-    X(NOT_ENOUGH_ARGS)        \
+#define CGS__ERROR_NAMES(X) \
+    X(OK)                   \
+    X(DST_TOO_SMALL)        \
+    X(ALLOC_ERROR)          \
+    X(INDEX_OUT_OF_BOUNDS)  \
+    X(BAD_RANGE)            \
+    X(NOT_FOUND)            \
+    X(BAD_TOKEN)            \
+    X(ALIASING_ERROR)       \
+    X(ENCODING_ERROR)       \
+    X(IO_ERROR)             \
+    X(CALLBACK_EXIT)        \
+    X(TOO_MANY_ARGS)        \
+    X(NOT_ENOUGH_ARGS)      \
     X(BAD_FORMAT)
 
 enum CGS__ErrorCode
@@ -418,8 +418,9 @@ typedef struct CGS_Error
 
 // @ Type: CGS_Writer
 // @ Description:
-//  A struct containing a write callback. A pointer to this type is the type-erased version of
-//  any writer_t type.
+//  The type-erased form of a writer_t object. It is a struct holding the write callback that
+//  receives all data written to it. A pointer to this type is a valid writer_t, and any writer_t
+//  can be converted into such a pointer by calling cgs_writer_ptr(writer).
 typedef struct CGS_Writer
 {
     CGS_Error (* const write)(struct CGS_Writer *dst, CGS_StrView str);
@@ -470,9 +471,17 @@ typedef struct CGS_MutStrRefWriter
 
 // @ Type: CGS_ChainWriter
 // @ Description:
-//  A pointer to this type is a valid writer_t type, and it writes two writer_t types.
+//  A writer that forwards everything written to it to two other writers. A pointer to it is a
+//  valid writer_t.
 //
-//  A CGS_Writer pointer to it can be constructed with cgs_writer_ptr(writer_t a, writer_t b).
+//  A CGS_Writer pointer to one can be constructed by calling cgs_writer_ptr(a, b) with two
+//  writer_t arguments.
+// @ Examples:
+//  1.
+//  CGS_DStr log = cgs_dstr_init();
+//  CGS_Writer *both = cgs_writer_ptr(stdout, &log);
+//  cgs_appendf(both, "id: %[]\n", 42);
+//  assert(cgs_equal(&log, "id: 42\n"));
 typedef struct CGS_ChainWriter
 {
     CGS_Writer base;
@@ -480,6 +489,24 @@ typedef struct CGS_ChainWriter
     CGS_Writer *b;
 } CGS_ChainWriter;
 
+// @ Type: CGS_CustomWriter
+// @ Description:
+//  A user-defined writer. Set `base` to a CGS_Writer holding your write callback, and `ctx` to
+//  any data the callback needs. A pointer to a CGS_CustomWriter is a valid writer_t.
+//
+//  Since `base` is the first member, the callback can cast the CGS_Writer pointer it receives
+//  to a CGS_CustomWriter pointer to reach `ctx`.
+// @ Examples:
+//  1.
+//  static CGS_Error count_lines(CGS_Writer *dst, CGS_StrView data) {
+//    unsigned int *lines = ((CGS_CustomWriter *)dst)->ctx;
+//    *lines += cgs_count(data, "\n");
+//    return (CGS_Error){CGS_OK};
+//  }
+//  unsigned int lines = 0;
+//  CGS_CustomWriter writer = {.base = {.write = count_lines}, .ctx = &lines};
+//  cgs_appendf(&writer, "id: %[]\n  email: %[]\n", 42, "a@b.c");
+//  assert(lines == 2);
 typedef struct CGS_CustomWriter
 {
     CGS_Writer base;
@@ -705,8 +732,7 @@ cgs__strv_equal(cgs__strv_1(anystr1), cgs__strv_1(anystr2))
 #define cgs_dup(anystr_src, ...) \
 cgs_dstr_init_from((anystr_src), __VA_ARGS__)
 
-// @ API:
-//  cgs_copy
+// @ API: cgs_copy
 // @ Synopsis:
 //   CGS_Error cgs_copy(mutstr_t dst, anystr_t src);
 // @ Description:
@@ -723,7 +749,7 @@ _Generic(mutstr_dst, \
 
 // @ API: cgs_putc
 // @ Synopsis:
-//  CGS_Error cgs_putc(CGS_Writer *dst, char c);
+//  CGS_Error cgs_putc(writer_t dst, char c);
 // @ Description:
 //  Writes a char to dst.
 // @ Return:
@@ -731,117 +757,69 @@ _Generic(mutstr_dst, \
 #define cgs_putc(writer_dst, c) \
 cgs__invoke_writer(cgs_writer_ptr(writer_dst), (CGS_StrView){.chars = &(char){c}, .len = 1})
 
-// @ API: cgs_append
+// @ API: cgs_append, cgs_appendln, cgs_fwrite, cgs_fwriteln, cgs_write, cgs_writeln
 // @ Synopsis:
-//  CGS_Error cgs_append(CGS_Writer *dst, anystr_t src);
+//  1. CGS_Error cgs_append(writer_t dst, anystr_t src);
+//  2. CGS_Error cgs_appendln(writer_t dst, anystr_t src);
+//  3. CGS_Error cgs_fwrite(FILE *dst, anystr_t src);
+//  4. CGS_Error cgs_fwriteln(FILE *dst, anystr_t src);
+//  5. CGS_Error cgs_write(anystr_t src);
+//  6. CGS_Error cgs_writeln(anystr_t src);
 // @ Description:
-//  Writes a string to dst.
+//  1. Appends `src` to `dst`.
+//  2. Same as (1), but then appends '\n'.
+//  3. Same as (1), but `dst` is a FILE*.
+//  4. Same as (2), but `dst` is a FILE*.
+//  5. Same as (3), but writes to stdout.
+//  6. Same as (4), but writes to stdout.
 // @ Return:
-//  The CGS_Error returned from the writer's callback.
+//  - If the destination is a fixed-capacity string that is too small, CGS_DST_TOO_SMALL is returned.
+//  - If the destination is a CGS_DStr and reallocating it fails, CGS_ALLOC_ERROR is returned.
+//  - If writing to a FILE* fails, CGS_IO_ERROR is returned.
+//  - If the destination is a custom writer, the error its write callback returns is returned.
+//  - Otherwise, CGS_OK is returned.
 #define cgs_append(writer_dst, anystr_src) \
 cgs__invoke_writer(cgs_writer_ptr(writer_dst), cgs__strv_1(anystr_src))
 
-// @ API: cgs_appendln
-// @ Synopsis:
-//  CGS_Error cgs_appendln(CGS_Writer *dst, anystr_t src);
-// @ Description:
-//  Writes a string to dst followed by a newline (two invocations of the writer's callback).
-// @ Return:
-//  The CGS_Error returned from the writer's callback.
 #define cgs_appendln(writer_dst, anystr_src) \
 cgs__invoke_writer_ln(cgs_writer_ptr(writer_dst), cgs__strv_1(anystr_src))
 
-// @ API: cgs_fwrite
-// @ Synopsis:
-//  CGS_Error cgs_fwrite(FILE *dst, anystr_t src);
-// @ Description:
-//  Identical to cgs_append, but restricted to FILE*.
-// @ Return:
-//  The CGS_Error returned from the writer's callback.
 #define cgs_fwrite(stream, anystr_src) \
 cgs_append(_Generic(stream,FILE*:stream), anystr_src)
 
-// @ API: cgs_fwriteln
-// @ Synopsis:
-//  CGS_Error cgs_fwriteln(FILE *dst, anystr_t src);
-// @ Description:
-//  Identical to cgs_appendln, but restricted to FILE*.
-// @ Return:
-//  The CGS_Error returned from the writer's callback.
 #define cgs_fwriteln(stream, anystr_src) \
 cgs_appendln(_Generic(stream,FILE*:stream), anystr_src)
 
-// @ API: cgs_write
-// @ Synopsis:
-//  CGS_Error cgs_write(anystr_t src);
-// @ Description:
-//  Same as calling cgs_fwrite on stdout.
-// @ Return:
-//  The CGS_Error returned from the writer's callback.
 #define cgs_write(anystr_src) \
 cgs_fwrite(stdout, anystr_src)
 
-// @ API: cgs_writeln
-// @ Synopsis:
-//  CGS_Error cgs_writeln(anystr_t src);
-// @ Description:
-//  Same as calling cgs_fwriteln on stdout.
-// @ Return:
-//  The CGS_Error returned from the writer's callback.
 #define cgs_writeln(anystr_src) \
 cgs_fwriteln(stdout, anystr_src)
 
-// @ API: cgs_fwrite_tostr
-// @ Synopsis:
-//  CGS_Error cgs_fwrite_tostr(FILE *dst, T obj);
-// @ Description:
-//  Identical to cgs_append_tostr, but restricted to FILE*.
-// @ Return:
-//  The CGS_Error returned from the tostr callback.
 #define cgs_fwrite_tostr(stream, obj) \
 cgs_append_tostr(_Generic(stream,FILE*:stream), obj)
 
-// @ API: cgs_fwriteln_tostr
-// @ Synopsis:
-//  CGS_Error cgs_fwriteln_tostr(FILE *dst, T obj);
-// @ Description:
-//  Identical to cgs_appendln_tostr, but restricted to FILE*.
-// @ Return:
-//  If the tostr callback returns not CGS_OK, that error is returned, otherwise the CGS_Error returned from writing the newline is returned.
 #define cgs_fwriteln_tostr(stream, obj) \
 cgs_appendln_tostr(_Generic(stream,FILE*:stream), obj)
 
-// @ API: cgs_write_tostr
-// @ Synopsis:
-//  CGS_Error cgs_write_tostr(T obj);
-// @ Description:
-// Same as calling cgs_fwrite_tostr with stdout.
-// @ Return:
-//  The CGS_Error returned from the tostr callback.
 #define cgs_write_tostr(obj) \
 cgs_fwrite_tostr(stdout, obj)
 
-// @ API: cgs_writeln_tostr
-// @ Synopsis:
-//  CGS_Error cgs_writeln_tostr(T obj);
-// @ Description:
-// Same as calling cgs_fwriteln_tostr with stdout.
-// @ Return:
-//  If the tostr callback returns not CGS_OK, that error is returned, otherwise the CGS_Error returned from writing the newline is returned.
 #define cgs_writeln_tostr(obj) \
 cgs_fwriteln_tostr(stdout, obj)
 
 // @ API: cgs_insert
 // @ Synopsis:
-//  CGS_Error cgs_insert(mutstr_t dst, anystr_t src, unsigned idx);
+//  CGS_Error cgs_insert(mutstr_t dst, anystr_t src, unsigned int idx);
 // @ Description:
-//  Inserts the `src` string into `dst` at the specified index. If `dst` is not a CGS_DStr, and its
-//  capacity is not big enough, then this function only inserts up to that capacity.
+//  Inserts `src` into `dst` at index `idx`, shifting the characters after it to the right. If
+//  `dst` has a fixed capacity that is too small, only the first part of `src` that fits is
+//  inserted, and no characters of `dst` are lost.
 // @ Return:
-//  If the index is greater than the length of `dst`, CGS_INDEX_OUT_OF_BOUNDS is returned.
-//  If `dst` is *not* a CGS_DStr and its capacity is not big enough for the insertion, then
-//  CGS_DST_TOO_SMALL is returned. If `dst` is a CGS_DStr and its capacity was not large enough
-//  for the insertion, and an allocation error occured, then CGS_ALLOC_ERROR is returned.
+//  - If `idx` is greater than the length of `dst`, CGS_INDEX_OUT_OF_BOUNDS is returned.
+//  - If a fixed-capacity `dst` is too small, CGS_DST_TOO_SMALL is returned.
+//  - If `dst` is a CGS_DStr and reallocating it fails, CGS_ALLOC_ERROR is returned.
+//  - Otherwise, CGS_OK is returned.
 #define cgs_insert(mutstr_dst, anystr_src, idx) \
 _Generic(mutstr_dst, \
     CGS_MutStrRef : cgs__mutstr_ref_insert(cgs__coerce((mutstr_dst), CGS_MutStrRef), cgs__strv_1(anystr_src), idx), \
@@ -908,7 +886,7 @@ cgs__strv_cspn(cgs__strv_1(anystr), cgs__strv_1(anystr_charset))
 // @ Synopsis:
 //  CGS_StrView cgs_trim_view(anystr_t src);
 // @ Description:
-//  none.
+//  None.
 // @ Return:
 //  A CGS_StrView into `src` without leading or trailing isspace characters.
 #define cgs_trim_view(anystr) \
@@ -972,7 +950,7 @@ cgs__map_chars(cgs__fmutstr_ref(mutstr), map_func, CGS__VA_OR(NULL, __VA_ARGS__)
 // @ Description:
 //  Calls `tolower` on each char of `base`.
 // @ Return:
-//  none.
+//  None.
 #define cgs_tolower(mutstr) \
 cgs__chars_tolower(cgs__fmutstr_ref(mutstr))
 
@@ -982,7 +960,7 @@ cgs__chars_tolower(cgs__fmutstr_ref(mutstr))
 // @ Description:
 //  Calls `toupper` on each char of `base`.
 // @ Return:
-//  none.
+//  None.
 #define cgs_toupper(mutstr) \
 cgs__chars_toupper(cgs__fmutstr_ref(mutstr))
 
@@ -994,7 +972,7 @@ cgs__chars_toupper(cgs__fmutstr_ref(mutstr))
 // @ Return:
 //  If no error occured, the number of replacements is returned. If no instance found,
 //  CGS_NOT_FOUND is returned. If either `target` or `replacement` are views into `base`, then
-//  CGS_ALIASING_NOT_SUPPORTED is returned. If `base` is not a CGS_DStr, and its capacity is not
+//  CGS_ALIASING_ERROR is returned. If `base` is not a CGS_DStr, and its capacity is not
 //  big enough for a replacement, then CGS_DST_TOO_SMALL is returned. If `base` is a CGS_DStr and
 //  a failed reallocation occured, then CGS_ALLOC_ERROR is returned.
 #define cgs_replace(mutstr_dst, anystr_target, anystr_replacement) \
@@ -1098,7 +1076,7 @@ cgs__next_token(strv_ptr, cgs__strv_1(delim_set))
 //  2. Skips leading instances of `delim` in `*walk`.
 // @ Return:
 //  1. A CGS_StrView of `src` after all leading `delim`s have been skipped.
-//  2. none.
+//  2. None.
 // @ Examples:
 //  1.
 //    CGS_StrView s = cgs_skip("    hello world", ' ');
@@ -1123,7 +1101,7 @@ _Generic(anystr_src, \
 // @ Return:
 //  1. A CGS_StrView of `src` after all leading characters that exist in `charset` have been
 //     skipped.
-//  2. none.
+//  2. None.
 // @ Examples:
 //  1.
 //    CGS_StrView s = cgs_skip_any("\n\n    hello world", " \n");
@@ -1144,7 +1122,7 @@ _Generic(anystr_src, \
 // @ Description:
 //  Moves `*walk` forward `by` chars.
 // @ Return:
-//  none.
+//  None.
 // @ Examples:
 //  1.
 //  CGS_StrView s = cgs_strv("> command");
@@ -1242,18 +1220,32 @@ cgs__find_tokens(cgs__strv_1(anystr_src), cgs__strv_1(delim_set), cgs_strv_arr(_
 #define cgs_del(mutstr_dst, begin, end) \
 cgs__fmutstr_ref_delete_range(cgs__fmutstr_ref(mutstr_dst), begin, end)
 
-// @ API: cgs_fread_until
+// @ API: cgs_fread_until, cgs_append_fread_until, cgs_fread_line, cgs_append_fread_line, cgs_read_until, cgs_append_read_until, cgs_read_line, cgs_append_read_line
 // @ Synopsis:
-//  CGS_Error cgs_fread_until(mutstr_t dst, FILE *stream, int delim);
+//  1. CGS_Error cgs_fread_until(mutstr_t dst, FILE *stream, int delim);
+//  2. CGS_Error cgs_append_fread_until(mutstr_t dst, FILE *stream, int delim);
+//  3. CGS_Error cgs_fread_line(mutstr_t dst, FILE *stream);
+//  4. CGS_Error cgs_append_fread_line(mutstr_t dst, FILE *stream);
+//  5. CGS_Error cgs_read_until(mutstr_t dst, int delim);
+//  6. CGS_Error cgs_append_read_until(mutstr_t dst, int delim);
+//  7. CGS_Error cgs_read_line(mutstr_t dst);
+//  8. CGS_Error cgs_append_read_line(mutstr_t dst);
 // @ Description:
-//  Clears `dst`. Reads from `stream` into `dst`, up to and including the first occurrence of
-//  `delim`. `delim` is a byte value in [0, 255], or EOF to read to the end of the stream.
+//  1. Clears `dst`. Reads from `stream` into `dst`, up to and including the first occurrence of
+//     `delim`. `delim` is a byte value in [0, 255], or EOF to read to the end of the stream.
+//  2. Same as (1), but appends to `dst` without clearing it.
+//  3. Same as (1), but `delim` is `'\n'`.
+//  4. Same as (2), but `delim` is `'\n'`.
+//  5. Same as (1), but reads from stdin.
+//  6. Same as (2), but reads from stdin.
+//  7. Same as (3), but reads from stdin.
+//  8. Same as (4), but reads from stdin.
 // @ Return:
 //  - If `delim` is reached and everything fits in `dst`, CGS_OK is returned.
 //  - If the stream ends before `delim` is found, CGS_NOT_FOUND is returned.
 //  - If a fixed-capacity `dst` is too small, CGS_DST_TOO_SMALL is returned.
-//  - If reading from `stream` fails, CGS_IO_ERROR is returned.
-//  - If `dst` is a CGS_DStr and reallocating it fails, CGS_ALLOC_ERR is returned.
+//  - If reading from the stream fails, CGS_IO_ERROR is returned.
+//  - If `dst` is a CGS_DStr and reallocating it fails, CGS_ALLOC_ERROR is returned.
 #define cgs_fread_until(mutstr_dst, stream, delim) \
 _Generic(mutstr_dst, \
     CGS_MutStrRef : cgs__mutstr_ref_fread_until(cgs__coerce((mutstr_dst), CGS_MutStrRef), stream, delim), \
@@ -1261,18 +1253,6 @@ _Generic(mutstr_dst, \
     default       : cgs__fmutstr_ref_fread_until(cgs__fmutstr_ref_zero_len(cgs__coerce_not(mutstr_dst, CGS_MutStrRef, CGS_StrBuf*)), stream, delim) \
 )
 
-// @ API: cgs_append_fread_until
-// @ Synopsis:
-//  CGS_Error cgs_append_fread_until(mutstr_t dst, FILE *stream, int delim);
-// @ Description:
-//  Reads from `stream` and appends to `dst`, up to and including the first occurrence of
-//  `delim`. `delim` is a byte value in [0, 255], or EOF to read to the end of the stream.
-// @ Return:
-//  - If `delim` is reached and everything fits in `dst`, CGS_OK is returned.
-//  - If the stream ends before `delim` is found, CGS_NOT_FOUND is returned.
-//  - If a fixed-capacity `dst` is too small, CGS_DST_TOO_SMALL is returned.
-//  - If reading from `stream` fails, CGS_IO_ERROR is returned.
-//  - If `dst` is a CGS_DStr and reallocating it fails, CGS_ALLOC_ERR is returned.
 #define cgs_append_fread_until(mutstr_dst, stream, delim) \
 _Generic(mutstr_dst, \
     CGS_MutStrRef : cgs__mutstr_ref_append_fread_until(cgs__coerce((mutstr_dst), CGS_MutStrRef), stream, delim), \
@@ -1280,95 +1260,21 @@ _Generic(mutstr_dst, \
     default       : cgs__fmutstr_ref_append_fread_until(cgs__fmutstr_ref(cgs__coerce_not(mutstr_dst, CGS_MutStrRef, CGS_StrBuf*)), stream, delim) \
 )
 
-// @ API: cgs_fread_line
-// @ Synopsis:
-//  CGS_Error cgs_fread_line(mutstr_t dst, FILE *stream);
-// @ Description:
-//  Clears `dst`. Reads a line from `stream` into `dst`, up to and including the first `'\n'`.
-//  Identical to cgs_fread_until(dst, stream, '\n').
-// @ Return:
-//  - If `'\n'` is reached and everything fits in `dst`, CGS_OK is returned.
-//  - If the stream ends before `'\n'` is found, CGS_NOT_FOUND is returned.
-//  - If a fixed-capacity `dst` is too small, CGS_DST_TOO_SMALL is returned.
-//  - If reading from `stream` fails, CGS_IO_ERROR is returned.
-//  - If `dst` is a CGS_DStr and reallocating it fails, CGS_ALLOC_ERR is returned.
 #define cgs_fread_line(mutstr_dst, stream) \
 cgs_fread_until(mutstr_dst, stream, '\n')
 
-// @ API: cgs_append_fread_line
-// @ Synopsis:
-//  CGS_Error cgs_append_fread_line(mutstr_t dst, FILE *stream);
-// @ Description:
-//  Reads a line from `stream` and appends it to `dst`, up to and including the first `'\n'`.
-//  Identical to cgs_append_fread_until(dst, stream, '\n').
-// @ Return:
-//  - If `'\n'` is reached and everything fits in `dst`, CGS_OK is returned.
-//  - If the stream ends before `'\n'` is found, CGS_NOT_FOUND is returned.
-//  - If a fixed-capacity `dst` is too small, CGS_DST_TOO_SMALL is returned.
-//  - If reading from `stream` fails, CGS_IO_ERROR is returned.
-//  - If `dst` is a CGS_DStr and reallocating it fails, CGS_ALLOC_ERR is returned.
 #define cgs_append_fread_line(mutstr_dst, stream) \
 cgs_append_fread_until(mutstr_dst, stream, '\n')
 
-// @ API: cgs_read_line
-// @ Synopsis:
-//  CGS_Error cgs_read_line(mutstr_t dst);
-// @ Description:
-//  Clears `dst`. Reads a line from stdin into `dst`, up to and including the first `'\n'`.
-//  Identical to cgs_fread_line(dst, stdin).
-// @ Return:
-//  - If `'\n'` is reached and everything fits in `dst`, CGS_OK is returned.
-//  - If stdin ends before `'\n'` is found, CGS_NOT_FOUND is returned.
-//  - If a fixed-capacity `dst` is too small, CGS_DST_TOO_SMALL is returned.
-//  - If reading from stdin fails, CGS_IO_ERROR is returned.
-//  - If `dst` is a CGS_DStr and reallocating it fails, CGS_ALLOC_ERR is returned.
 #define cgs_read_line(mutstr_dst) \
 cgs_fread_line(mutstr_dst, stdin)
 
-// @ API: cgs_append_read_line
-// @ Synopsis:
-//  CGS_Error cgs_append_read_line(mutstr_t dst);
-// @ Description:
-//  Reads a line from stdin and appends it to `dst`, up to and including the first `'\n'`.
-//  Identical to cgs_append_fread_line(dst, stdin).
-// @ Return:
-//  - If `'\n'` is reached and everything fits in `dst`, CGS_OK is returned.
-//  - If stdin ends before `'\n'` is found, CGS_NOT_FOUND is returned.
-//  - If a fixed-capacity `dst` is too small, CGS_DST_TOO_SMALL is returned.
-//  - If reading from stdin fails, CGS_IO_ERROR is returned.
-//  - If `dst` is a CGS_DStr and reallocating it fails, CGS_ALLOC_ERR is returned.
 #define cgs_append_read_line(mutstr_dst) \
 cgs_append_fread_line(mutstr_dst, stdin)
 
-// @ API: cgs_read_until
-// @ Synopsis:
-//  CGS_Error cgs_read_until(mutstr_t dst, int delim);
-// @ Description:
-//  Clears `dst`. Reads from stdin into `dst`, up to and including the first occurrence of
-//  `delim`. `delim` is a byte value in [0, 255], or EOF to read to the end of stdin.
-//  Identical to cgs_fread_until(dst, stdin, delim).
-// @ Return:
-//  - If `delim` is reached and everything fits in `dst`, CGS_OK is returned.
-//  - If stdin ends before `delim` is found, CGS_NOT_FOUND is returned.
-//  - If a fixed-capacity `dst` is too small, CGS_DST_TOO_SMALL is returned.
-//  - If reading from stdin fails, CGS_IO_ERROR is returned.
-//  - If `dst` is a CGS_DStr and reallocating it fails, CGS_ALLOC_ERR is returned.
 #define cgs_read_until(mutstr_dst, delim) \
 cgs_fread_until(mutstr_dst, stdin, delim)
 
-// @ API: cgs_append_read_until
-// @ Synopsis:
-//  CGS_Error cgs_append_read_until(mutstr_t dst, int delim);
-// @ Description:
-//  Reads from stdin and appends to `dst`, up to and including the first occurrence of
-//  `delim`. `delim` is a byte value in [0, 255], or EOF to read to the end of stdin.
-//  Identical to cgs_append_fread_until(dst, stdin, delim).
-// @ Return:
-//  - If `delim` is reached and everything fits in `dst`, CGS_OK is returned.
-//  - If stdin ends before `delim` is found, CGS_NOT_FOUND is returned.
-//  - If a fixed-capacity `dst` is too small, CGS_DST_TOO_SMALL is returned.
-//  - If reading from stdin fails, CGS_IO_ERROR is returned.
-//  - If `dst` is a CGS_DStr and reallocating it fails, CGS_ALLOC_ERR is returned.
 #define cgs_append_read_until(mutstr_dst, delim) \
 cgs_append_fread_until(mutstr_dst, stdin, delim)
 
@@ -1384,6 +1290,17 @@ _Generic((typeof(writer)*)0,  \
     cgs__convert_to_writer_generic_associations(writer, CGS__EXPAND1) \
 )
 
+// @ API: cgs_writer
+// @ Synopsis:
+//  1. CGS_<T>Writer cgs_writer(writer_t writer);
+//  2. CGS_<T>Writer cgs_writer(writer_t a, writer_t b);
+// @ Description:
+//  1. Creates the writer object for the type of `writer`, which can be any writer_t except
+//     CGS_Writer*.
+//  2. Creates a CGS_ChainWriter object that writes to both `a` and `b`.
+// @ Return:
+//  The writer object for the passed type or types, returned by value. A pointer to it is a
+//  valid writer_t.
 #define cgs_writer(writer, ...) \
 __VA_OPT__( cgs__chain_writer(writer, __VA_ARGS__) ) \
 CGS__IF_EMPTY(cgs__writer_impl(writer), __VA_ARGS__)
@@ -1712,7 +1629,7 @@ cgs__dstr_init_from(cgs__strv_1(anystr_src), CGS__VA_OR(cgs_get_default_allocato
 //  Releases the memory owned by `dstr` using its allocator. Any views or references into it become
 //  invalid.
 // @ Return:
-//  none.
+//  None.
 #define cgs_dstr_deinit(dstr) \
 cgs__dstr_deinit(dstr)
 
@@ -1723,7 +1640,7 @@ cgs__dstr_deinit(dstr)
 //  Reduces the capacity of `dstr` to the minimum needed for its current contents. This may
 //  reallocate, invalidating any view into it.
 // @ Return:
-//  - If reallocation fails, CGS_ALLOC_ERR is returned.
+//  - If reallocation fails, CGS_ALLOC_ERROR is returned.
 //  - Otherwise, CGS_OK is returned.
 #define cgs_dstr_shrink_to_fit(dstr) \
 cgs__dstr_shrink_to_fit(dstr)
@@ -1736,7 +1653,7 @@ cgs__dstr_shrink_to_fit(dstr)
 //  nothing if the capacity is already large enough. Growing may reallocate, invalidating any
 //  views into it.
 // @ Return:
-//  - If reallocation fails, CGS_ALLOC_ERR is returned.
+//  - If reallocation fails, CGS_ALLOC_ERROR is returned.
 //  - Otherwise, CGS_OK is returned.
 #define cgs_dstr_ensure_cap(dstr, new_cap) \
 cgs__dstr_ensure_cap(dstr, new_cap)
@@ -1750,14 +1667,18 @@ __VA_OPT__( \
 CGS__FOREACH(cgs__tostr_each, __VA_ARGS__); \
 )
 
-// @ API: cgs_append_tostr_many
+// @ API: cgs_tostr_many, cgs_append_tostr_many
 // @ Synopsis:
-//  void cgs_append_tostr_many(writer_t dst, ...T);
+//  1. void cgs_tostr_many(mutstr_t dst, ...T);
+//  2. void cgs_append_tostr_many(writer_t dst, ...T);
 // @ Description:
-//  For each argument in order, invokes the tostr registered for its type, appending to `dst`.
-//  Each argument can be of any type T that has a registered tostr.
+//  1. Clears `dst`. For each argument in order, invokes the tostr registered for its type,
+//     appending to `dst`. Nothing is added between arguments. Each argument can be of any type T
+//     that has a registered tostr, which includes the integer types, float, double and all
+//     string types.
+//  2. Same as (1), but without clearing `dst`.
 // @ Return:
-//  none.
+//  Nothing.
 #define cgs_append_tostr_many(writer_dst, ...) \
 do \
 { \
@@ -1766,14 +1687,6 @@ do \
     cgs__tostr_foreach_arg(__VA_ARGS__); \
 } while(0)
 
-// @ API: cgs_tostr_many
-// @ Synopsis:
-//  void cgs_tostr_many(mutstr_t dst, ...T);
-// @ Description:
-//  Clears `dst`. For each argument in order, invokes the tostr registered for its type,
-//  appending to `dst`. Each argument can be of any type T that has a registered tostr.
-// @ Return:
-//  none.
 #define cgs_tostr_many(mutstr_dst, ...) \
 do \
 { \
@@ -2027,8 +1940,8 @@ CGS__FLOATING_FMT_LAST_GENERIC_ASSOC(ty, extra),
 // @ Type: cgs_nfmt_t
 // @ Description:
 //  Refers to the type returned by cgs_nfmt for a number of type T and the conversion character
-//  `fmt_char`. The conversion character is part of the type, so `fmt_char` must be a
-//  compile-time constant.
+//  `fmt_char`. The conversion character is part of the type, so `fmt_char` must be a compile-time
+//  constant.
 #define cgs_nfmt_t(ty, fmt_chr) \
 typeof(cgs_nfmt((ty)0, fmt_chr))
 
@@ -2306,33 +2219,33 @@ _Generic((ty){}, \
     CGS__TOSTR_P_FUNCS_GENERIC_ASSOCIATIONS \
 )
 
-// @ API: cgs_tostr
+// @ API: cgs_tostr, cgs_append_tostr, cgs_appendln_tostr, cgs_fwrite_tostr, cgs_fwriteln_tostr,
+//  cgs_write_tostr, cgs_writeln_tostr
 // @ Synopsis:
-//  CGS_Error cgs_tostr(mutstr_t dst, T src);
+//  1. CGS_Error cgs_tostr(mutstr_t dst, T src);
+//  2. CGS_Error cgs_append_tostr(writer_t dst, T src);
+//  3. CGS_Error cgs_appendln_tostr(writer_t dst, T src);
+//  4. CGS_Error cgs_fwrite_tostr(FILE *dst, T src);
+//  5. CGS_Error cgs_fwriteln_tostr(FILE *dst, T src);
+//  6. CGS_Error cgs_write_tostr(T src);
+//  7. CGS_Error cgs_writeln_tostr(T src);
 // @ Description:
-//  Clears `dst`, then invokes the tostr registered for the type of `src`, appending to `dst`.
+//  1. Clears `dst`, then invokes the to_str registered for the type of `src`, appending to `dst`.
+//  2. Same as (1), but without clearing `dst`.
+//  3. Same as (2), but then appends '\n'.
+//  4. Same as (2), but `dst` is a FILE*.
+//  5. Same as (3), but `dst` is a FILE*.
+//  6. Same as (4), but writes to stdout.
+//  7. Same as (5), but writes to stdout.
 // @ Return:
-//  The CGS_Error returned by the tostr of `src`.
+//  The CGS_Error returned by the to_str of `src`. Whether errors from writing to the destination
+//  show up in it depends on that to_str propagating them.
 #define cgs_tostr(dst, src) \
 cgs__get_tostr_func(typeof(src))(cgs_writer_ptr(cgs__clear_and_return(cgs_mutstr_ref(dst))), (src), (CGS_StrView){})
 
-// @ API: cgs_append_tostr
-// @ Synopsis:
-//  CGS_Error cgs_append_tostr(writer_t dst, T src);
-// @ Description:
-//  Invokes the tostr registered for the type of `src`, appending to `dst`.
-// @ Return:
-//  The CGS_Error returned by the tostr of `src`.
 #define cgs_append_tostr(dst, src) \
 cgs__get_tostr_func(typeof(src))(cgs_writer_ptr(dst), (src), (CGS_StrView){})
 
-// @ API: cgs_appendln_tostr
-// @ Synopsis:
-//  CGS_Error cgs_appendln_tostr(writer_t dst, T src);
-// @ Description:
-//  Invokes the tostr registered for the type of `src`, appending to `dst`, then appends '\n'.
-// @ Return:
-//  The CGS_Error returned by the tostr of `src`.
 #define cgs_appendln_tostr(dst, src) \
 cgs__invoke_appendln_tostr(cgs_writer_ptr(dst), cgs__as_ptr(src), cgs__get_tostr_p_func(typeof(src)))
 

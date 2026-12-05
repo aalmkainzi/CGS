@@ -41,9 +41,15 @@ typedef struct Example
     struct Example *next;
 } Example;
 
+typedef struct StrViewNode
+{
+    CGS_StrView s;
+    struct StrViewNode *next;
+} StrViewNode;
+
 typedef struct API
 {
-    CGS_StrView name;
+    StrViewNode *names;
 
     bool one_desc;
     bool one_ret;
@@ -113,8 +119,6 @@ int main()
     _Defer free_apis(apis);
     _Defer free_types(types);
 
-    setvbuf(stdout, NULL, _IONBF, 0);
-
     FILE *f        = fopen("../cgs.h", "r");
     CGS_DStr cgs_h = cgs_dstr_init();
     _Defer cgs_dstr_deinit(&cgs_h);
@@ -178,7 +182,12 @@ int main()
     API *api = apis;
     while (api)
     {
-        cgs_appendf(&doc, "- <a href=\"#%[0]\">`%[0]`</a>\n", api->name);
+        StrViewNode *api_name = api->names;
+        while (api_name)
+        {
+            cgs_appendf(&doc, "- <a href=\"#%[0]\">`%[0]`</a>\n", api_name->s);
+            api_name = api_name->next;
+        }
         api = api->next;
     }
 
@@ -242,7 +251,6 @@ static API *parse_api(CGS_StrView src)
     CGS_StrView walk = src;
 
     API *api                 = calloc(1, sizeof(API));
-    Overload **overload_node = NULL;
 
     while (walk.len)
     {
@@ -261,13 +269,31 @@ static API *parse_api(CGS_StrView src)
                 }
                 cgs_advance(&walk, api_found.val);
 
-                cgs_skip_any(&walk, whitespace);
-                CGS_StrView api_name = cgs_spn(walk, ident_charset);
+                StrViewNode **next_name = &api->names;
 
-                api->name     = api_name;
-                overload_node = &api->overloads;
+                bool first = true;
+                while (walk.chars[0] != '@')
+                {
+                    if (first)
+                    {
+                        first = false;
+                        cgs_skip_any(&walk, whitespace);
+                    }
+                    else
+                    {
+                        expect_next(&walk, ",");
+                    }
 
-                cgs_advance(&walk, api->name.len);
+                    *next_name = calloc(1, sizeof(StrViewNode));
+                    (*next_name)->s = cgs_spn(walk, ident_charset);
+
+                    cgs_advance(&walk, (*next_name)->s.len);
+
+                    next_name = &(*next_name)->next;
+
+
+                    cgs_skip_any(&walk, whitespace);
+                }
 
                 stage = OVERLOADS_STAGE;
             }
@@ -286,11 +312,13 @@ static API *parse_api(CGS_StrView src)
                 cgs_advance(&walk, overloads_found.val);
                 cgs_skip_any(&walk, whitespace);
 
+                Overload **next_overload = &api->overloads;
+
                 if (walk.chars[0] != '1')
                 {
                     api->n_overloads = 1;
-                    *overload_node   = calloc(1, sizeof(Overload));
-                    **overload_node  = parse_func(&walk, api);
+                    *next_overload   = calloc(1, sizeof(Overload));
+                    **next_overload  = parse_func(&walk, api);
                 }
                 else
                 {
@@ -307,10 +335,10 @@ static API *parse_api(CGS_StrView src)
                         expect_next(&walk, ".");
                         cgs_skip_any(&walk, whitespace);
 
-                        *overload_node  = calloc(1, sizeof(Overload));
-                        **overload_node = parse_func(&walk, api);
+                        *next_overload  = calloc(1, sizeof(Overload));
+                        **next_overload = parse_func(&walk, api);
 
-                        overload_node = &(*overload_node)->next;
+                        next_overload = &(*next_overload)->next;
 
                         cgs_skip_any(&walk, whitespace);
                     }
@@ -340,12 +368,11 @@ static API *parse_api(CGS_StrView src)
                 {
                     while (o)
                     {
-                        expect_next(&walk, ((char[]) {'1' + i++, 0}));
-                        expect_next(&walk, ".");
+                        expect_next(&walk, ((char[]) {'1' + i++, '.', 0}));
 
                         CGS_Result(unsigned) next_boundary;
                         if (o->next)
-                            next_boundary = cgs_find(walk, '1' + i);
+                            next_boundary = cgs_find(walk, ((char[]) {'1' + i, '.', 0}));
                         else
                             next_boundary = cgs_find(walk, '@');
 
@@ -356,7 +383,7 @@ static API *parse_api(CGS_StrView src)
                             return NULL;
                         }
 
-                        o->desc = cgs_strv(walk, 0, next_boundary.val);
+                        o->desc = cgs_trim_view(cgs_strv(walk, 0, next_boundary.val));
                         cgs_advance(&walk, next_boundary.val);
 
                         o = o->next;
@@ -365,7 +392,7 @@ static API *parse_api(CGS_StrView src)
                 else
                 {
                     auto next_boundary = cgs_find(walk, "@");
-                    o->desc            = cgs_strv(walk, 0, next_boundary.val);
+                    o->desc            = cgs_trim_view(cgs_strv(walk, 0, next_boundary.val));
                     cgs_advance(&walk, next_boundary.val);
                 }
 
@@ -397,7 +424,7 @@ static API *parse_api(CGS_StrView src)
                 {
                     while (o)
                     {
-                        expect_next(&walk, ((char[]) {'1' + i++, 0}));
+                        expect_next(&walk, ((char[]) {'1' + i++, '.', 0}));
                         expect_next(&walk, ".");
 
                         cgs_skip_any(&walk, whitespace);
@@ -405,7 +432,7 @@ static API *parse_api(CGS_StrView src)
                         CGS_Result(unsigned) next_boundary;
                         if (o->next)
                         {
-                            next_boundary = cgs_find(walk, '1' + i);
+                            next_boundary = cgs_find(walk, ((char[]) {'1' + i, '.', 0}));
                         }
                         else
                         {
@@ -423,7 +450,7 @@ static API *parse_api(CGS_StrView src)
                             return NULL;
                         }
 
-                        o->ret = cgs_strv(walk, 0, next_boundary.val);
+                        o->ret = cgs_trim_view(cgs_strv(walk, 0, next_boundary.val));
                         cgs_advance(&walk, next_boundary.val);
 
                         o = o->next;
@@ -437,7 +464,7 @@ static API *parse_api(CGS_StrView src)
                         next_boundary = (CGS_Result(unsigned)) {.val = walk.len};
                         stage         = DONE_STAGE;
                     }
-                    o->ret = cgs_strv(walk, 0, next_boundary.val);
+                    o->ret = cgs_trim_view(cgs_strv(walk, 0, next_boundary.val));
                     cgs_advance(&walk, next_boundary.val);
                 }
             }
@@ -595,17 +622,19 @@ static bool expect_next_(CGS_StrView *base, CGS_StrView expect)
 
 static CGS_Error stringify_function(CGS_Writer *dst, Overload func, CGS_StrView fmt_arg)
 {
-    cgs_appendln(dst, func.decl);
-    return (CGS_Error) {CGS_OK};
+    return cgs_append(dst, cgs_trim_view(func.decl));
 }
 
 static void write_words(CGS_Writer *dst, CGS_StrView s)
 {
+    // this is to skip spaces at the start of a newline
+    bool newline = false;
     bool in_tick = false;
     while (s.len)
     {
-        if (isalpha(s.chars[0]))
+        if (isalpha(s.chars[0]) && !in_tick)
         {
+            newline = false;
             Word word = {cgs_spn(s, ident_charset)};
             if (cgs_equal(word.s, "CGS_Result") && s.chars[word.s.len] == '(')
             {
@@ -657,48 +686,43 @@ static void write_words(CGS_Writer *dst, CGS_StrView s)
             continue;
         }
 
+        if (s.chars[0] == '\n')
+        {
+            cgs_putc(dst, '\n');
+            newline = true;
+        }
+
         if (s.chars[0] == '`')
             in_tick = !in_tick;
 
-        if (!in_tick)
-            switch (s.chars[0])
-            {
-                // case '\\':
-                // case '*':
-                // case '{':
-                // case '}':
-                // case '[':
-                // case ']':
-                // case '(':
-                // case ')':
-                // case '<':
-                // case '>':
-                // case '#':
-                // case '+':
-                // case '-':
-                // case '.':
-                // case '!':
-                // case '|':
-                // case '~':
-                // case '=':
-                // case ':':
-                // case '&':
-                // case '$':
-                // case '@':
-                // case '^':
-                //     cgs_putc(dst, '\\');
-                default:
-                    cgs_putc(dst, s.chars[0]);
-            }
-        else
+        if (!isspace(s.chars[0]))
+            newline = false;
+
+        if (!newline)
             cgs_putc(dst, s.chars[0]);
+
         cgs_advance(&s, 1);
     }
 }
 
 static CGS_Error stringify_api(CGS_Writer *dst, API api, CGS_StrView fmt_arg)
 {
-    cgs_appendf(dst, "<a id=\"%[0]\"></a>\n\n## `%[0]`\n", api.name);
+    StrViewNode *name = api.names;
+    while (name)
+    {
+        cgs_appendf(dst, "<a id=\"%[0]\"></a>\n", name->s);
+        name = name->next;
+    }
+
+    cgs_appendf(dst, "## ");
+
+    name = api.names;
+    while (name)
+    {
+        cgs_appendf(dst, "%?`%?`", name == api.names ? "" : ", ", name->s);
+        name = name->next;
+    }
+
 
     cgs_appendf(dst, "\n### Synopsis\n");
 
@@ -730,6 +754,7 @@ static CGS_Error stringify_api(CGS_Writer *dst, API api, CGS_StrView fmt_arg)
         {
             cgs_appendf(dst, "%?. ", i);
             write_words(dst, o->desc);
+            cgs_putc(dst, '\n');
             o = o->next;
             i++;
         }
@@ -749,6 +774,7 @@ static CGS_Error stringify_api(CGS_Writer *dst, API api, CGS_StrView fmt_arg)
         {
             cgs_appendf(dst, "%?. ", i);
             write_words(dst, o->ret);
+            cgs_putc(dst, '\n');
             o = o->next;
             i++;
         }
@@ -796,8 +822,14 @@ static bool api_exists(CGS_StrView name)
     API *a = apis;
     while (a)
     {
-        if (cgs_equal(a->name, name))
-            return true;
+        StrViewNode *api_name = a->names;
+        while (api_name)
+        {
+            if (cgs_equal(api_name->s, name))
+                return true;
+
+            api_name = api_name->next;
+        }
         a = a->next;
     }
     return false;

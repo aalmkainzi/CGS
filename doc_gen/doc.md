@@ -7,14 +7,14 @@
 ### Description
 
 Refers to null terminated string type. Can be any of:
- - <a href="#mutstr_t">`mutstr_t`</a>
- - `const char*`
- - `const unsigned char*`
- - <a href="#CGS_ZStrView">`CGS_ZStrView`</a>
- - <a href="#CGS_StrBuf">`CGS_StrBuf`</a>
- - <a href="#CGS_StrBuf">`const CGS_StrBuf*`</a>
- - <a href="#CGS_DStr">`CGS_DStr`</a>
- - <a href="#CGS_DStr">`const CGS_DStr*`</a>
+- <a href="#mutstr_t">`mutstr_t`</a>
+- `const char*`
+- `const unsigned char*`
+- <a href="#CGS_ZStrView">`CGS_ZStrView`</a>
+- <a href="#CGS_StrBuf">`CGS_StrBuf`</a>
+- <a href="#CGS_StrBuf">`const CGS_StrBuf*`</a>
+- <a href="#CGS_DStr">`CGS_DStr`</a>
+- <a href="#CGS_DStr">`const CGS_DStr*`</a>
 
 <a id="mutstr_t"></a>
 
@@ -23,13 +23,13 @@ Refers to null terminated string type. Can be any of:
 ### Description
 
 Refers to a mutable string type, can be any of:
- - `char*`
- - `unsigned char*`
- - `char[]` (using sizeof as the capacity)
- - `unsigned char[]` (using sizeof as the capacity)
- - <a href="#CGS_StrBuf">`CGS_StrBuf*`</a>
- - <a href="#CGS_DStr">`CGS_DStr*`</a>
- - <a href="#CGS_MutStrRef">`CGS_MutStrRef`</a>
+- `char*`
+- `unsigned char*`
+- `char[]` (using sizeof as the capacity)
+- `unsigned char[]` (using sizeof as the capacity)
+- <a href="#CGS_StrBuf">`CGS_StrBuf*`</a>
+- <a href="#CGS_DStr">`CGS_DStr*`</a>
+- <a href="#CGS_MutStrRef">`CGS_MutStrRef`</a>
 
 <a id="anystr_t"></a>
 
@@ -38,15 +38,15 @@ Refers to a mutable string type, can be any of:
 ### Description
 
 Refers to a read-only string type, can be any of:
- - <a href="#mutstr_t">`mutstr_t`</a>
- - `const char*`
- - `const unsigned char*`
- - <a href="#CGS_StrView">`CGS_StrView`</a>
- - <a href="#CGS_ZStrView">`CGS_ZStrView`</a>
- - <a href="#CGS_StrBuf">`CGS_StrBuf`</a>
- - <a href="#CGS_StrBuf">`const CGS_StrBuf*`</a>
- - <a href="#CGS_DStr">`CGS_DStr`</a>
- - <a href="#CGS_DStr">`const CGS_DStr*`</a>
+- <a href="#mutstr_t">`mutstr_t`</a>
+- `const char*`
+- `const unsigned char*`
+- <a href="#CGS_StrView">`CGS_StrView`</a>
+- <a href="#CGS_ZStrView">`CGS_ZStrView`</a>
+- <a href="#CGS_StrBuf">`CGS_StrBuf`</a>
+- <a href="#CGS_StrBuf">`const CGS_StrBuf*`</a>
+- <a href="#CGS_DStr">`CGS_DStr`</a>
+- <a href="#CGS_DStr">`const CGS_DStr*`</a>
 
 <a id="writer_t"></a>
 
@@ -55,14 +55,14 @@ Refers to a read-only string type, can be any of:
 ### Description
 
 Refers to an appendable type. Can be any of:
- - <a href="#mutstr_t">`mutstr_t`</a>
- - `char[]` (using sizeof as the capacity)
- - `unsigned char[]` (using sizeof as the capacity)
- - `FILE*`
- - `unsigned int*` (sums the number of chars to be written)
- - <a href="#CGS_Writer">`CGS_Writer*`</a>
- - <a href="#CGS_ChainWriter">`CGS_ChainWriter*`</a>
- - CGS_CustomWriter*
+- <a href="#mutstr_t">`mutstr_t`</a>
+- `char[]` (using sizeof as the capacity)
+- `unsigned char[]` (using sizeof as the capacity)
+- `FILE*`
+- `unsigned int*` (sums the number of chars to be written)
+- <a href="#CGS_Writer">`CGS_Writer*`</a>
+- <a href="#CGS_ChainWriter">`CGS_ChainWriter*`</a>
+- <a href="#CGS_CustomWriter">`CGS_CustomWriter*`</a>
 
 <a id="CGS_Allocation"></a>
 
@@ -79,8 +79,8 @@ pointer + size_t
 ### Description
 
 A type containing allocation callbacks, a pointer to this type is used as an allocation
-  interface. Custom allocators that need bookkeeping data can have this type as their first member.
- 
+interface. Custom allocators that need bookkeeping data can have this type as their first member.
+
 
 ### Examples
 ```c
@@ -156,8 +156,9 @@ A struct containing an error code.
 
 ### Description
 
-A struct containing a write callback. A pointer to this type is the type-erased version of
-  any <a href="#writer_t">`writer_t`</a> type.
+The type-erased form of a <a href="#writer_t">`writer_t`</a> object. It is a struct holding the write callback that
+receives all data written to it. A pointer to this type is a valid <a href="#writer_t">`writer_t`</a>, and any <a href="#writer_t">`writer_t`</a>
+can be converted into such a pointer by calling <a href="#cgs_writer_ptr">`cgs_writer_ptr(writer)`</a>.
 
 <a id="CGS_ChainWriter"></a>
 
@@ -165,9 +166,46 @@ A struct containing a write callback. A pointer to this type is the type-erased 
 
 ### Description
 
-A pointer to this type is a valid <a href="#writer_t">`writer_t`</a> type, and it writes two <a href="#writer_t">`writer_t`</a> types.
+A writer that forwards everything written to it to two other writers. A pointer to it is a
+valid <a href="#writer_t">`writer_t`</a>.
 
-  A <a href="#CGS_Writer">`CGS_Writer`</a> pointer to it can be constructed with <a href="#cgs_writer_ptr">`cgs_writer_ptr(writer_t a, writer_t b)`</a>.
+A <a href="#CGS_Writer">`CGS_Writer`</a> pointer to one can be constructed by calling <a href="#cgs_writer_ptr">`cgs_writer_ptr(a, b)`</a> with two
+<a href="#writer_t">`writer_t`</a> arguments.
+
+
+### Examples
+```c
+CGS_DStr log = cgs_dstr_init();
+CGS_Writer *both = cgs_writer_ptr(stdout, &log);
+cgs_appendf(both, "id: %[]\n", 42);
+assert(cgs_equal(&log, "id: 42\n"));
+```
+
+<a id="CGS_CustomWriter"></a>
+
+## `CGS_CustomWriter`
+
+### Description
+
+A user-defined writer. Set `base` to a <a href="#CGS_Writer">`CGS_Writer`</a> holding your write callback, and `ctx` to
+any data the callback needs. A pointer to a <a href="#CGS_CustomWriter">`CGS_CustomWriter`</a> is a valid <a href="#writer_t">`writer_t`</a>.
+
+Since `base` is the first member, the callback can cast the <a href="#CGS_Writer">`CGS_Writer`</a> pointer it receives
+to a <a href="#CGS_CustomWriter">`CGS_CustomWriter`</a> pointer to reach `ctx`.
+
+
+### Examples
+```c
+static CGS_Error count_lines(CGS_Writer *dst, CGS_StrView data) {
+  unsigned int *lines = ((CGS_CustomWriter *)dst)->ctx;
+  *lines += cgs_count(data, "\n");
+  return (CGS_Error){CGS_OK};
+}
+unsigned int lines = 0;
+CGS_CustomWriter writer = {.base = {.write = count_lines}, .ctx = &lines};
+cgs_appendf(&writer, "id: %[]\n  email: %[]\n", 42, "a@b.c");
+assert(lines == 2);
+```
 
 <a id="CGS_AppenderState"></a>
 
@@ -192,8 +230,8 @@ The state needed for <a href="#cgs_appender">`cgs_appender`</a>.
 ### Description
 
 Refers to the type returned by <a href="#cgs_nfmt">`cgs_nfmt`</a> for a number of type T and the conversion character
-  `fmt_char`. The conversion character is part of the type, so `fmt_char` must be a
-  compile-time constant.
+`fmt_char`. The conversion character is part of the type, so `fmt_char` must be a compile-time
+constant.
 
 
 # API Reference
@@ -250,10 +288,11 @@ Refers to the type returned by <a href="#cgs_nfmt">`cgs_nfmt`</a> for a number o
 - <a href="#cgs_append_fread_until">`cgs_append_fread_until`</a>
 - <a href="#cgs_fread_line">`cgs_fread_line`</a>
 - <a href="#cgs_append_fread_line">`cgs_append_fread_line`</a>
-- <a href="#cgs_read_line">`cgs_read_line`</a>
-- <a href="#cgs_append_read_line">`cgs_append_read_line`</a>
 - <a href="#cgs_read_until">`cgs_read_until`</a>
 - <a href="#cgs_append_read_until">`cgs_append_read_until`</a>
+- <a href="#cgs_read_line">`cgs_read_line`</a>
+- <a href="#cgs_append_read_line">`cgs_append_read_line`</a>
+- <a href="#cgs_writer">`cgs_writer`</a>
 - <a href="#cgs_writer_ptr">`cgs_writer_ptr`</a>
 - <a href="#cgs_strv_arr_from">`cgs_strv_arr_from`</a>
 - <a href="#cgs_strv_arr">`cgs_strv_arr`</a>
@@ -269,8 +308,8 @@ Refers to the type returned by <a href="#cgs_nfmt">`cgs_nfmt`</a> for a number o
 - <a href="#cgs_dstr_deinit">`cgs_dstr_deinit`</a>
 - <a href="#cgs_dstr_shrink_to_fit">`cgs_dstr_shrink_to_fit`</a>
 - <a href="#cgs_dstr_ensure_cap">`cgs_dstr_ensure_cap`</a>
-- <a href="#cgs_append_tostr_many">`cgs_append_tostr_many`</a>
 - <a href="#cgs_tostr_many">`cgs_tostr_many`</a>
+- <a href="#cgs_append_tostr_many">`cgs_append_tostr_many`</a>
 - <a href="#cgs_nfmt">`cgs_nfmt`</a>
 - <a href="#cgs_arrfmt">`cgs_arrfmt`</a>
 - <a href="#cgs_alignfmt">`cgs_alignfmt`</a>
@@ -283,952 +322,684 @@ Refers to the type returned by <a href="#cgs_nfmt">`cgs_nfmt`</a> for a number o
 
 
 <a id="cgs_get_default_allocator"></a>
-
 ## `cgs_get_default_allocator`
-
 ### Synopsis
 ```c++
 CGS_Allocator *cgs_get_default_allocator();
-
 ```
 
 ### Description
 
 Returns the a pointer to the default allocator, stored as a thread local global object.
- 
 ### Return
 
-
-  The default <a href="#CGS_Allocator">`CGS_Allocator*`</a>.
-
+The default <a href="#CGS_Allocator">`CGS_Allocator*`</a>.
 
 <a id="cgs_alloc"></a>
-
 ## `cgs_alloc`
-
 ### Synopsis
 ```c++
 CGS_Allocation cgs_alloc(CGS_Allocation *allocator, typename T, size_t n);
-
 ```
 
 ### Description
 
 Invokes the alloc callback of the allocator to allocate `sizeof(T) * n` bytes,
-  with `alignof(T)`
- 
+with `alignof(T)`
 ### Return
 
-
-  The <a href="#CGS_Allocation">`CGS_Allocation`</a> returned from the <a href="#CGS_Allocator">`CGS_Allocator`</a>'s alloc callback.
-
+The <a href="#CGS_Allocation">`CGS_Allocation`</a> returned from the <a href="#CGS_Allocator">`CGS_Allocator`</a>'s alloc callback.
 
 <a id="cgs_dealloc"></a>
-
 ## `cgs_dealloc`
-
 ### Synopsis
 ```c++
 CGS_Allocation cgs_dealloc(CGS_Allocation *allocator, void *p, typename T, size_t n);
-
 ```
 
 ### Description
 
 Invokes the dealloc callback of the allocator to deallocate `p` of size `sizeof(T) * n`.
- 
 ### Return
 
-
-  none.
-
+None.
 
 <a id="cgs_realloc"></a>
-
 ## `cgs_realloc`
-
 ### Synopsis
 ```c++
 CGS_Allocation cgs_realloc(CGS_Allocation *allocator, void *p, typename T, size_t old_n, size_t new_n);
-
 ```
 
 ### Description
 
 Invokes the realloc callback of the allocator to reallocate `p`, with
-  previous size `sizeof(T) * old_n`, and new size `sizeof(T) * new_n`, and with an
-  aligment of `alignof(T)`
- 
+previous size `sizeof(T) * old_n`, and new size `sizeof(T) * new_n`, and with an
+aligment of `alignof(T)`
 ### Return
 
-
-  The <a href="#CGS_Allocation">`CGS_Allocation`</a> returned from the <a href="#CGS_Allocator">`CGS_Allocator`</a>'s realloc callback.
-
+The <a href="#CGS_Allocation">`CGS_Allocation`</a> returned from the <a href="#CGS_Allocator">`CGS_Allocator`</a>'s realloc callback.
 
 <a id="cgs_alloc_bytes"></a>
-
 ## `cgs_alloc_bytes`
-
 ### Synopsis
 ```c++
 CGS_Allocation cgs_alloc_bytes(CGS_Allocation *allocator, size_t n);
-
 ```
 
 ### Description
 
 Invokes the alloc callback of the allocator to allocate `n` bytes with an aligment of
- `alignof(max_align_t)`,
- 
+`alignof(max_align_t)`,
 ### Return
 
-
-  The <a href="#CGS_Allocation">`CGS_Allocation`</a> returned from the <a href="#CGS_Allocator">`CGS_Allocator`</a>'s alloc callback.
-
+The <a href="#CGS_Allocation">`CGS_Allocation`</a> returned from the <a href="#CGS_Allocator">`CGS_Allocator`</a>'s alloc callback.
 
 <a id="cgs_dealloc_bytes"></a>
-
 ## `cgs_dealloc_bytes`
-
 ### Synopsis
 ```c++
 CGS_Allocation cgs_dealloc_bytes(CGS_Allocation *allocator, void *p, size_t n);
-
 ```
 
 ### Description
 
 Invokes the dealloc callback of the allocator to deallocate `p` of size `n`.
- 
 ### Return
 
-
-  none.
-
+None.
 
 <a id="cgs_realloc_bytes"></a>
-
 ## `cgs_realloc_bytes`
-
 ### Synopsis
 ```c++
 CGS_Allocation cgs_realloc_bytes(CGS_Allocation *allocator, void *p, size_t old_n, size_t new_n);
-
 ```
 
 ### Description
 
 Invokes the realloc callback of the allocator to reallocate `p`, with previous size `old_n`,
-  and new size `new_n`, and with an aligment of `alignof(max_align_t)`
- 
+and new size `new_n`, and with an aligment of `alignof(max_align_t)`
 ### Return
 
-
-  The <a href="#CGS_Allocation">`CGS_Allocation`</a> returned from the <a href="#CGS_Allocator">`CGS_Allocator`</a>'s realloc callback.
-
+The <a href="#CGS_Allocation">`CGS_Allocation`</a> returned from the <a href="#CGS_Allocator">`CGS_Allocator`</a>'s realloc callback.
 
 <a id="cgs_len"></a>
-
 ## `cgs_len`
-
 ### Synopsis
 ```c++
 unsigned cgs_len(anystr_t src);
-
 ```
 
 ### Description
 
 The length of `src`.
- 
 ### Return
 
-
- Calls `strlen` if `src` is `[const] [`unsigned`] `char` *`. Returns the `len` member otherwise.
-
+Calls `strlen` if `src` is `[const] [unsigned] char *`. Returns the `len` member otherwise.
 
 <a id="cgs_cap"></a>
-
 ## `cgs_cap`
-
 ### Synopsis
 ```c++
 unsigned cgs_cap(anystr_t src);
-
 ```
 
 ### Description
 
 The capacity of `src`.
- 
 ### Return
 
-
- Calls `strlen` if `src` is `[const] [`unsigned`] `char` *`. If `src` is a <a href="#CGS_StrView">`CGS_StrView`</a>/<a href="#CGS_ZStrView">`CGS_ZStrView`</a>
- returns its len. Returns the `cap` member otherwise.
-
+Calls `strlen` if `src` is `[const] [unsigned] char *`. If `src` is a <a href="#CGS_StrView">`CGS_StrView`</a>/<a href="#CGS_ZStrView">`CGS_ZStrView`</a>
+returns its len. Returns the `cap` member otherwise.
 
 <a id="cgs_chars"></a>
-
 ## `cgs_chars`
-
 ### Synopsis
 ```c++
 char *cgs_chars(nulstr_t src);
-
 ```
 
 ### Description
 
 Takes a <a href="#nulstr_t">`nulstr_t`</a> string type and returns a pointer to its chars.
- 
 ### Return
 
-
- A pointer to the chars of `src`.
-
+A pointer to the chars of `src`.
 
 <a id="cgs_dup"></a>
-
 ## `cgs_dup`
-
 ### Synopsis
 ```c++
 CGS_DStr cgs_dup(anystr_t src, CGS_Allocator *allocator = cgs_get_default_allocator());
-
 ```
 
 ### Description
 
 Alias for <a href="#cgs_dstr_init_from">`cgs_dstr_init_from`</a>.
- 
 ### Return
 
-
-  the newly allocated <a href="#CGS_DStr">`CGS_DStr`</a>.
-
+the newly allocated <a href="#CGS_DStr">`CGS_DStr`</a>.
 
 <a id="cgs_copy"></a>
-
 ## `cgs_copy`
-
 ### Synopsis
 ```c++
 CGS_Error cgs_copy(mutstr_t dst, anystr_t src);
-
 ```
 
 ### Description
 
 Copies the src string into the dst string.
- 
 ### Return
 
-
-   If the dst is fixed and its capacity is smaller than the length of src, `CGS_DST_TOO_SMALL` is returned.
-   If the dst is a <a href="#CGS_DStr">`CGS_DStr`</a> and an allocation error occured, that error is returned.
-
+If the dst is fixed and its capacity is smaller than the length of src, `CGS_DST_TOO_SMALL` is returned.
+If the dst is a <a href="#CGS_DStr">`CGS_DStr`</a> and an allocation error occured, that error is returned.
 
 <a id="cgs_putc"></a>
-
 ## `cgs_putc`
-
 ### Synopsis
 ```c++
-CGS_Error cgs_putc(CGS_Writer *dst, char c);
-
+CGS_Error cgs_putc(writer_t dst, char c);
 ```
 
 ### Description
 
 Writes a `char` to dst.
- 
 ### Return
 
-
-  The <a href="#CGS_Error">`CGS_Error`</a> returned from the writer's callback.
-
+The <a href="#CGS_Error">`CGS_Error`</a> returned from the writer's callback.
 
 <a id="cgs_append"></a>
-
 ## `cgs_append`
-
 ### Synopsis
 ```c++
-CGS_Error cgs_append(CGS_Writer *dst, anystr_t src);
-
+CGS_Error cgs_append(writer_t dst, anystr_t src);
 ```
 
 ### Description
 
 Writes a string to dst.
- 
 ### Return
 
-
-  The <a href="#CGS_Error">`CGS_Error`</a> returned from the writer's callback.
-
+The <a href="#CGS_Error">`CGS_Error`</a> returned from the writer's callback.
 
 <a id="cgs_appendln"></a>
-
 ## `cgs_appendln`
-
 ### Synopsis
 ```c++
-CGS_Error cgs_appendln(CGS_Writer *dst, anystr_t src);
-
+CGS_Error cgs_appendln(writer_t dst, anystr_t src);
 ```
 
 ### Description
 
 Writes a string to dst followed by a newline (two invocations of the writer's callback).
- 
 ### Return
 
-
-  The <a href="#CGS_Error">`CGS_Error`</a> returned from the writer's callback.
-
+The <a href="#CGS_Error">`CGS_Error`</a> returned from the writer's callback.
 
 <a id="cgs_fwrite"></a>
-
 ## `cgs_fwrite`
-
 ### Synopsis
 ```c++
 CGS_Error cgs_fwrite(FILE *dst, anystr_t src);
-
 ```
 
 ### Description
 
 Identical to <a href="#cgs_append">`cgs_append`</a>, but restricted to `FILE*`.
- 
 ### Return
 
-
-  The <a href="#CGS_Error">`CGS_Error`</a> returned from the writer's callback.
-
+The <a href="#CGS_Error">`CGS_Error`</a> returned from the writer's callback.
 
 <a id="cgs_fwriteln"></a>
-
 ## `cgs_fwriteln`
-
 ### Synopsis
 ```c++
 CGS_Error cgs_fwriteln(FILE *dst, anystr_t src);
-
 ```
 
 ### Description
 
 Identical to <a href="#cgs_appendln">`cgs_appendln`</a>, but restricted to `FILE*`.
- 
 ### Return
 
-
-  The <a href="#CGS_Error">`CGS_Error`</a> returned from the writer's callback.
-
+The <a href="#CGS_Error">`CGS_Error`</a> returned from the writer's callback.
 
 <a id="cgs_write"></a>
-
 ## `cgs_write`
-
 ### Synopsis
 ```c++
 CGS_Error cgs_write(anystr_t src);
-
 ```
 
 ### Description
 
 Same as calling <a href="#cgs_fwrite">`cgs_fwrite`</a> on stdout.
- 
 ### Return
 
-
-  The <a href="#CGS_Error">`CGS_Error`</a> returned from the writer's callback.
-
+The <a href="#CGS_Error">`CGS_Error`</a> returned from the writer's callback.
 
 <a id="cgs_writeln"></a>
-
 ## `cgs_writeln`
-
 ### Synopsis
 ```c++
 CGS_Error cgs_writeln(anystr_t src);
-
 ```
 
 ### Description
 
 Same as calling <a href="#cgs_fwriteln">`cgs_fwriteln`</a> on stdout.
- 
 ### Return
 
-
-  The <a href="#CGS_Error">`CGS_Error`</a> returned from the writer's callback.
-
+The <a href="#CGS_Error">`CGS_Error`</a> returned from the writer's callback.
 
 <a id="cgs_fwrite_tostr"></a>
-
 ## `cgs_fwrite_tostr`
-
 ### Synopsis
 ```c++
 CGS_Error cgs_fwrite_tostr(FILE *dst, T obj);
-
 ```
 
 ### Description
 
 Identical to <a href="#cgs_append_tostr">`cgs_append_tostr`</a>, but restricted to `FILE*`.
- 
 ### Return
 
-
-  The <a href="#CGS_Error">`CGS_Error`</a> returned from the tostr callback.
-
+The <a href="#CGS_Error">`CGS_Error`</a> returned from the tostr callback.
 
 <a id="cgs_fwriteln_tostr"></a>
-
 ## `cgs_fwriteln_tostr`
-
 ### Synopsis
 ```c++
 CGS_Error cgs_fwriteln_tostr(FILE *dst, T obj);
-
 ```
 
 ### Description
 
 Identical to <a href="#cgs_appendln_tostr">`cgs_appendln_tostr`</a>, but restricted to `FILE*`.
- 
 ### Return
 
-
-  If the tostr callback returns not `CGS_OK`, that error is returned, otherwise the <a href="#CGS_Error">`CGS_Error`</a> returned from writing the newline is returned.
-
+If the tostr callback returns not `CGS_OK`, that error is returned, otherwise the <a href="#CGS_Error">`CGS_Error`</a> returned from writing the newline is returned.
 
 <a id="cgs_write_tostr"></a>
-
 ## `cgs_write_tostr`
-
 ### Synopsis
 ```c++
 CGS_Error cgs_write_tostr(T obj);
-
 ```
 
 ### Description
 
 Same as calling <a href="#cgs_fwrite_tostr">`cgs_fwrite_tostr`</a> with stdout.
- 
 ### Return
 
-
-  The <a href="#CGS_Error">`CGS_Error`</a> returned from the tostr callback.
-
+The <a href="#CGS_Error">`CGS_Error`</a> returned from the tostr callback.
 
 <a id="cgs_writeln_tostr"></a>
-
 ## `cgs_writeln_tostr`
-
 ### Synopsis
 ```c++
 CGS_Error cgs_writeln_tostr(T obj);
-
 ```
 
 ### Description
 
 Same as calling <a href="#cgs_fwriteln_tostr">`cgs_fwriteln_tostr`</a> with stdout.
- 
 ### Return
 
-
-  If the tostr callback returns not `CGS_OK`, that error is returned, otherwise the <a href="#CGS_Error">`CGS_Error`</a> returned from writing the newline is returned.
-
+If the tostr callback returns not `CGS_OK`, that error is returned, otherwise the <a href="#CGS_Error">`CGS_Error`</a> returned from writing the newline is returned.
 
 <a id="cgs_insert"></a>
-
 ## `cgs_insert`
-
 ### Synopsis
 ```c++
 CGS_Error cgs_insert(mutstr_t dst, anystr_t src, unsigned idx);
-
 ```
 
 ### Description
 
 Inserts the `src` string into `dst` at the specified index. If `dst` is not a <a href="#CGS_DStr">`CGS_DStr`</a>, and its
-  capacity is not big enough, then this function only inserts up to that capacity.
- 
+capacity is not big enough, then this function only inserts up to that capacity.
 ### Return
 
-
-  If the index is greater than the length of `dst`, `CGS_INDEX_OUT_OF_BOUNDS` is returned.
-  If `dst` is *not* a <a href="#CGS_DStr">`CGS_DStr`</a> and its capacity is not big enough for the insertion, then
-  `CGS_DST_TOO_SMALL` is returned. If `dst` is a <a href="#CGS_DStr">`CGS_DStr`</a> and its capacity was not large enough
-  for the insertion, and an allocation error occured, then `CGS_ALLOC_ERROR` is returned.
-
+If the index is greater than the length of `dst`, `CGS_INDEX_OUT_OF_BOUNDS` is returned.
+If `dst` is *not* a <a href="#CGS_DStr">`CGS_DStr`</a> and its capacity is not big enough for the insertion, then
+`CGS_DST_TOO_SMALL` is returned. If `dst` is a <a href="#CGS_DStr">`CGS_DStr`</a> and its capacity was not large enough
+for the insertion, and an allocation error occured, then `CGS_ALLOC_ERROR` is returned.
 
 <a id="cgs_prepend"></a>
-
 ## `cgs_prepend`
-
 ### Synopsis
 ```c++
 CGS_Error cgs_prepend(mutstr_t dst, anystr_t src);
-
 ```
 
 ### Description
 
 Same as calling <a href="#cgs_insert">`cgs_insert`</a> at index 0.
- 
 ### Return
 
-
-  If `dst` is *not* a <a href="#CGS_DStr">`CGS_DStr`</a> and its capacity is not big enough for the prepend, then
-  `CGS_DST_TOO_SMALL` is returned. If `dst` is a <a href="#CGS_DStr">`CGS_DStr`</a> and its capacity was not large enough
-  for the insertion, and an allocation error occured, then `CGS_ALLOC_ERROR` is returned.
-
+If `dst` is *not* a <a href="#CGS_DStr">`CGS_DStr`</a> and its capacity is not big enough for the prepend, then
+`CGS_DST_TOO_SMALL` is returned. If `dst` is a <a href="#CGS_DStr">`CGS_DStr`</a> and its capacity was not large enough
+for the insertion, and an allocation error occured, then `CGS_ALLOC_ERROR` is returned.
 
 <a id="cgs_find"></a>
-
 ## `cgs_find`
-
 ### Synopsis
 1.
 
 ```c++
 CGS_Result(unsigned) cgs_find(anystr_t hay, anystr_t needle);
-
 ```
 2.
 
 ```c++
 CGS_Result(unsigned) cgs_find(anystr_t hay, char needle);
-
 ```
 
 ### Description
 
 Finds the first instance of `needle` inside `hay`.
- 
 ### Return
 
-
-  If the `needle` is not found, the `CGS_NOT_FOUND` is returned. Otherwise, the index of `needle`
-  within `hay` is returned.
-
+If the `needle` is not found, the `CGS_NOT_FOUND` is returned. Otherwise, the index of `needle`
+within `hay` is returned.
 
 <a id="cgs_count"></a>
-
 ## `cgs_count`
-
 ### Synopsis
 1.
 
 ```c++
 unsigned cgs_count(anystr_t hay, anystr_t needle);
-
 ```
 2.
 
 ```c++
 unsigned cgs_count(anystr_t hay, char needle);
-
 ```
 
 ### Description
 
 Counts the non-overlapping occurrences of `needle` inside `hay`.
- 
 ### Return
 
-
-  The count.
-
+The count.
 
 <a id="cgs_spn"></a>
-
 ## `cgs_spn`
-
 ### Synopsis
 ```c++
 CGS_Result(CGS_StrView) cgs_spn(anystr_t src, anystr_t charset);
-
 ```
 
 ### Description
 
 Finds the longest leading section in `src` that only contains characters found in `charset`.
- 
 ### Return
 
-
-  A <a href="#CGS_StrView">`CGS_StrView`</a> of that leading section.
-
+A <a href="#CGS_StrView">`CGS_StrView`</a> of that leading section.
 
 <a id="cgs_cspn"></a>
-
 ## `cgs_cspn`
-
 ### Synopsis
 ```c++
 CGS_Result(CGS_StrView) cgs_cspn(anystr_t src, anystr_t charset);
-
 ```
 
 ### Description
 
 Finds the longest leading section in `src` that only contains characters *not* found in `charset`.
- 
 ### Return
 
-
-  A <a href="#CGS_StrView">`CGS_StrView`</a> of that leading section.
-
+A <a href="#CGS_StrView">`CGS_StrView`</a> of that leading section.
 
 <a id="cgs_trim_view"></a>
-
 ## `cgs_trim_view`
-
 ### Synopsis
 ```c++
 CGS_StrView cgs_trim_view(anystr_t src);
-
 ```
 
 ### Description
 
-none.
- 
+None.
 ### Return
 
-
-  A <a href="#CGS_StrView">`CGS_StrView`</a> into `src` without leading or trailing isspace characters.
-
+A <a href="#CGS_StrView">`CGS_StrView`</a> into `src` without leading or trailing isspace characters.
 
 <a id="cgs_trim"></a>
-
 ## `cgs_trim`
-
 ### Synopsis
 ```c++
 CGS_StrView cgs_trim(mutstr_t src);
-
 ```
 
 ### Description
 
 Removes all leading and trailing isspace characters from `src`.
- 
 ### Return
 
-
-  `CGS_OK`
-
+`CGS_OK`
 
 <a id="cgs_clear"></a>
-
 ## `cgs_clear`
-
 ### Synopsis
 ```c++
 CGS_Error cgs_clear(mutstr_t src);
-
 ```
 
 ### Description
 
 Set the length of `src` to zero, and, if the capacity is at least 1, sets the first byte to '\0'.
- 
 ### Return
 
-
-  `CGS_OK`
-
+`CGS_OK`
 
 <a id="cgs_starts_with"></a>
-
 ## `cgs_starts_with`
-
 ### Synopsis
 1.
 
 ```c++
 bool cgs_starts_with(anystr_t src, anystr_t start);
-
 ```
 2.
 
 ```c++
 bool cgs_starts_with(anystr_t src, char start);
-
 ```
 
 ### Description
 
 Checks if `src` starts with `start`.
- 
 ### Return
 
-
-  `true` if it does, `false` if it doesn't.
-
+`true` if it does, `false` if it doesn't.
 
 <a id="cgs_ends_with"></a>
-
 ## `cgs_ends_with`
-
 ### Synopsis
 1.
 
 ```c++
 bool cgs_ends_with(anystr_t src, anystr_t end);
-
 ```
 2.
 
 ```c++
 bool cgs_ends_with(anystr_t src, char end);
-
 ```
 
 ### Description
 
 Checks if `src` ends with `end`.
- 
 ### Return
 
-
-  `true` if it does, `false` if it doesn't.
-
+`true` if it does, `false` if it doesn't.
 
 <a id="cgs_map_chars"></a>
-
 ## `cgs_map_chars`
-
 ### Synopsis
 ```c++
 CGS_Error cgs_map_chars(mutstr_t base, cgs_char_map_fn map_fn, void *arg = NULL);
-
 ```
 
 ### Description
 
 Calls `map_fn` on each `char` of `base` until done, or until `map_fn` returns false.
- 
 ### Return
 
-
-  If `map_fn` returns false, `CGS_CALLBACK_EXIT` is returned, `CGS_OK` otherwise.
-
+If `map_fn` returns false, `CGS_CALLBACK_EXIT` is returned, `CGS_OK` otherwise.
 
 <a id="cgs_tolower"></a>
-
 ## `cgs_tolower`
-
 ### Synopsis
 ```c++
 CGS_Error cgs_tolower(mutstr_t base);
-
 ```
 
 ### Description
 
 Calls `tolower` on each `char` of `base`.
- 
 ### Return
 
-
-  none.
-
+None.
 
 <a id="cgs_toupper"></a>
-
 ## `cgs_toupper`
-
 ### Synopsis
 ```c++
 CGS_Error cgs_toupper(mutstr_t base);
-
 ```
 
 ### Description
 
 Calls `toupper` on each `char` of `base`.
- 
 ### Return
 
-
-  none.
-
+None.
 
 <a id="cgs_replace"></a>
-
 ## `cgs_replace`
-
 ### Synopsis
 ```c++
 CGS_Result(unsigned) cgs_replace(mutstr_t base, anystr_t target, anystr_t replacement);
-
 ```
 
 ### Description
 
 Replaces every instance of `target` found in `base` with `replacement`.
- 
 ### Return
 
-
-  If no error occured, the number of replacements is returned. If no instance found,
-  `CGS_NOT_FOUND` is returned. If either `target` or `replacement` are views into `base`, then
-  `CGS_ALIASING_NOT_SUPPORTED` is returned. If `base` is not a <a href="#CGS_DStr">`CGS_DStr`</a>, and its capacity is not
-  big enough for a replacement, then `CGS_DST_TOO_SMALL` is returned. If `base` is a <a href="#CGS_DStr">`CGS_DStr`</a> and
-  a failed reallocation occured, then `CGS_ALLOC_ERROR` is returned.
-
+If no error occured, the number of replacements is returned. If no instance found,
+`CGS_NOT_FOUND` is returned. If either `target` or `replacement` are views into `base`, then
+`CGS_ALIASING_NOT_SUPPORTED` is returned. If `base` is not a <a href="#CGS_DStr">`CGS_DStr`</a>, and its capacity is not
+big enough for a replacement, then `CGS_DST_TOO_SMALL` is returned. If `base` is a <a href="#CGS_DStr">`CGS_DStr`</a> and
+a failed reallocation occured, then `CGS_ALLOC_ERROR` is returned.
 
 <a id="cgs_replace_first"></a>
-
 ## `cgs_replace_first`
-
 ### Synopsis
 ```c++
 CGS_Error cgs_replace_first(mutstr_t base, anystr_t target, anystr_t replacement);
-
 ```
 
 ### Description
 
 Replaces the first instance of `target` found in `base` with `replacement`.
- 
 ### Return
 
-
-  If no instance found, `CGS_NOT_FOUND` is returned. If `base` is not a <a href="#CGS_DStr">`CGS_DStr`</a> and its capacity
-  is not big enough for the replacement, then `CGS_DST_TOO_SMALL` is returned. If `base` is a
-  <a href="#CGS_DStr">`CGS_DStr`</a> and a failed reallocation occured, then `CGS_ALLOC_ERROR` is returned.
-
+If no instance found, `CGS_NOT_FOUND` is returned. If `base` is not a <a href="#CGS_DStr">`CGS_DStr`</a> and its capacity
+is not big enough for the replacement, then `CGS_DST_TOO_SMALL` is returned. If `base` is a
+<a href="#CGS_DStr">`CGS_DStr`</a> and a failed reallocation occured, then `CGS_ALLOC_ERROR` is returned.
 
 <a id="cgs_replace_range"></a>
-
 ## `cgs_replace_range`
-
 ### Synopsis
 ```c++
 CGS_Error cgs_replace_range(mutstr_t base, unsigned begin, unsigned end, anystr_t replacement);
-
 ```
 
 ### Description
 
 Erases the range [begin, end) and inserts `replacement` at `begin`.
- 
 ### Return
 
-
-  If begin is greater than or equal length of `base`, `CGS_INDEX_OUT_OF_BOUNDS` is returned. If
-  `end` is greater than `begin`, `CGS_BAD_RANGE` is returned. If `base` is not a <a href="#CGS_DStr">`CGS_DStr`</a> and its
-  capacity not big enough for the replacement, then `CGS_DST_TOO_SMALL` is returned. If `base` is
-  a <a href="#CGS_DStr">`CGS_DStr`</a> and a failed reallocation occured, then `CGS_ALLOC_ERROR` is returned.
-
+If begin is greater than or equal length of `base`, `CGS_INDEX_OUT_OF_BOUNDS` is returned. If
+`end` is greater than `begin`, `CGS_BAD_RANGE` is returned. If `base` is not a <a href="#CGS_DStr">`CGS_DStr`</a> and its
+capacity not big enough for the replacement, then `CGS_DST_TOO_SMALL` is returned. If `base` is
+a <a href="#CGS_DStr">`CGS_DStr`</a> and a failed reallocation occured, then `CGS_ALLOC_ERROR` is returned.
 
 <a id="cgs_split"></a>
-
 ## `cgs_split`
-
 ### Synopsis
 ```c++
 CGS_StrViewArray cgs_split(anystr_t base, anystr_t delim, CGS_Allocator *allocator = cgs_get_default_allocator());
-
 ```
 
 ### Description
 
 Splits `base` by `delim`. Empty substrings are kept.
- 
 ### Return
 
-
-  An allocated <a href="#CGS_StrViewArray">`CGS_StrViewArray`</a> of views into `base`.
-
+An allocated <a href="#CGS_StrViewArray">`CGS_StrViewArray`</a> of views into `base`.
 
 <a id="cgs_split_foreach"></a>
-
 ## `cgs_split_foreach`
-
 ### Synopsis
 ```c++
 for cgs_split_foreach(anystr_t base, anystr_t delim, Name name);
-
 ```
 
 ### Description
 
 Splits `base` by `delim`. Empty substrings are kept.
- 
 ### Return
 
-
-  Expands into a loop header, `name` is a <a href="#CGS_StrView">`CGS_StrView`</a> of the next substring.
-
+Expands into a loop header, `name` is a <a href="#CGS_StrView">`CGS_StrView`</a> of the next substring.
 
 <a id="cgs_next_token"></a>
-
 ## `cgs_next_token`
-
 ### Synopsis
 ```c++
 CGS_Result(CGS_StrView) cgs_next_token(CGS_StrView *walk, anystr_t delim_charset);
-
 ```
 
 ### Description
 
 Finds the next non-empty, maximal sequence of characters in `*walk` that contains no
-  chars found in `delim_charset`, and advances `*walk` to just past that sequence.
-  The delimiter ending the sequence, if any, is not consumed.
- 
+chars found in `delim_charset`, and advances `*walk` to just past that sequence.
+The delimiter ending the sequence, if any, is not consumed.
 ### Return
 
-
-  On success, returns a <a href="#CGS_StrView">`CGS_StrView`</a> of that sequence.
-  If no such sequence exists, returns `CGS_NOT_FOUND`.
-
+On success, returns a <a href="#CGS_StrView">`CGS_StrView`</a> of that sequence.
+If no such sequence exists, returns `CGS_NOT_FOUND`.
 
 <a id="cgs_skip"></a>
-
 ## `cgs_skip`
-
 ### Synopsis
 1.
 
 ```c++
 CGS_StrView cgs_skip(anystr_t src, char delim);
-
 ```
 2.
 
 ```c++
 void cgs_skip(CGS_StrView *walk, char delim);
-
 ```
 
 ### Description
 
 1. Skips leading instances of `delim` in `src`.
-  2. Skips leading instances of `delim` in `*walk`.
- 
+2. Skips leading instances of `delim` in `*walk`.
+
 ### Return
 
-
-  1. A <a href="#CGS_StrView">`CGS_StrView`</a> of `src` after all leading `delim`s have been skipped.
-  2. none.
- 
+1. A <a href="#CGS_StrView">`CGS_StrView`</a> of `src` after all leading `delim`s have been skipped.
+2. None.
 ### Examples
 
 ```c
@@ -1245,35 +1016,29 @@ assert(cgs_equal(walk, "hello world"));
 
 
 <a id="cgs_skip_any"></a>
-
 ## `cgs_skip_any`
-
 ### Synopsis
 1.
 
 ```c++
 CGS_StrView cgs_skip_any(anystr_t src, anystr_t charset);
-
 ```
 2.
 
 ```c++
 void cgs_skip_any(CGS_StrView *walk, anystr_t charset);
-
 ```
 
 ### Description
 
 1. Skips leading instances of `delim` in `src`.
-  2. Skips leading instances of `delim` in `*walk`.
- 
+2. Skips leading instances of `delim` in `*walk`.
+
 ### Return
 
-
-  1. A <a href="#CGS_StrView">`CGS_StrView`</a> of `src` after all leading characters that exist in `charset` have been
-     skipped.
-  2. none.
- 
+1. A <a href="#CGS_StrView">`CGS_StrView`</a> of `src` after all leading characters that exist in `charset` have been
+skipped.
+2. None.
 ### Examples
 
 ```c
@@ -1290,24 +1055,18 @@ assert(cgs_equal(walk, "hello world"));
 
 
 <a id="cgs_advance"></a>
-
 ## `cgs_advance`
-
 ### Synopsis
 ```c++
 void cgs_advance(CGS_StrView *walk, unsigned int by);
-
 ```
 
 ### Description
 
 Moves `*walk` forward `by` chars.
- 
 ### Return
 
-
-  none.
- 
+None.
 ### Examples
 
 ```c
@@ -1320,38 +1079,32 @@ assert(cgs_equal(s, "command"));
 
 
 <a id="cgs_starts_with_tokens"></a>
-
 ## `cgs_starts_with_tokens`
-
 ### Synopsis
 ```c++
 CGS_Result(unsigned) cgs_starts_with_tokens(anystr_t src, anystr_t delim_charset, ...anystr_t tokens);
-
 ```
 
 ### Description
 
 Checks whether `src` begins with the sequence `tokens`, allowing characters from
-  `delim_charset` to appear before and between them.
+`delim_charset` to appear before and between them.
 
-  - Any number of delims, including none, may precede each token.
-  - Tokens are otherwise matched exactly (case-sensitive).
-  - A token consisting of a single delim is an *explicit delim token*: it requires one or
-    more delims (any of them) and consumes the whole run. As the first token it may instead
-    match the start of `src`, and as the last token the end of `src`.
-  - Never matches: any other token that starts or ends with a delim, or two consecutive
-    explicit delim tokens.
- 
+- Any number of delims, including none, may precede each token.
+- Tokens are otherwise matched exactly (case-sensitive).
+- A token consisting of a single delim is an *explicit delim token*: it requires one or
+more delims (any of them) and consumes the whole run. As the first token it may instead
+match the start of `src`, and as the last token the end of `src`.
+- Never matches: any other token that starts or ends with a delim, or two consecutive
+explicit delim tokens.
 ### Return
 
+`.err.ec`: `CGS_OK` if `src` begins with `tokens`, otherwise `CGS_NOT_FOUND`.
 
-  `.err.ec`: `CGS_OK` if `src` begins with `tokens`, otherwise `CGS_NOT_FOUND`.
+`.val`: A length measured from the start of `src`:
 
-  `.val`: A length measured from the start of `src`:
-
-  - on `CGS_OK`, to the end of the match, excluding a trailing explicit delim run.
-  - on `CGS_NOT_FOUND`, to the end of the last token that did match (0 if none).
- 
+- on `CGS_OK`, to the end of the match, excluding a trailing explicit delim run.
+- on `CGS_NOT_FOUND`, to the end of the last token that did match (0 if none).
 ### Examples
 
 ```c
@@ -1378,34 +1131,28 @@ assert(r.err.ec == CGS_NOT_FOUND && r.val == 8);
 
 
 <a id="cgs_find_tokens"></a>
-
 ## `cgs_find_tokens`
-
 ### Synopsis
 ```c++
 CGS_Result(CGS_StrView) cgs_find_tokens(anystr_t src, anystr_t delim_charset, ...anystr_t tokens);
-
 ```
 
 ### Description
 
 Finds the first occurrence of the sequence `tokens` in `src`, using the matching rules of
-  <a href="#cgs_starts_with_tokens">`cgs_starts_with_tokens`</a>. Characters from `delim_charset` may appear between the tokens.
+<a href="#cgs_starts_with_tokens">`cgs_starts_with_tokens`</a>. Characters from `delim_charset` may appear between the tokens.
 
-  A match may begin or end in the middle of a word. To require a boundary, make the first
-  and/or last token an *explicit delim token* (a single delim). A first one matches a delim
-  or the start of `src`, and a last one matches a delim or the end of `src`.
- 
+A match may begin or end in the middle of a word. To require a boundary, make the first
+and/or last token an *explicit delim token* (a single delim). A first one matches a delim
+or the start of `src`, and a last one matches a delim or the end of `src`.
 ### Return
 
+`.err.ec`: `CGS_OK` if a match is found, otherwise `CGS_NOT_FOUND`.
 
-  `.err.ec`: `CGS_OK` if a match is found, otherwise `CGS_NOT_FOUND`.
-
-  `.val`:
-  - On `CGS_OK`, a view into `src` from the first to the last matched ordinary token, excluding
-  delims matched by a leading or trailing explicit delim token.
-  - On `CGS_NOT_FOUND`, an empty view.
- 
+`.val`:
+- On `CGS_OK`, a view into `src` from the first to the last matched ordinary token, excluding
+delims matched by a leading or trailing explicit delim token.
+- On `CGS_NOT_FOUND`, an empty view.
 ### Examples
 
 ```c
@@ -1432,870 +1179,587 @@ assert(r.err.ec == CGS_OK && cgs_equal(r.val, "ORDER \n BY"));
 
 
 <a id="cgs_del"></a>
-
 ## `cgs_del`
-
 ### Synopsis
 ```c++
 CGS_Error cgs_del(mutstr_t base, unsigned int begin, unsigned int end);
-
 ```
 
 ### Description
 
 Erases the range [begin, end) in `base`.
- 
 ### Return
 
-
-  - If `begin` or `end` is greater than the length of `base`, `CGS_INDEX_OUT_OF_BOUNDS` is returned.
-  - If `begin` is greater than `end`, `CGS_BAD_RANGE` is returned.
-  - Otherwise, `CGS_OK` is returned.
-
+- If `begin` or `end` is greater than the length of `base`, `CGS_INDEX_OUT_OF_BOUNDS` is returned.
+- If `begin` is greater than `end`, `CGS_BAD_RANGE` is returned.
+- Otherwise, `CGS_OK` is returned.
 
 <a id="cgs_fread_until"></a>
-
-## `cgs_fread_until`
-
+<a id="cgs_append_fread_until"></a>
+<a id="cgs_fread_line"></a>
+<a id="cgs_append_fread_line"></a>
+<a id="cgs_read_until"></a>
+<a id="cgs_append_read_until"></a>
+<a id="cgs_read_line"></a>
+<a id="cgs_append_read_line"></a>
+## `cgs_fread_until`, `cgs_append_fread_until`, `cgs_fread_line`, `cgs_append_fread_line`, `cgs_read_until`, `cgs_append_read_until`, `cgs_read_line`, `cgs_append_read_line`
 ### Synopsis
+1.
+
 ```c++
 CGS_Error cgs_fread_until(mutstr_t dst, FILE *stream, int delim);
-
 ```
+2.
 
-### Description
-
-Clears `dst`. Reads from `stream` into `dst`, up to and including the first occurrence of
-  `delim`. `delim` is a byte value in [0, 255], or EOF to read to the end of the stream.
- 
-### Return
-
-
-  - If `delim` is reached and everything fits in `dst`, `CGS_OK` is returned.
-  - If the stream ends before `delim` is found, `CGS_NOT_FOUND` is returned.
-  - If a fixed-capacity `dst` is too small, `CGS_DST_TOO_SMALL` is returned.
-  - If reading from `stream` fails, `CGS_IO_ERROR` is returned.
-  - If `dst` is a <a href="#CGS_DStr">`CGS_DStr`</a> and reallocating it fails, CGS_ALLOC_ERR is returned.
-
-
-<a id="cgs_append_fread_until"></a>
-
-## `cgs_append_fread_until`
-
-### Synopsis
 ```c++
 CGS_Error cgs_append_fread_until(mutstr_t dst, FILE *stream, int delim);
-
 ```
+3.
 
-### Description
-
-Reads from `stream` and appends to `dst`, up to and including the first occurrence of
-  `delim`. `delim` is a byte value in [0, 255], or EOF to read to the end of the stream.
- 
-### Return
-
-
-  - If `delim` is reached and everything fits in `dst`, `CGS_OK` is returned.
-  - If the stream ends before `delim` is found, `CGS_NOT_FOUND` is returned.
-  - If a fixed-capacity `dst` is too small, `CGS_DST_TOO_SMALL` is returned.
-  - If reading from `stream` fails, `CGS_IO_ERROR` is returned.
-  - If `dst` is a <a href="#CGS_DStr">`CGS_DStr`</a> and reallocating it fails, CGS_ALLOC_ERR is returned.
-
-
-<a id="cgs_fread_line"></a>
-
-## `cgs_fread_line`
-
-### Synopsis
 ```c++
 CGS_Error cgs_fread_line(mutstr_t dst, FILE *stream);
-
 ```
+4.
 
-### Description
-
-Clears `dst`. Reads a line from `stream` into `dst`, up to and including the first `'\n'`.
-  Identical to <a href="#cgs_fread_until">`cgs_fread_until(dst, stream, '\n')`</a>.
- 
-### Return
-
-
-  - If `'\n'` is reached and everything fits in `dst`, `CGS_OK` is returned.
-  - If the stream ends before `'\n'` is found, `CGS_NOT_FOUND` is returned.
-  - If a fixed-capacity `dst` is too small, `CGS_DST_TOO_SMALL` is returned.
-  - If reading from `stream` fails, `CGS_IO_ERROR` is returned.
-  - If `dst` is a <a href="#CGS_DStr">`CGS_DStr`</a> and reallocating it fails, CGS_ALLOC_ERR is returned.
-
-
-<a id="cgs_append_fread_line"></a>
-
-## `cgs_append_fread_line`
-
-### Synopsis
 ```c++
 CGS_Error cgs_append_fread_line(mutstr_t dst, FILE *stream);
-
 ```
+5.
 
-### Description
-
-Reads a line from `stream` and appends it to `dst`, up to and including the first `'\n'`.
-  Identical to <a href="#cgs_append_fread_until">`cgs_append_fread_until(dst, stream, '\n')`</a>.
- 
-### Return
-
-
-  - If `'\n'` is reached and everything fits in `dst`, `CGS_OK` is returned.
-  - If the stream ends before `'\n'` is found, `CGS_NOT_FOUND` is returned.
-  - If a fixed-capacity `dst` is too small, `CGS_DST_TOO_SMALL` is returned.
-  - If reading from `stream` fails, `CGS_IO_ERROR` is returned.
-  - If `dst` is a <a href="#CGS_DStr">`CGS_DStr`</a> and reallocating it fails, CGS_ALLOC_ERR is returned.
-
-
-<a id="cgs_read_line"></a>
-
-## `cgs_read_line`
-
-### Synopsis
-```c++
-CGS_Error cgs_read_line(mutstr_t dst);
-
-```
-
-### Description
-
-Clears `dst`. Reads a line from stdin into `dst`, up to and including the first `'\n'`.
-  Identical to <a href="#cgs_fread_line">`cgs_fread_line(dst, stdin)`</a>.
- 
-### Return
-
-
-  - If `'\n'` is reached and everything fits in `dst`, `CGS_OK` is returned.
-  - If stdin ends before `'\n'` is found, `CGS_NOT_FOUND` is returned.
-  - If a fixed-capacity `dst` is too small, `CGS_DST_TOO_SMALL` is returned.
-  - If reading from stdin fails, `CGS_IO_ERROR` is returned.
-  - If `dst` is a <a href="#CGS_DStr">`CGS_DStr`</a> and reallocating it fails, CGS_ALLOC_ERR is returned.
-
-
-<a id="cgs_append_read_line"></a>
-
-## `cgs_append_read_line`
-
-### Synopsis
-```c++
-CGS_Error cgs_append_read_line(mutstr_t dst);
-
-```
-
-### Description
-
-Reads a line from stdin and appends it to `dst`, up to and including the first `'\n'`.
-  Identical to <a href="#cgs_append_fread_line">`cgs_append_fread_line(dst, stdin)`</a>.
- 
-### Return
-
-
-  - If `'\n'` is reached and everything fits in `dst`, `CGS_OK` is returned.
-  - If stdin ends before `'\n'` is found, `CGS_NOT_FOUND` is returned.
-  - If a fixed-capacity `dst` is too small, `CGS_DST_TOO_SMALL` is returned.
-  - If reading from stdin fails, `CGS_IO_ERROR` is returned.
-  - If `dst` is a <a href="#CGS_DStr">`CGS_DStr`</a> and reallocating it fails, CGS_ALLOC_ERR is returned.
-
-
-<a id="cgs_read_until"></a>
-
-## `cgs_read_until`
-
-### Synopsis
 ```c++
 CGS_Error cgs_read_until(mutstr_t dst, int delim);
-
 ```
+6.
 
-### Description
-
-Clears `dst`. Reads from stdin into `dst`, up to and including the first occurrence of
-  `delim`. `delim` is a byte value in [0, 255], or EOF to read to the end of stdin.
-  Identical to <a href="#cgs_fread_until">`cgs_fread_until(dst, stdin, delim)`</a>.
- 
-### Return
-
-
-  - If `delim` is reached and everything fits in `dst`, `CGS_OK` is returned.
-  - If stdin ends before `delim` is found, `CGS_NOT_FOUND` is returned.
-  - If a fixed-capacity `dst` is too small, `CGS_DST_TOO_SMALL` is returned.
-  - If reading from stdin fails, `CGS_IO_ERROR` is returned.
-  - If `dst` is a <a href="#CGS_DStr">`CGS_DStr`</a> and reallocating it fails, CGS_ALLOC_ERR is returned.
-
-
-<a id="cgs_append_read_until"></a>
-
-## `cgs_append_read_until`
-
-### Synopsis
 ```c++
 CGS_Error cgs_append_read_until(mutstr_t dst, int delim);
+```
+7.
 
+```c++
+CGS_Error cgs_read_line(mutstr_t dst);
+```
+8.
+
+```c++
+CGS_Error cgs_append_read_line(mutstr_t dst);
 ```
 
 ### Description
 
-Reads from stdin and appends to `dst`, up to and including the first occurrence of
-  `delim`. `delim` is a byte value in [0, 255], or EOF to read to the end of stdin.
-  Identical to <a href="#cgs_append_fread_until">`cgs_append_fread_until(dst, stdin, delim)`</a>.
- 
+1. Clears `dst`. Reads from `stream` into `dst`, up to and including the first occurrence of
+`delim`. `delim` is a byte value in [0, 255], or EOF to read to the end of the stream.
+2. Same as (1), but appends to `dst` without clearing it.
+3. Same as (1), but `delim` is `'\n'`.
+4. Same as (2), but `delim` is `'\n'`.
+5. Same as (1), but reads from stdin.
+6. Same as (2), but reads from stdin.
+7. Same as (3), but reads from stdin.
+8. Same as (4), but reads from stdin.
+
 ### Return
 
+- If `delim` is reached and everything fits in `dst`, `CGS_OK` is returned.
+- If the stream ends before `delim` is found, `CGS_NOT_FOUND` is returned.
+- If a fixed-capacity `dst` is too small, `CGS_DST_TOO_SMALL` is returned.
+- If reading from the stream fails, `CGS_IO_ERROR` is returned.
+- If `dst` is a <a href="#CGS_DStr">`CGS_DStr`</a> and reallocating it fails, `CGS_ALLOC_ERROR` is returned.
 
-  - If `delim` is reached and everything fits in `dst`, `CGS_OK` is returned.
-  - If stdin ends before `delim` is found, `CGS_NOT_FOUND` is returned.
-  - If a fixed-capacity `dst` is too small, `CGS_DST_TOO_SMALL` is returned.
-  - If reading from stdin fails, `CGS_IO_ERROR` is returned.
-  - If `dst` is a <a href="#CGS_DStr">`CGS_DStr`</a> and reallocating it fails, CGS_ALLOC_ERR is returned.
+<a id="cgs_writer"></a>
+## `cgs_writer`
+### Synopsis
+1.
 
+```c++
+CGS_<T>Writer cgs_writer(writer_t writer);
+```
+2.
+
+```c++
+CGS_<T>Writer cgs_writer(writer_t a, writer_t b);
+```
+
+### Description
+
+1. Creates the writer object for the type of `writer`, which can be any <a href="#writer_t">`writer_t`</a> except
+<a href="#CGS_Writer">`CGS_Writer*`</a>.
+2. Creates a <a href="#CGS_ChainWriter">`CGS_ChainWriter`</a> object that writes to both `a` and `b`.
+
+### Return
+
+The writer object for the passed type or types, returned by value. A pointer to it is a
+valid <a href="#writer_t">`writer_t`</a>.
 
 <a id="cgs_writer_ptr"></a>
-
 ## `cgs_writer_ptr`
-
 ### Synopsis
 1.
 
 ```c++
 CGS_Writer *cgs_writer_ptr(writer_t writer);
-
 ```
 2.
 
 ```c++
 CGS_Writer *cgs_writer_ptr(writer_t a, writer_t b);
-
 ```
 
 ### Description
 
 1. Converts the <a href="#writer_t">`writer_t`</a> into a <a href="#CGS_Writer">`CGS_Writer`</a>.
- 2. Combines `a` and `b` into a <a href="#CGS_ChainWriter">`CGS_ChainWriter`</a>, which writes to both.
- 
+2. Combines `a` and `b` into a <a href="#CGS_ChainWriter">`CGS_ChainWriter`</a>, which writes to both.
+
 ### Return
 
-
-  A pointer to a <a href="#CGS_Writer">`CGS_Writer`</a>. The pointer is valid until the end of the current scope.
-
+A pointer to a <a href="#CGS_Writer">`CGS_Writer`</a>. The pointer is valid until the end of the current scope.
 
 <a id="cgs_strv_arr_from"></a>
-
 ## `cgs_strv_arr_from`
-
 ### Synopsis
 1.
 
 ```c++
 CGS_StrViewArray cgs_strv_arr_from(CGS_StrView arr[N]);
-
 ```
 2.
 
 ```c++
 CGS_StrViewArray cgs_strv_arr_from(CGS_StrView *arr, unsigned int n);
-
 ```
 
 ### Description
 
 1. Constructs a <a href="#CGS_StrViewArray">`CGS_StrViewArray`</a> from `arr`, using the same length.
-  2. Constructs a <a href="#CGS_StrViewArray">`CGS_StrViewArray`</a> from `arr`, using `n` as the length.
- 
+2. Constructs a <a href="#CGS_StrViewArray">`CGS_StrViewArray`</a> from `arr`, using `n` as the length.
+
 ### Return
 
-
-  The <a href="#CGS_StrViewArray">`CGS_StrViewArray`</a>.
-
+The <a href="#CGS_StrViewArray">`CGS_StrViewArray`</a>.
 
 <a id="cgs_strv_arr"></a>
-
 ## `cgs_strv_arr`
-
 ### Synopsis
 ```c++
 CGS_StrViewArray cgs_strv_arr(...anystr_t);
-
 ```
 
 ### Description
 
 Converts each passed string into a <a href="#CGS_StrView">`CGS_StrView`</a> and collects them into an array.
- 
 ### Return
 
-
-  A <a href="#CGS_StrViewArray">`CGS_StrViewArray`</a> containing views into the passed strings.
-  The array is valid until the end of the current scope.
-
+A <a href="#CGS_StrViewArray">`CGS_StrViewArray`</a> containing views into the passed strings.
+The array is valid until the end of the current scope.
 
 <a id="cgs_strbuf_init_from_cstr"></a>
-
 ## `cgs_strbuf_init_from_cstr`
-
 ### Synopsis
 1.
 
 ```c++
 CGS_StrBuf cgs_strbuf_init_from_cstr([unsigned] char cstr[N]);
-
 ```
 2.
 
 ```c++
 CGS_StrBuf cgs_strbuf_init_from_cstr([unsigned] char *cstr, unsigned int n);
-
 ```
 3.
 
 ```c++
 CGS_StrBuf cgs_strbuf_init_from_cstr([unsigned] char *cstr);
-
 ```
 
 ### Description
 
 1. Determines the length of `cstr` using strlen. The capacity is the size of the passed array.
-  2. Same as (1), but the capacity is `n`.
-  3. Same as (1), but the capacity is the length of `cstr` + 1.
- 
+2. Same as (1), but the capacity is `n`.
+3. Same as (1), but the capacity is the length of `cstr` + 1.
+
 ### Return
 
-
-  The constructed <a href="#CGS_StrBuf">`CGS_StrBuf`</a>.
-
+The constructed <a href="#CGS_StrBuf">`CGS_StrBuf`</a>.
 
 <a id="cgs_strbuf_init_from_buf"></a>
-
 ## `cgs_strbuf_init_from_buf`
-
 ### Synopsis
 1.
 
 ```c++
 CGS_StrBuf cgs_strbuf_init_from_buf([unsigned] char buf[N]);
-
 ```
 2.
 
 ```c++
 CGS_StrBuf cgs_strbuf_init_from_buf([unsigned] char *buf, unsigned int n);
-
 ```
 
 ### Description
 
 1. Creates an empty string buffer over `buf` by setting its first byte to `'\0'`. The capacity
-     is the size of the passed array.
-  2. Same as (1), but the capacity is `n`.
- 
+is the size of the passed array.
+2. Same as (1), but the capacity is `n`.
+
 ### Return
 
-
-  The constructed <a href="#CGS_StrBuf">`CGS_StrBuf`</a>.
-
+The constructed <a href="#CGS_StrBuf">`CGS_StrBuf`</a>.
 
 <a id="cgs_mutstr_ref"></a>
-
 ## `cgs_mutstr_ref`
-
 ### Synopsis
 1.
 
 ```c++
 CGS_MutStrRef cgs_mutstr_ref(mutstr_t s);
-
 ```
 2.
 
 ```c++
 CGS_MutStrRef cgs_mutstr_ref([unsigned] char *cstr, unsigned int cap);
-
 ```
 
 ### Description
 
 1. Creates a type-erased mutable reference to `s`.
-  If `s` is a <a href="#CGS_DStr">`CGS_DStr*`</a>, the reference can reallocate it, just as if the <a href="#CGS_DStr">`CGS_DStr*`</a> were passed
-  directly.
-  2. Same as (1) for `cstr`, but the capacity is `cap`.
- 
+If `s` is a <a href="#CGS_DStr">`CGS_DStr*`</a>, the reference can reallocate it, just as if the <a href="#CGS_DStr">`CGS_DStr*`</a> were passed
+directly.
+2. Same as (1) for `cstr`, but the capacity is `cap`.
+
 ### Return
 
-
-  A <a href="#CGS_MutStrRef">`CGS_MutStrRef`</a> referring to the passed string. It is valid only as long as that string is.
-
+A <a href="#CGS_MutStrRef">`CGS_MutStrRef`</a> referring to the passed string. It is valid only as long as that string is.
 
 <a id="cgs_appender"></a>
-
 ## `cgs_appender`
-
 ### Synopsis
 ```c++
 CGS_MutStrRef cgs_appender(mutstr_t s, CGS_AppenderState *state);
-
 ```
 
 ### Description
 
 Creates an initially empty string over the unused space at the end of `s`. Writes to it go
-  directly into the buffer of `s`, but the length of `s` is only updated once you call
-  <a href="#cgs_commit_appender">`cgs_commit_appender(s, appender)`</a>. If `s` is a <a href="#CGS_DStr">`CGS_DStr*`</a>, writing to the appender can
-  reallocate it. Don't modify `s` directly between creating the appender and committing it.
- 
+directly into the buffer of `s`, but the length of `s` is only updated once you call
+<a href="#cgs_commit_appender">`cgs_commit_appender(s, appender)`</a>. If `s` is a <a href="#CGS_DStr">`CGS_DStr*`</a>, writing to the appender can
+reallocate it. Don't modify `s` directly between creating the appender and committing it.
 ### Return
 
-
-  A <a href="#CGS_MutStrRef">`CGS_MutStrRef`</a> that writes into the tail of `s`. It is valid only as long as both `s` and
-  `state` are.
-
+A <a href="#CGS_MutStrRef">`CGS_MutStrRef`</a> that writes into the tail of `s`. It is valid only as long as both `s` and
+`state` are.
 
 <a id="cgs_commit_appender"></a>
-
 ## `cgs_commit_appender`
-
 ### Synopsis
 ```c++
 CGS_Error cgs_commit_appender(mutstr_t s, CGS_MutStrRef appender);
-
 ```
 
 ### Description
 
 Updates the length of `s` to include what was written to `appender`, which must have been
-  created from `s` by calling <a href="#cgs_appender">`cgs_appender(s, &state)`</a>.
- 
+created from `s` by calling <a href="#cgs_appender">`cgs_appender(s, &state)`</a>.
 ### Return
 
-
-  `CGS_OK`.
-
+`CGS_OK`.
 
 <a id="cgs_strv"></a>
-
 ## `cgs_strv`
-
 ### Synopsis
 1.
 
 ```c++
 CGS_StrView cgs_strv(anystr_t str);
-
 ```
 2.
 
 ```c++
 CGS_StrView cgs_strv(anystr_t str, unsigned int from);
-
 ```
 3.
 
 ```c++
 CGS_StrView cgs_strv(anystr_t str, unsigned int from, unsigned int to_exclusive);
-
 ```
 
 ### Description
 
 1. Creates a view of the whole of `str`.
-  2. Same as (1), but the view starts at index `from`.
-  3. Same as (2), but the view covers the range [from, to_exclusive).
- 
+2. Same as (1), but the view starts at index `from`.
+3. Same as (2), but the view covers the range [from, to_exclusive).
+
 ### Return
 
-
-  The constructed <a href="#CGS_StrView">`CGS_StrView`</a>. It is valid only as long as the data it views.
-
+The constructed <a href="#CGS_StrView">`CGS_StrView`</a>. It is valid only as long as the data it views.
 
 <a id="cgs_zstrv"></a>
-
 ## `cgs_zstrv`
-
 ### Synopsis
 1.
 
 ```c++
 CGS_ZStrView cgs_zstrv(nulstr_t base);
-
 ```
 2.
 
 ```c++
 CGS_ZStrView cgs_zstrv(nulstr_t base, unsigned int begin);
-
 ```
 
 ### Description
 
 1. Creates a view of the whole of `base`.
-  2. Same as (1), but the view starts at index `begin`.
- 
+2. Same as (1), but the view starts at index `begin`.
+
 ### Return
 
-
-  The constructed <a href="#CGS_ZStrView">`CGS_ZStrView`</a>. It is valid only as long as the data it views.
-
+The constructed <a href="#CGS_ZStrView">`CGS_ZStrView`</a>. It is valid only as long as the data it views.
 
 <a id="cgs_dstr_init"></a>
-
 ## `cgs_dstr_init`
-
 ### Synopsis
 ```c++
 CGS_DStr cgs_dstr_init(unsigned int initial_cap = 0, CGS_Allocator *allocator = cgs_get_default_allocator());
-
 ```
 
 ### Description
 
 Creates an empty <a href="#CGS_DStr">`CGS_DStr`</a> with room for at least `initial_cap` characters. `allocator` is used
-  for its allocations.
- 
+for its allocations.
 ### Return
 
-
-  The constructed <a href="#CGS_DStr">`CGS_DStr`</a>. Release it with <a href="#cgs_dstr_deinit">`cgs_dstr_deinit(&dstr)`</a> when done.
-
+The constructed <a href="#CGS_DStr">`CGS_DStr`</a>. Release it with <a href="#cgs_dstr_deinit">`cgs_dstr_deinit(&dstr)`</a> when done.
 
 <a id="cgs_dstr_init_from"></a>
-
 ## `cgs_dstr_init_from`
-
 ### Synopsis
 ```c++
 CGS_DStr cgs_dstr_init_from(anystr_t src, CGS_Allocator *allocator = cgs_get_default_allocator());
-
 ```
 
 ### Description
 
 Creates a dynamic string holding a copy of `src`. `allocator` is used for its allocations.
- 
 ### Return
 
-
-  The constructed <a href="#CGS_DStr">`CGS_DStr`</a>. Release it with <a href="#cgs_dstr_deinit">`cgs_dstr_deinit(&dstr)`</a> when done.
-
+The constructed <a href="#CGS_DStr">`CGS_DStr`</a>. Release it with <a href="#cgs_dstr_deinit">`cgs_dstr_deinit(&dstr)`</a> when done.
 
 <a id="cgs_dstr_deinit"></a>
-
 ## `cgs_dstr_deinit`
-
 ### Synopsis
 ```c++
 void cgs_dstr_deinit(CGS_DStr *dstr);
-
 ```
 
 ### Description
 
 Releases the memory owned by `dstr` using its allocator. Any views or references into it become
-  invalid.
- 
+invalid.
 ### Return
 
-
-  none.
-
+None.
 
 <a id="cgs_dstr_shrink_to_fit"></a>
-
 ## `cgs_dstr_shrink_to_fit`
-
 ### Synopsis
 ```c++
 CGS_Error cgs_dstr_shrink_to_fit(CGS_DStr *dstr);
-
 ```
 
 ### Description
 
 Reduces the capacity of `dstr` to the minimum needed for its current contents. This may
-  reallocate, invalidating any view into it.
- 
+reallocate, invalidating any view into it.
 ### Return
 
-
-  - If reallocation fails, CGS_ALLOC_ERR is returned.
-  - Otherwise, `CGS_OK` is returned.
-
+- If reallocation fails, `CGS_ALLOC_ERROR` is returned.
+- Otherwise, `CGS_OK` is returned.
 
 <a id="cgs_dstr_ensure_cap"></a>
-
 ## `cgs_dstr_ensure_cap`
-
 ### Synopsis
 ```c++
 CGS_Error cgs_dstr_ensure_cap(CGS_DStr *dstr, unsigned int cap);
-
 ```
 
 ### Description
 
 Grows `dstr` so that its capacity is at least `cap`, leaving its contents unchanged. Does
-  nothing if the capacity is already large enough. Growing may reallocate, invalidating any
-  views into it.
- 
+nothing if the capacity is already large enough. Growing may reallocate, invalidating any
+views into it.
 ### Return
 
-
-  - If reallocation fails, CGS_ALLOC_ERR is returned.
-  - Otherwise, `CGS_OK` is returned.
-
-
-<a id="cgs_append_tostr_many"></a>
-
-## `cgs_append_tostr_many`
-
-### Synopsis
-```c++
-void cgs_append_tostr_many(writer_t dst, ...T);
-
-```
-
-### Description
-
-For each argument in order, invokes the tostr registered for its type, appending to `dst`.
-  Each argument can be of any type T that has a registered tostr.
- 
-### Return
-
-
-  none.
-
+- If reallocation fails, `CGS_ALLOC_ERROR` is returned.
+- Otherwise, `CGS_OK` is returned.
 
 <a id="cgs_tostr_many"></a>
-
-## `cgs_tostr_many`
-
+<a id="cgs_append_tostr_many"></a>
+## `cgs_tostr_many`, `cgs_append_tostr_many`
 ### Synopsis
+1.
+
 ```c++
 void cgs_tostr_many(mutstr_t dst, ...T);
+```
+2.
 
+```c++
+void cgs_append_tostr_many(writer_t dst, ...T);
 ```
 
 ### Description
 
-Clears `dst`. For each argument in order, invokes the tostr registered for its type,
-  appending to `dst`. Each argument can be of any type T that has a registered tostr.
- 
+1. Clears `dst`. For each argument in order, invokes the to_str registered for its type,
+appending to `dst`. Nothing is added between arguments. Each argument can be of any type T
+that has a registered to_str, which includes the integer types, float, double and all
+string types.
+2. Same as (1), but without clearing `dst`.
+
 ### Return
 
-
-  none.
-
+Nothing.
 
 <a id="cgs_nfmt"></a>
-
 ## `cgs_nfmt`
-
 ### Synopsis
 1.
 
 ```c++
 cgs_nfmt_t(T, fmt_char) cgs_nfmt(T num, constexpr char fmt_char);
-
 ```
 2.
 
 ```c++
 cgs_nfmt_t(F, fmt_char) cgs_nfmt(F num, constexpr char fmt_char, int precision);
-
 ```
 
 ### Description
 
 1. Wraps `num` so that its tostr formats it according to `fmt_char`. For integers, `fmt_char`
-  is one of 'd', 'x', 'X', 'o' or 'b'. For float and double, it is one of 'f', 'F', 'e', 'E',
-  'g', 'G', 'a' or 'A'.
-  2. Same as (1), but only for float and double, using `precision`.
- 
+is one of 'd', 'x', 'X', 'o' or 'b'. For float and double, it is one of 'f', 'F', 'e', 'E',
+'g', 'G', 'a' or 'A'.
+2. Same as (1), but only for float and double, using `precision`.
+
 ### Return
 
-
-  An object holding the number and, for float and double, the precision. The conversion
-  character is part of its type. It can be passed wherever a type with a tostr is accepted.
-
+An object holding the number and, for float and double, the precision. The conversion
+character is part of its type. It can be passed wherever a type with a tostr is accepted.
 
 <a id="cgs_arrfmt"></a>
-
 ## `cgs_arrfmt`
-
 ### Synopsis
 1.
 
 ```c++
 CGS_ArrayFmt cgs_arrfmt(T *array, unsigned int nb);
-
 ```
 2.
 
 ```c++
 CGS_ArrayFmt cgs_arrfmt(T *array, unsigned int nb, anystr_t open, anystr_t close, anystr_t separator, anystr_t trailing_separator = "");
-
 ```
 
 ### Description
 
 1. Wraps the first `nb` elements of `array` so that its tostr formats them using the tostr
-     of T. The output is enclosed in `"{"` and `"}"`, with `", "` between elements.
-  2. Same as (1), but uses `open`, `close` and `separator`. `trailing_separator` is written
-     after the last element, before `close`.
- 
+of T. The output is enclosed in `"{"` and `"}"`, with `", "` between elements.
+2. Same as (1), but uses `open`, `close` and `separator`. `trailing_separator` is written
+after the last element, before `close`.
+
 ### Return
 
-
-  A CGS_ArrayFmt. Neither the elements nor the strings are copied, so it is valid only as long
-  as they are. It can be passed wherever a type with a tostr is accepted.
-
+A CGS_ArrayFmt. Neither the elements nor the strings are copied, so it is valid only as long
+as they are. It can be passed wherever a type with a tostr is accepted.
 
 <a id="cgs_alignfmt"></a>
-
 ## `cgs_alignfmt`
-
 ### Synopsis
 ```c++
 CGS__AlignFmt cgs_alignfmt(T obj, align_mode, unsigned int width, char fill_char = ' ');
-
 ```
 
 ### Description
 
 Wraps `obj` so that its tostr formats it using the tostr of T, aligned within a field of
-  `width` characters and padded with `fill_char`. `align_mode` must be one of: LEFT, RIGHT or
-  CENTER.
- 
+`width` characters and padded with `fill_char`. `align_mode` must be one of: LEFT, RIGHT or
+CENTER.
 ### Return
 
-
-  An object with a registered tostr. It holds a pointer to a local copy of `obj`, so it is
-  valid only until the end of the current scope.
-
+An object with a registered tostr. It holds a pointer to a local copy of `obj`, so it is
+valid only until the end of the current scope.
 
 <a id="cgs_repeatfmt"></a>
-
 ## `cgs_repeatfmt`
-
 ### Synopsis
 ```c++
 CGS__RepeatFmt cgs_repeatfmt(T obj, unsigned int n);
-
 ```
 
 ### Description
 
 Wraps `obj` so that its tostr formats it `n` times in a row using the tostr of T.
- 
 ### Return
 
-
-  An object with a registered tostr. It holds a pointer to a local copy of `obj`, so it is
-  valid only until the end of the current scope.
-
+An object with a registered tostr. It holds a pointer to a local copy of `obj`, so it is
+valid only until the end of the current scope.
 
 <a id="cgs_tostr"></a>
-
-## `cgs_tostr`
-
+<a id="cgs_append_tostr"></a>
+<a id="cgs_appendln_tostr"></a>
+## `cgs_tostr`, `cgs_append_tostr`, `cgs_appendln_tostr`
 ### Synopsis
+1.
+
 ```c++
 CGS_Error cgs_tostr(mutstr_t dst, T src);
-
 ```
+2.
 
-### Description
-
-Clears `dst`, then invokes the tostr registered for the type of `src`, appending to `dst`.
- 
-### Return
-
-
-  The <a href="#CGS_Error">`CGS_Error`</a> returned by the tostr of `src`.
-
-
-<a id="cgs_append_tostr"></a>
-
-## `cgs_append_tostr`
-
-### Synopsis
 ```c++
 CGS_Error cgs_append_tostr(writer_t dst, T src);
-
 ```
+3.
 
-### Description
-
-Invokes the tostr registered for the type of `src`, appending to `dst`.
- 
-### Return
-
-
-  The <a href="#CGS_Error">`CGS_Error`</a> returned by the tostr of `src`.
-
-
-<a id="cgs_appendln_tostr"></a>
-
-## `cgs_appendln_tostr`
-
-### Synopsis
 ```c++
 CGS_Error cgs_appendln_tostr(writer_t dst, T src);
-
 ```
 
 ### Description
 
-Invokes the tostr registered for the type of `src`, appending to `dst`, then appends '\n'.
- 
+1. Clears `dst`, then invokes the to_str registered for the type of `src`, appending to `dst`.
+2. Same as (1), but without clearing `dst`.
+3. Same as (2), but then appends '\n'.
+
 ### Return
 
-
-  The <a href="#CGS_Error">`CGS_Error`</a> returned by the tostr of `src`.
-
+The <a href="#CGS_Error">`CGS_Error`</a> returned by the to_str of `src`. Whether errors from writing to `dst` show up
+in it depends on that to_str propagating them.
 
 <a id="cgs_has_tostr"></a>
-
 ## `cgs_has_tostr`
-
 ### Synopsis
 ```c++
 bool cgs_has_tostr(typename T);
-
 ```
 
 ### Description
 
 Checks whether a tostr is registered for the type T.
- 
 ### Return
 
-
-  true if T has a registered tostr, otherwise false.
-
+true if T has a registered tostr, otherwise false.
 
 <a id="cgs_tostr_len"></a>
-
 ## `cgs_tostr_len`
-
 ### Synopsis
 ```c++
 unsigned int cgs_tostr_len(T src);
-
 ```
 
 ### Description
 
 Invokes the tostr registered for the type of `src` to measure its output, without writing
-  it anywhere.
- 
+it anywhere.
 ### Return
 
-
-  The length that would have been written.
-
+The length that would have been written.
 

@@ -47,7 +47,7 @@
     #elif defined(unreachable)
         #define cgs_unreachable() unreachable()
     #else
-        #define cgs_unreachable() (*(volatile int *)0 = 0)
+        #define cgs_unreachable() (*(int *)0 = 0)
     #endif
 #endif
 
@@ -68,12 +68,14 @@
     #endif
 #endif
 
-#define cgs_assert(x)          \
-    do                         \
-    {                          \
-        if (!(x))              \
-            cgs_debug_break(); \
-    } while(0)
+#ifndef cgs_assert
+    #define cgs_assert(x)          \
+        do                         \
+        {                          \
+            if (!(x))              \
+                cgs_debug_break(); \
+        } while(0)
+#endif
 
 CGS_PRIVATE CGS_Allocation cgs__default_allocator_alloc(CGS_Allocator *allocator, size_t align, size_t n);
 CGS_PRIVATE void cgs__default_allocator_dealloc(CGS_Allocator *allocator, void *ptr, size_t n);
@@ -652,9 +654,7 @@ CGS_API CGS_Error cgs__dstr_prepend_strv(CGS_DStr *dstr, CGS_StrView src)
 CGS_API CGS_Error cgs__dstr_insert(CGS_DStr *dstr, CGS_StrView src, unsigned int idx)
 {
     if (idx > dstr->len)
-    {
         return (CGS_Error) {CGS_INDEX_OUT_OF_BOUNDS};
-    }
 
     CGS_StrView to_insert = src;
 
@@ -838,18 +838,27 @@ CGS_API unsigned int cgs__mutstr_ref_len(const CGS_MutStrRef str)
 CGS_API CGS_Error cgs__fmutstr_ref_insert(CGS__FixedMutStrRef dst, CGS_StrView src, unsigned int idx)
 {
     unsigned int len = *dst.len;
+    if (dst.cap == 0 && len)
+        return (CGS_Error) {CGS_DST_TOO_SMALL};
     if (idx > len)
-    {
         return (CGS_Error) {CGS_INDEX_OUT_OF_BOUNDS};
-    }
 
     unsigned int nb_chars_to_insert = cgs__uint_min(dst.cap - len - 1, src.len);
 
     // shift right
-    cgs__memmove(dst.chars + idx + nb_chars_to_insert, dst.chars + idx, len - idx);
+    cgs__memmove(dst.chars + idx + nb_chars_to_insert, dst.chars + idx, len - idx + 1);
 
-    // insert the src
-    cgs__memmove(dst.chars + idx, src.chars, nb_chars_to_insert);
+    if (cgs__is_strv_within((CGS_StrView){dst.chars, *dst.len}, src))
+    {
+        unsigned int src_idx = src.chars - dst.chars;
+        cgs__memmove(dst.chars + idx, dst.chars + src_idx, nb_chars_to_insert);
+        cgs_assert(0); // TODO
+    }
+    else
+    {
+        // insert the src
+        cgs__memmove(dst.chars + idx, src.chars, nb_chars_to_insert);
+    }
 
     len += nb_chars_to_insert;
 
@@ -994,10 +1003,8 @@ CGS_API CGS_Error cgs__mutstr_ref_putc(CGS_MutStrRef dst, char c)
 
 CGS_API CGS_Error cgs__fmutstr_ref_append(CGS__FixedMutStrRef dst, CGS_StrView src)
 {
-    if (dst.cap == 0)
-    {
+    if (dst.cap == 0 && src.len)
         return (CGS_Error) {CGS_DST_TOO_SMALL};
-    }
 
     unsigned int dst_len = *dst.len;
 
@@ -1332,90 +1339,66 @@ CGS_API CGS_Result(unsigned) cgs__starts_with_tokens(CGS_StrView src, CGS_StrVie
 {
     const char *const src_start          = src.chars;
     unsigned int end_of_last_match = 0;
-    bool prev_explicit_delim = false;
+    bool boundary = true;
 
     for (unsigned int i = 0; i < tokens.len; i++)
     {
-        // token cannot start with delim, unless it's an *explicit delim token*, which is a token
-        // of length 1 and contains one of the delims in the set. An explicit delim token matches
-        // any of the delims, even if it isn't the delim it contains, or matches the beginning or
-        // end of the string.
-        // e.g.
-        // given:
-        // str1 = "AB";
-        // str2 = "A\tB";
-        // then
-        // cgs_starts_with(str1, " \t", "A", "B"); // returns CGS_OK
-        // cgs_starts_with(str2, " \t", "A", "B"); // returns CGS_OK
-        // cgs_starts_with(str1, " \t", "A", " ", "B"); // returns CGS_NOT_FOUND
-        // cgs_starts_with(str2, " \t", "A", " ", "B"); // returns CGS_OK, even though " " is not in str2
-        cgs_assert(tokens.strs[i].len == 1 || !memchr(delim_set.chars, tokens.strs[i].chars[0], delim_set.len));
+        CGS_StrView tok = tokens.strs[i];
 
-        bool explicit_delim = tokens.strs[i].len == 1 && memchr(delim_set.chars, tokens.strs[i].chars[0], delim_set.len);
+        // a token shouldn't contains just delims
+        cgs_assert(tok.len);
+        cgs_assert(cgs_spn(tok, delim_set).len != tok.len);
+
+        bool explicit_delim = tok.len && memchr(delim_set.chars, tok.chars[0], delim_set.len);
         unsigned int before_skip_len = src.len;
 
-        src = cgs__skip_any(src, delim_set);
+        cgs__skip_any_walk(&src, delim_set);
 
-        if (explicit_delim)
+        if (!boundary && (explicit_delim && src.len == before_skip_len))
         {
-            cgs_assert(!prev_explicit_delim);
-            if (i == tokens.len - 1)
-            {
-                if (before_skip_len == src.len && src.len)
-                    return (CGS_Result(unsigned)) {.err.ec = CGS_NOT_FOUND, .val = end_of_last_match};
-
-                // the returned val should not include the trailing delims
-                src.chars -= (before_skip_len - src.len);
-                src.len += (before_skip_len - src.len);
-            }
-            else if (i == 0)
-            {
-                ; // ok regardless
-            }
-            else if (before_skip_len == src.len)
-            {
-                return (CGS_Result(unsigned)) {.err.ec = CGS_NOT_FOUND, .val = end_of_last_match};
-            }
+            return (CGS_Result(unsigned)) {.err.ec = CGS_NOT_FOUND, .val = end_of_last_match};
         }
-        else if (cgs__strv_starts_with(src, tokens.strs[i]))
+
+        cgs__advance(&tok, explicit_delim);
+
+        boundary = tok.len && memchr(delim_set.chars, tok.chars[tok.len - 1], delim_set.len);
+        tok.len -= boundary;
+
+        if (cgs__strv_starts_with(src, tok))
         {
-            src.chars += tokens.strs[i].len;
-            src.len -= tokens.strs[i].len;
+            cgs__advance(&src, tok.len);
         }
         else
         {
             return (CGS_Result(unsigned)) {.err.ec = CGS_NOT_FOUND, .val = end_of_last_match};
         }
 
-        prev_explicit_delim = explicit_delim;
+        if (boundary)
+        {
+            if (src.len != 0 && !memchr(delim_set.chars, src.chars[0], delim_set.len))
+                return (CGS_Result(unsigned)) {.err.ec = CGS_NOT_FOUND, .val = end_of_last_match};
+        }
+
         end_of_last_match = src.chars - src_start;
     }
     return (CGS_Result(unsigned)) {.err.ec = CGS_OK, .val = end_of_last_match};
 }
 
-
-// " ", "X"
-// "hello X"
-//        ^
 CGS_API CGS_Result(CGS_StrView) cgs__find_tokens(CGS_StrView src, CGS_StrView delim_set, CGS_StrViewArray tokens)
 {
     if (tokens.len == 0)
         return (CGS_Result(CGS_StrView)){.val = cgs__strv_strv3(src, 0, 0)};
 
-    bool leading_delims = tokens.strs[0].len == 1 && memchr(delim_set.chars, tokens.strs[0].chars[0], delim_set.len);
-
-    if (leading_delims)
-    {
-        if (tokens.len == 1)
-            return (CGS_Result(CGS_StrView)){.err.ec = CGS_BAD_TOKEN};
-        if (tokens.strs[1].len == 1 && memchr(delim_set.chars, tokens.strs[1].chars[0], delim_set.len))
-            return (CGS_Result(CGS_StrView)){.err.ec = CGS_BAD_TOKEN};
-    }
+    bool leading_delims = tokens.strs[0].len && memchr(delim_set.chars, tokens.strs[0].chars[0], delim_set.len);
+    bool trailing_delims = memchr(delim_set.chars, tokens.strs[0].chars[tokens.strs[0].len - 1], delim_set.len);
 
     const char *const src_begin = src.chars;
 
+    CGS_StrView first = cgs_strv(tokens.strs[0], leading_delims);
+    first.len -= trailing_delims;
+
     CGS_Result(unsigned) found;
-    while ((found = cgs__find(src, tokens.strs[leading_delims])).err.ec == CGS_OK)
+    while ((found = cgs__find(src, first)).err.ec == CGS_OK)
     {
         CGS_StrView possible_match = cgs__strv_strv2(src, found.val);
 
@@ -1439,7 +1422,7 @@ CGS_API CGS_Error cgs__dstr_replace_range(CGS_DStr *dstr, unsigned int begin, un
     if (begin > end)
         return (CGS_Error) {CGS_BAD_RANGE};
     if (cgs__is_strv_within(cgs__strv_dstr_ptr2(dstr, 0), replacement))
-        return (CGS_Error) {CGS_ALIASING_NOT_SUPPORTED};
+        return (CGS_Error) {CGS_ALIASING_ERROR};
 
     unsigned int len_to_delete = end - begin;
     if (len_to_delete > replacement.len)
@@ -1507,7 +1490,7 @@ CGS_Error cgs__fmutstr_ref_replace_range(CGS__FixedMutStrRef str, unsigned int b
     if (begin >= end || end > *str.len)
         return (CGS_Error) {CGS_BAD_RANGE};
     if (cgs__is_strv_within(cgs__strv_fmutstr_ref2(str, 0), replacement))
-        return (CGS_Error) {CGS_ALIASING_NOT_SUPPORTED};
+        return (CGS_Error) {CGS_ALIASING_ERROR};
 
     CGS_Error err = (*str.len - (end - begin) + replacement.len) >= str.cap ? (CGS_Error) {CGS_DST_TOO_SMALL} : (CGS_Error) {CGS_OK};
     cgs__fmutstr_ref_replace_range_unsafe(str, begin, end, replacement);
@@ -1535,7 +1518,7 @@ CGS_API CGS_Result(unsigned) cgs__fmutstr_ref_replace(CGS__FixedMutStrRef str, C
     CGS_StrView as_strv = cgs__strv_fmutstr_ref2(str, 0);
     if (cgs__is_strv_within(as_strv, target) || cgs__is_strv_within(as_strv, replacement))
     {
-        return (CGS_Result(unsigned)) {.val = 0, .err = {CGS_ALIASING_NOT_SUPPORTED}};
+        return (CGS_Result(unsigned)) {.val = 0, .err = {CGS_ALIASING_ERROR}};
     }
 
     CGS_Error err     = {CGS_OK};
@@ -1655,7 +1638,7 @@ CGS_API CGS_Result(unsigned) cgs__dstr_replace(CGS_DStr *dstr, CGS_StrView targe
     CGS_StrView as_strv = cgs__strv_dstr_ptr2(dstr, 0);
     if (cgs__is_strv_within(as_strv, target) || cgs__is_strv_within(as_strv, replacement))
     {
-        return (CGS_Result(unsigned)) {.val = 0, .err = {CGS_ALIASING_NOT_SUPPORTED}};
+        return (CGS_Result(unsigned)) {.val = 0, .err = {CGS_ALIASING_ERROR}};
     }
 
     CGS_Error err     = {CGS_OK};
