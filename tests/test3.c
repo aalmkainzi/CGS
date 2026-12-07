@@ -10,20 +10,21 @@
 #include <limits.h>
 
 
-static bool cb_toupper(char *c, void *arg) {
-    (void)arg;
-    if (*c >= 'a' && *c <= 'z') *c -= 32;
-    return true;
-}
+void test_tostr() {
+    
+    static bool cb_toupper(char *c, void *arg) {
+        (void)arg;
+        if (*c >= 'a' && *c <= 'z') *c -= 32;
+        return true;
+    }
+    
+    static bool cb_exit_on_bang(char *c, void *arg) {
+        int *count = (int*)arg;
+        if (*c == '!') return false;
+        (*count)++;
+        return true;
+    }
 
-static bool cb_exit_on_bang(char *c, void *arg) {
-    int *count = (int*)arg;
-    if (*c == '!') return false;
-    (*count)++;
-    return true;
-}
-
-void test_tostr_edge_cases() {
     TEST("cgs_tostr_len: scalar types");;;
     {
         // Integers
@@ -60,52 +61,6 @@ void test_tostr_edge_cases() {
         int arr[] = {1, 2, 3};
         
         ASSERT_EQ(cgs_tostr_len(cgs_arrfmt(arr, 3)), strlen("{1, 2, 3}"));
-    }
-    
-    TEST("cgs_map_chars: successful full iteration");;;
-    {
-        char buf[] = "hello";
-        CGS_Error err = cgs_map_chars(buf, cb_toupper, NULL);
-        
-        ASSERT_EQ(err.ec, 0); // Success
-        ASSERT_TRUE(cgs_equal(buf, "HELLO"));
-    }
-    
-    TEST("cgs_map_chars: early exit with CGS_CALLBACK_EXIT");;;
-    {
-        char buf[] = "abc!def";
-        int processed_count = 0;
-        
-        CGS_Error err = cgs_map_chars(buf, cb_exit_on_bang, &processed_count);
-        
-        // Verify early exit error code
-        ASSERT_EQ(err.ec, CGS_CALLBACK_EXIT);
-        // Verify we stopped at '!'
-        ASSERT_EQ(processed_count, 3); 
-    }
-    
-    TEST("cgs_map_chars: edge cases (empty strings)");;;
-    {
-        char buf[] = "";
-        int processed_count = 0;
-        
-        CGS_Error err = cgs_map_chars(buf, cb_exit_on_bang, &processed_count);
-        
-        ASSERT_EQ(err.ec, 0);
-        ASSERT_EQ(processed_count, 0);
-    }
-    
-    TEST("cgs_map_chars: with CGS_DStr* and pointer types");;;
-    {
-        CGS_DStr ds = cgs_dstr_init_from("123!456");
-        int count = 0;
-        
-        CGS_Error err = cgs_map_chars(&ds, cb_exit_on_bang, &count);
-        
-        ASSERT_EQ(err.ec, CGS_CALLBACK_EXIT);
-        ASSERT_EQ(count, 3);
-        
-        cgs_dstr_deinit(&ds);
     }
     
     TEST("cgs_tostr_len: large values");;;
@@ -544,11 +499,60 @@ void test_tostr_edge_cases() {
     }
 }
 
+void test_map_chars()
+{
+    TEST("cgs_map_chars: successful full iteration");;;
+    {
+        char buf[] = "hello";
+        CGS_Error err = cgs_map_chars(buf, cb_toupper, NULL);
+        
+        ASSERT_EQ(err.ec, 0); // Success
+        ASSERT_TRUE(cgs_equal(buf, "HELLO"));
+    }
+    
+    TEST("cgs_map_chars: early exit with CGS_CALLBACK_EXIT");;;
+    {
+        char buf[] = "abc!def";
+        int processed_count = 0;
+        
+        CGS_Error err = cgs_map_chars(buf, cb_exit_on_bang, &processed_count);
+        
+        // Verify early exit error code
+        ASSERT_EQ(err.ec, CGS_CALLBACK_EXIT);
+        // Verify we stopped at '!'
+        ASSERT_EQ(processed_count, 3); 
+    }
+    
+    TEST("cgs_map_chars: edge cases (empty strings)");;;
+    {
+        char buf[] = "";
+        int processed_count = 0;
+        
+        CGS_Error err = cgs_map_chars(buf, cb_exit_on_bang, &processed_count);
+        
+        ASSERT_EQ(err.ec, 0);
+        ASSERT_EQ(processed_count, 0);
+    }
+    
+    TEST("cgs_map_chars: with CGS_DStr* and pointer types");;;
+    {
+        CGS_DStr ds = cgs_dstr_init_from("123!456");
+        int count = 0;
+        
+        CGS_Error err = cgs_map_chars(&ds, cb_exit_on_bang, &count);
+        
+        ASSERT_EQ(err.ec, CGS_CALLBACK_EXIT);
+        ASSERT_EQ(count, 3);
+        
+        cgs_dstr_deinit(&ds);
+    }
+}
+
 // ============================================================================
 // Stress Tests
 // ============================================================================
 
-void test_stress_cases() {
+void test_stress() {
     TEST("cgs_replace: fixed buffer overflow check");;;
     {
         char buf[10] = "apple"; // capacity 10
@@ -1931,91 +1935,3 @@ void test_fmt_spec(void)
     }
 }
 
-// ============================================================================
-// Main
-// ============================================================================
-
-void test_str_len_edge_cases();
-void test_str_cap_edge_cases();
-void test_str_equal_edge_cases();
-void test_str_find_edge_cases();
-void test_str_count_edge_cases();
-void test_str_clear_edge_cases();
-void test_str_starts_ends_with_edge_cases();
-void test_str_case_edge_cases();
-void test_str_copy_edge_cases();
-void test_str_putc_edge_cases();
-void test_str_append_edge_cases();
-void test_str_del_edge_cases();
-void test_str_replace_edge_cases();
-void test_str_replace_first_edge_cases();
-void test_str_replace_range_edge_cases();
-void test_str_split_edge_cases();
-void test_str_insert_prepend_edge_cases();
-void test_dstring_edge_cases();
-void test_string_buffer_edge_cases();
-void test_strv_edge_cases();
-void test_file_io_edge_cases();
-void test_appender_edge_cases();
-void test_str_join_edge_cases();
-void test_spn_cspn_tok();
-void test_zstrv();
-void test_chain_writer();
-void test_custom_writer();
-void test_starts_with_tokens();
-void test_find_tokens();
-void test_split_foreach();
-
-int test_count;
-int passed_count;
-
-int main() {
-    printf("========================================\n");
-    printf("String Library Edge Case Test Suite\n");
-    printf("========================================\n\n");
-    
-    test_str_len_edge_cases();
-    test_str_cap_edge_cases();
-    test_str_equal_edge_cases();
-    test_str_find_edge_cases();
-    test_str_count_edge_cases();
-    test_str_clear_edge_cases();
-    test_str_starts_ends_with_edge_cases();
-    test_str_case_edge_cases();
-    test_str_copy_edge_cases();
-    test_str_putc_edge_cases();
-    test_str_append_edge_cases();
-    test_str_del_edge_cases();
-    test_str_replace_edge_cases();
-    test_str_replace_first_edge_cases();
-    test_str_replace_range_edge_cases();
-    test_str_split_edge_cases();
-    test_str_insert_prepend_edge_cases();
-    test_dstring_edge_cases();
-    test_string_buffer_edge_cases();
-    test_strv_edge_cases();
-    test_file_io_edge_cases();
-    test_appender_edge_cases();
-    test_str_join_edge_cases();
-    test_tostr_edge_cases();
-    test_stress_cases();
-    test_special_characters();
-    test_replace_all();
-    test_alignfmt();
-    test_writer_counter();
-    test_spn_cspn_tok();
-    test_repeatfmt();
-    test_fmt_spec();
-    test_zstrv();
-    test_chain_writer();
-    test_custom_writer();
-    test_starts_with_tokens();
-    test_find_tokens();
-    test_split_foreach();
-
-    printf("\n========================================\n");
-    printf("Test Results: %d/%d passed\n", passed_count, test_count);
-    printf("========================================\n");
-        
-    return (passed_count == test_count) ? 0 : 1;
-}

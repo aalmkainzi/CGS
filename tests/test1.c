@@ -8,7 +8,7 @@
 // Edge Case Tests for cgs_len
 // ============================================================================
 
-void test_str_len_edge_cases() {
+void test_len() {
     TEST("cgs_len: empty string");;;
     {
         char buf[] = "";
@@ -44,7 +44,7 @@ void test_str_len_edge_cases() {
 // Edge Case Tests for cgs_cap
 // ============================================================================
 
-void test_str_cap_edge_cases() {
+void test_cap() {
     TEST("cgs_cap: raw char array");;;
     {
         char buf[100];
@@ -64,7 +64,7 @@ void test_str_cap_edge_cases() {
 // Edge Case Tests for cgs_equal
 // ============================================================================
 
-void test_str_equal_edge_cases() {
+void test_equal() {
     TEST("cgs_equal: both empty");;;
     {
         char a[] = "";
@@ -128,7 +128,7 @@ void test_str_equal_edge_cases() {
 // Edge Case Tests for cgs_find
 // ============================================================================
 
-void test_str_find_edge_cases() {
+void test_find() {
     // unit tests for a C string library
     TEST("cgs_find: basic match");;;
     {
@@ -546,7 +546,7 @@ void test_str_find_edge_cases() {
     }
 }
 
-void test_spn_cspn_tok()
+void test_spn()
 {
     /* ════════════════════════════════════════════════════════════
      * cgs_spn — first chunk made up ONLY of chars in charset
@@ -762,7 +762,7 @@ void test_spn_cspn_tok()
 // Edge Case Tests for cgs_count
 // ============================================================================
 
-void test_str_count_edge_cases() {
+void test_count() {
     TEST("cgs_count: basic count");;;
     {
         unsigned int n = cgs_count("banana", "a");
@@ -865,7 +865,7 @@ void test_str_count_edge_cases() {
 // Edge Case Tests for cgs_clear
 // ============================================================================
 
-void test_str_clear_edge_cases() {
+void test_clear() {
     TEST("cgs_clear: already empty CGS_DStr");;;
     {
         CGS_DStr dstr = cgs_dstr_init(10);
@@ -908,7 +908,7 @@ void test_str_clear_edge_cases() {
 // Edge Case Tests for cgs_starts_with / cgs_ends_with
 // ============================================================================
 
-void test_str_starts_ends_with_edge_cases() {
+void test_starts_with_ends_with() {
     TEST("cgs_starts_with: empty prefix");;;
     {
         char hay[] = "test";
@@ -998,7 +998,7 @@ void test_str_starts_ends_with_edge_cases() {
 // Edge Case Tests for cgs_tolower / cgs_toupper
 // ============================================================================
 
-void test_str_case_edge_cases() {
+void test_upper_lower_case() {
     TEST("cgs_tolower: empty string");;;
     {
         CGS_DStr dstr = cgs_dstr_init_from("");
@@ -1050,7 +1050,7 @@ void test_str_case_edge_cases() {
 // Edge Case Tests for cgs_copy
 // ============================================================================
 
-void test_str_copy_edge_cases() {
+void test_copy() {
     TEST("cgs_copy: empty to empty");;;
     {
         char dst[10] = "";
@@ -1120,7 +1120,7 @@ void test_str_copy_edge_cases() {
 // Edge Case Tests for cgs_putc
 // ============================================================================
 
-void test_str_putc_edge_cases() {
+void test_putc() {
     TEST("cgs_putc: to empty CGS_DStr");;;
     {
         CGS_DStr dstr = cgs_dstr_init(0);
@@ -2011,75 +2011,65 @@ void test_str_putc_edge_cases() {
     }
 }
 
-/* ── ASSUMPTIONS (adjust if the real API differs) ─────────────────
- * 1. CGS_Writer holds a write callback; here it's spelled
- *      CGS_Error (*write)(CGS_Writer *self, CGS_StrView data)
- *    and is set via a designated initializer on .base.
- * 2. Because CGS_CustomWriter has CGS_Writer as its FIRST member, a
- *    custom writer recovers its ctx by casting self back:
- *      CGS_CustomWriter *cw = (CGS_CustomWriter *)self;
- * 3. writer_t args take a pointer: &chain, &custom, &dstr, &counter.
- * ---------------------------------------------------------------- */
-
 /* ── a custom writer that counts bytes and records the last chunk ── */
-
-typedef struct CountCtx
-{
-    unsigned int total;
-    unsigned int calls;
-    char         last[64];
-} CountCtx;
-
-static CGS_Error count_write(CGS_Writer *self, CGS_StrView data)
-{
-    CGS_CustomWriter *cw  = (CGS_CustomWriter *)self;
-    CountCtx         *ctx = cw->ctx;
-
-    ctx->total += data.len;
-    ctx->calls += 1;
-
-    unsigned int n = data.len < sizeof(ctx->last) - 1 ? data.len : sizeof(ctx->last) - 1;
-    memcpy(ctx->last, data.chars, n);
-    ctx->last[n] = '\0';
-
-    return (CGS_Error){CGS_OK};
-}
-
-/* ── a custom writer that uppercases into a fixed buffer ────────── */
-
-typedef struct UpperCtx
-{
-    char         buf[128];
-    unsigned int len;
-} UpperCtx;
-
-static CGS_Error upper_write(CGS_Writer *self, CGS_StrView data)
-{
-    CGS_CustomWriter *cw  = (CGS_CustomWriter *)self;
-    UpperCtx         *ctx = cw->ctx;
-
-    for (unsigned int i = 0; i < data.len; i++)
-    {
-        if (ctx->len + 1 >= sizeof(ctx->buf))
-            return (CGS_Error){CGS_DST_TOO_SMALL};
-        char c = data.chars[i];
-        ctx->buf[ctx->len++] = (c >= 'a' && c <= 'z') ? (char)(c - 'a' + 'A') : c;
-    }
-    ctx->buf[ctx->len] = '\0';
-    return (CGS_Error){CGS_OK};
-}
-
-/* ── a custom writer that always fails ──────────────────────────── */
-
-static CGS_Error failing_write(CGS_Writer *self, CGS_StrView data)
-{
-    (void)self; (void)data;
-    return (CGS_Error){CGS_IO_ERROR};
-}
-
 
 void test_custom_writer(void)
 {
+    
+    typedef struct CountCtx
+    {
+        unsigned int total;
+        unsigned int calls;
+        char         last[64];
+    } CountCtx;
+    
+    static CGS_Error count_write(CGS_Writer *self, CGS_StrView data)
+    {
+        CGS_CustomWriter *cw  = (CGS_CustomWriter *)self;
+        CountCtx         *ctx = cw->ctx;
+        
+        ctx->total += data.len;
+        ctx->calls += 1;
+        
+        unsigned int n = data.len < sizeof(ctx->last) - 1 ? data.len : sizeof(ctx->last) - 1;
+        memcpy(ctx->last, data.chars, n);
+        ctx->last[n] = '\0';
+        
+        return (CGS_Error){CGS_OK};
+    }
+    
+    /* ── a custom writer that uppercases into a fixed buffer ────────── */
+    
+    typedef struct UpperCtx
+    {
+        char         buf[128];
+        unsigned int len;
+    } UpperCtx;
+    
+    static CGS_Error upper_write(CGS_Writer *self, CGS_StrView data)
+    {
+        CGS_CustomWriter *cw  = (CGS_CustomWriter *)self;
+        UpperCtx         *ctx = cw->ctx;
+        
+        for (unsigned int i = 0; i < data.len; i++)
+        {
+            if (ctx->len + 1 >= sizeof(ctx->buf))
+                return (CGS_Error){CGS_DST_TOO_SMALL};
+            char c = data.chars[i];
+            ctx->buf[ctx->len++] = (c >= 'a' && c <= 'z') ? (char)(c - 'a' + 'A') : c;
+        }
+        ctx->buf[ctx->len] = '\0';
+        return (CGS_Error){CGS_OK};
+    }
+    
+    /* ── a custom writer that always fails ──────────────────────────── */
+    
+    static CGS_Error failing_write(CGS_Writer *self, CGS_StrView data)
+    {
+        (void)self; (void)data;
+        return (CGS_Error){CGS_IO_ERROR};
+    }
+    
     /* ════════════════════════════════════════════════════════════
      * CGS_CustomWriter
      * ════════════════════════════════════════════════════════════ */

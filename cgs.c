@@ -74,7 +74,7 @@
         {                          \
             if (!(x))              \
                 cgs_debug_break(); \
-        } while(0)
+        } while (0)
 #endif
 
 CGS_PRIVATE CGS_Allocation cgs__default_allocator_alloc(CGS_Allocator *allocator, size_t align, size_t n);
@@ -656,34 +656,21 @@ CGS_API CGS_Error cgs__dstr_insert(CGS_DStr *dstr, CGS_StrView src, unsigned int
     if (idx > dstr->len)
         return (CGS_Error) {CGS_INDEX_OUT_OF_BOUNDS};
 
-    CGS_StrView to_insert = src;
+    CGS_Error err;
 
-    if (cgs__is_strv_within(cgs__strv_dstr_ptr2(dstr, 0), src))
+    if (cgs__is_strv_within(cgs__strv_dstr_ptr1(dstr), src))
     {
-        unsigned int begin_idx = (unsigned int)(src.chars - dstr->chars);
-        CGS_Error err          = cgs__dstr_maybe_grow(dstr, src.len);
-        if (err.ec != CGS_OK)
-            return err;
-
-        to_insert = (CGS_StrView) {
-            .len   = src.len,
-            .chars = dstr->chars + begin_idx,
-        };
+        unsigned int src_idx = src.chars - dstr->chars;
+        err                  = cgs__dstr_ensure_cap(dstr, dstr->len + src.len + 1);
+        src.chars            = dstr->chars + src_idx;
     }
     else
-    {
-        CGS_Error err = cgs__dstr_maybe_grow(dstr, to_insert.len);
-        if (err.ec != CGS_OK)
-            return err;
-    }
+        err = cgs__dstr_ensure_cap(dstr, dstr->len + src.len + 1);
 
-    cgs__memmove(dstr->chars + idx + to_insert.len, dstr->chars + idx, dstr->len - idx);
-    cgs__memmove(dstr->chars + idx, to_insert.chars, to_insert.len);
+    if (err.ec != CGS_OK)
+        return err;
 
-    dstr->len += to_insert.len;
-    dstr->chars[dstr->len] = '\0';
-
-    return (CGS_Error) {CGS_OK};
+    return cgs__fmutstr_ref_insert(cgs__dstr_ptr_as_fmutstr_ref(dstr), src, idx);
 }
 
 CGS_API CGS_Error cgs__dstr_ensure_cap(CGS_DStr *dstr, unsigned int at_least)
@@ -701,6 +688,9 @@ CGS_API CGS_Error cgs__dstr_ensure_cap(CGS_DStr *dstr, unsigned int at_least)
             dstr->chars = save;
             return (CGS_Error) {CGS_ALLOC_ERROR};
         }
+
+        dstr->chars[dstr->len] = 0; // in case this is the first allocation.
+
         if (dstr->cap < at_least)
         {
             return (CGS_Error) {CGS_ALLOC_ERROR};
@@ -838,21 +828,31 @@ CGS_API unsigned int cgs__mutstr_ref_len(const CGS_MutStrRef str)
 CGS_API CGS_Error cgs__fmutstr_ref_insert(CGS__FixedMutStrRef dst, CGS_StrView src, unsigned int idx)
 {
     unsigned int len = *dst.len;
-    if (dst.cap == 0 && len)
-        return (CGS_Error) {CGS_DST_TOO_SMALL};
     if (idx > len)
         return (CGS_Error) {CGS_INDEX_OUT_OF_BOUNDS};
+    if (dst.cap - 1 == len)
+    {
+        if (src.len)
+            return (CGS_Error) {CGS_DST_TOO_SMALL};
+        else
+            return (CGS_Error) {CGS_OK};
+    }
 
     unsigned int nb_chars_to_insert = cgs__uint_min(dst.cap - len - 1, src.len);
 
     // shift right
     cgs__memmove(dst.chars + idx + nb_chars_to_insert, dst.chars + idx, len - idx + 1);
 
-    if (cgs__is_strv_within((CGS_StrView){dst.chars, *dst.len}, src))
+    if (cgs__is_strv_within((CGS_StrView) {dst.chars, *dst.len}, src))
     {
         unsigned int src_idx = src.chars - dst.chars;
-        cgs__memmove(dst.chars + idx, dst.chars + src_idx, nb_chars_to_insert);
-        cgs_assert(0); // TODO
+
+        // calcualte how many bytes of src did not shift
+        unsigned int still = idx > src_idx ? cgs__uint_min(idx - src_idx, nb_chars_to_insert) : 0;
+
+        // insert the src
+        cgs__memmove(dst.chars + idx, dst.chars + src_idx, still);
+        cgs__memmove(dst.chars + idx + still, dst.chars + src_idx + nb_chars_to_insert + still, nb_chars_to_insert - still);
     }
     else
     {
@@ -1330,72 +1330,136 @@ CGS_API void cgs__advance(CGS_StrView *v, unsigned int by)
 CGS_PRIVATE CGS_Result(unsigned) cgs__cspn_result(CGS_StrView src, CGS_StrView charset)
 {
     CGS_StrView sv = cgs__strv_cspn(src, charset);
-    return sv.len == src.len ?
-        (CGS_Result(unsigned)){.err.ec = CGS_NOT_FOUND} :
-        (CGS_Result(unsigned)){.val = sv.chars - src.chars};
+    return sv.len == src.len ? (CGS_Result(unsigned)) {.err.ec = CGS_NOT_FOUND} : (CGS_Result(unsigned)) {.val = sv.chars - src.chars};
+}
+
+CGS_PRIVATE CGS_StrView cgs__spn_r(CGS_StrView src, CGS_StrView charset)
+{
+    unsigned int len = 0;
+    for (ptrdiff_t i = (ptrdiff_t)src.len - 1; i != -1; i--)
+    {
+        if (memchr(charset.chars, src.chars[i], charset.len))
+            len += 1;
+        else
+            break;
+    }
+
+    return (CGS_StrView) {.chars = src.chars + src.len - len, .len = len};
 }
 
 CGS_API CGS_Result(unsigned) cgs__starts_with_tokens(CGS_StrView src, CGS_StrView delim_set, CGS_StrViewArray tokens)
 {
-    const char *const src_start          = src.chars;
+    const char * const src_start   = src.chars;
     unsigned int end_of_last_match = 0;
-    bool boundary = true;
+    bool boundary                  = true;
+
+    CGS_Error err = {CGS_OK};
 
     for (unsigned int i = 0; i < tokens.len; i++)
     {
         CGS_StrView tok = tokens.strs[i];
-
-        // a token shouldn't contains just delims
         cgs_assert(tok.len);
-        cgs_assert(cgs_spn(tok, delim_set).len != tok.len);
 
-        bool explicit_delim = tok.len && memchr(delim_set.chars, tok.chars[0], delim_set.len);
-        unsigned int before_skip_len = src.len;
+        unsigned int leading_delims = cgs_spn(tok, delim_set).len;
 
+        unsigned int before_skip = src.len;
         cgs__skip_any_walk(&src, delim_set);
 
-        if (!boundary && (explicit_delim && src.len == before_skip_len))
+        if (leading_delims == tok.len)
         {
-            return (CGS_Result(unsigned)) {.err.ec = CGS_NOT_FOUND, .val = end_of_last_match};
-        }
-
-        cgs__advance(&tok, explicit_delim);
-
-        boundary = tok.len && memchr(delim_set.chars, tok.chars[tok.len - 1], delim_set.len);
-        tok.len -= boundary;
-
-        if (cgs__strv_starts_with(src, tok))
-        {
-            cgs__advance(&src, tok.len);
+            // expected token is made up delims only
+            if (!boundary && before_skip == src.len && src.len)
+            {
+                err.ec = CGS_NOT_FOUND;
+                break;
+            }
+            boundary = true;
         }
         else
         {
-            return (CGS_Result(unsigned)) {.err.ec = CGS_NOT_FOUND, .val = end_of_last_match};
-        }
+            if (leading_delims && !boundary && before_skip == src.len && src.len)
+            {
+                err.ec = CGS_NOT_FOUND;
+                break;
+            }
 
-        if (boundary)
-        {
-            if (src.len != 0 && !memchr(delim_set.chars, src.chars[0], delim_set.len))
-                return (CGS_Result(unsigned)) {.err.ec = CGS_NOT_FOUND, .val = end_of_last_match};
-        }
+            cgs__advance(&tok, leading_delims);
+            unsigned int trailing_delims = cgs__spn_r(tok, delim_set).len;
+            tok.len -= trailing_delims;
+            if (!cgs__strv_starts_with(src, tok))
+            {
+                err.ec = CGS_NOT_FOUND;
+                break;
+            }
 
-        end_of_last_match = src.chars - src_start;
+            cgs__advance(&src, tok.len);
+            const char * const after_tok = src.chars;
+
+            boundary = trailing_delims;
+
+            if (boundary)
+            {
+                if (src.len && !memchr(delim_set.chars, src.chars[0], delim_set.len))
+                {
+                    err.ec = CGS_NOT_FOUND;
+                    break;
+                }
+
+                before_skip = src.len;
+                cgs__skip_any_walk(&src, delim_set);
+                if (before_skip == src.len && src.len)
+                {
+                    err.ec = CGS_NOT_FOUND;
+                    break;
+                }
+            }
+
+            end_of_last_match = after_tok - src_start;
+        }
     }
-    return (CGS_Result(unsigned)) {.err.ec = CGS_OK, .val = end_of_last_match};
+    return (CGS_Result(unsigned)) {.err = err, .val = end_of_last_match};
+}
+
+CGS_PRIVATE bool cgs__delim_token(CGS_StrView token, CGS_StrView delim_set)
+{
+    if (cgs__strv_spn(token, delim_set).len == token.len)
+        return true;
+    return false;
 }
 
 CGS_API CGS_Result(CGS_StrView) cgs__find_tokens(CGS_StrView src, CGS_StrView delim_set, CGS_StrViewArray tokens)
 {
     if (tokens.len == 0)
-        return (CGS_Result(CGS_StrView)){.val = cgs__strv_strv3(src, 0, 0)};
+        return (CGS_Result(CGS_StrView)) {.val = cgs__strv_strv3(src, 0, 0)};
 
-    bool leading_delims = tokens.strs[0].len && memchr(delim_set.chars, tokens.strs[0].chars[0], delim_set.len);
-    bool trailing_delims = memchr(delim_set.chars, tokens.strs[0].chars[tokens.strs[0].len - 1], delim_set.len);
+    const char * const src_begin = src.chars;
 
-    const char *const src_begin = src.chars;
+    CGS_StrView first = tokens.strs[0];
 
-    CGS_StrView first = cgs_strv(tokens.strs[0], leading_delims);
-    first.len -= trailing_delims;
+    bool need_delim = false;
+    if (cgs__delim_token(first, delim_set))
+    {
+        need_delim = true;
+
+        for (unsigned int i = 1; i < tokens.len; i++)
+        {
+            first = tokens.strs[i];
+            if (!cgs__delim_token(first, delim_set))
+                goto first_found;
+        }
+
+        // every single token is a delim only token... just return CGS_OK at start of src
+        return (CGS_Result(CGS_StrView)) {.val = cgs__strv_strv3(src, 0, 0)};
+    }
+
+first_found:;
+
+    unsigned int leading_delims = cgs__strv_spn(first, delim_set).len;
+
+    need_delim |= !!leading_delims;
+
+    cgs__advance(&first, leading_delims);
+    first.len -= cgs__spn_r(first, delim_set).len;
 
     CGS_Result(unsigned) found;
     while ((found = cgs__find(src, first)).err.ec == CGS_OK)
@@ -1405,14 +1469,15 @@ CGS_API CGS_Result(CGS_StrView) cgs__find_tokens(CGS_StrView src, CGS_StrView de
         CGS_Result(unsigned) starts_with_toks = cgs__starts_with_tokens(possible_match, delim_set, tokens);
         if (starts_with_toks.err.ec == CGS_OK)
         {
-            if (!leading_delims || possible_match.chars == src_begin || memchr(delim_set.chars, possible_match.chars[-1], delim_set.len))
+            if (!need_delim || possible_match.chars == src_begin || memchr(delim_set.chars, possible_match.chars[-1], delim_set.len))
             {
-                return (CGS_Result(CGS_StrView)){.val = cgs__strv_strv3(possible_match, 0, starts_with_toks.val)};
+                return (CGS_Result(CGS_StrView)) {.val = cgs__strv_strv3(possible_match, 0, starts_with_toks.val)};
             }
         }
-        cgs_advance(&src, 1);
+
+        cgs__advance(&src, 1);
     }
-    return (CGS_Result(CGS_StrView)){.err.ec = CGS_NOT_FOUND};
+    return (CGS_Result(CGS_StrView)) {.err.ec = CGS_NOT_FOUND};
 }
 
 CGS_API CGS_Error cgs__dstr_replace_range(CGS_DStr *dstr, unsigned int begin, unsigned int end, CGS_StrView replacement)
@@ -1830,7 +1895,7 @@ CGS_API unsigned int cgs__count(CGS_StrView hay, CGS_StrView needle)
     if (needle.len == 0)
         return hay.len + 1;
 
-    unsigned int count    = 0;
+    unsigned int count         = 0;
     CGS_Result(unsigned) found = cgs__find(hay, needle);
     while (found.err.ec == CGS_OK)
     {
@@ -2217,6 +2282,7 @@ CGS_API CGS_StrView cgs__strv_cstr2(const char *str, unsigned int begin)
 #ifndef CGS_NDEBUG
     if (begin > len)
     {
+        cgs_debug_break();
         return (CGS_StrView) {
             .len   = 0,
             .chars = NULL,
@@ -2237,13 +2303,16 @@ CGS_API CGS_StrView cgs__strv_ucstr2(const unsigned char *str, unsigned int begi
 
 CGS_API CGS_StrView cgs__strv_dstr_ptr2(const CGS_DStr *str, unsigned int begin)
 {
+#ifndef CGS_NDEBUG
     if (begin > str->len)
     {
+        cgs_debug_break();
         return (CGS_StrView) {
             .len   = 0,
             .chars = NULL,
         };
     }
+#endif
 
     return (CGS_StrView) {
         .len   = str->len - begin,
@@ -2261,6 +2330,7 @@ CGS_API CGS_StrView cgs__strv_strv2(CGS_StrView str, unsigned int begin)
 #ifndef CGS_NDEBUG
     if (begin > str.len)
     {
+        cgs_debug_break();
         return (CGS_StrView) {
             .len   = 0,
             .chars = NULL,
@@ -2285,7 +2355,11 @@ CGS_API CGS_StrView cgs__strv_strbuf_ptr2(const CGS_StrBuf *str, unsigned int be
 #ifndef CGS_NDEBUG
     if (begin > str->len)
     {
-        return (CGS_StrView) {.len = 0, .chars = NULL};
+        cgs_debug_break();
+        return (CGS_StrView) {
+            .len   = 0,
+            .chars = NULL,
+        };
     }
 #endif
 
@@ -2322,6 +2396,7 @@ CGS_PRIVATE CGS_StrView cgs__strv_fmutstr_ref2(const CGS__FixedMutStrRef str, un
 #ifndef CGS_NDEBUG
     if (begin > len)
     {
+        cgs_debug_break();
         return (CGS_StrView) {
             .len   = 0,
             .chars = NULL,
@@ -2342,6 +2417,7 @@ CGS_PRIVATE CGS_StrView cgs__strv_fmutstr_ref3(const CGS__FixedMutStrRef str, un
 #ifndef CGS_NDEBUG
     if (begin > len || end > len || begin > end)
     {
+        cgs_debug_break();
         return (CGS_StrView) {
             .len   = 0,
             .chars = NULL,
@@ -2358,7 +2434,6 @@ CGS_PRIVATE CGS_StrView cgs__strv_fmutstr_ref3(const CGS__FixedMutStrRef str, un
 CGS_API CGS_StrView cgs__strv_cstr3(const char *str, unsigned int begin, unsigned int end)
 {
 #ifndef CGS_NDEBUG
-
     const char *found_nul = memchr(str + begin, 0, end - begin);
     if (found_nul)
     {
@@ -2386,6 +2461,7 @@ CGS_API CGS_StrView cgs__strv_dstr_ptr3(const CGS_DStr *str, unsigned int begin,
 #ifndef CGS_NDEBUG
     if (begin > str->len || end > str->len || begin > end)
     {
+        cgs_debug_break();
         return (CGS_StrView) {
             .len   = 0,
             .chars = NULL,
@@ -2401,6 +2477,7 @@ CGS_API CGS_StrView cgs__strv_strbuf_ptr3(const CGS_StrBuf *str, unsigned int be
 #ifndef CGS_NDEBUG
     if (begin > str->len || end > str->len || begin > end)
     {
+        cgs_debug_break();
         return (CGS_StrView) {
             .len   = 0,
             .chars = NULL,
@@ -2433,13 +2510,16 @@ CGS_API CGS_StrView cgs__strv_dstr3(CGS_DStr str, unsigned int begin, unsigned i
 
 CGS_API CGS_StrView cgs__strv_strv3(CGS_StrView str, unsigned int begin, unsigned int end)
 {
+#ifndef CGS_NDEBUG
     if (begin > str.len || end > str.len || begin > end)
     {
+        cgs_debug_break();
         return (CGS_StrView) {
             .len   = 0,
             .chars = NULL,
         };
     }
+#endif
 
     return (CGS_StrView) {.len = end - begin, .chars = str.chars + begin};
 }
