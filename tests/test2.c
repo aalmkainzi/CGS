@@ -8,7 +8,6 @@
 #include <assert.h>
 #include <string.h>
 #include <limits.h>
-#include "../cgs.h"
 
 void test_append() {
     TEST("cgs_append: empty to empty");;;

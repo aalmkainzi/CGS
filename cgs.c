@@ -18,36 +18,28 @@
 
 #include "cgs.h"
 
-#if defined(NDEBUG) && !defined(CGS_DEBUG)
-    #define CGS_NDEBUG
-#endif
-
-#ifndef cgs_debug_break
-    #ifndef CGS_NDEBUG
-        #if defined(_MSC_VER)
-            #define cgs_debug_break() __debugbreak()
-        #elif defined(__clang__)
-            #define cgs_debug_break() __builtin_debugtrap()
-        #elif defined(__GNUC__) && defined(_WIN32)
-            #define cgs_debug_break() __debugbreak()
-        #else
-            #include <signal.h>
-            #define cgs_debug_break() raise(SIGTRAP)
-        #endif
+#ifndef CGS_DEBUG
+    #ifndef NDEBUG
+        #define CGS_DEBUG 1
     #else
-        #define cgs_debug_break() cgs_unreachable()
+        #define CGS_DEBUG 0
     #endif
 #endif
 
 #ifndef cgs_unreachable
-    #if defined(_MSC_VER)
-        #define cgs_unreachable() __assume(0)
-    #elif defined(__GNUC__)
-        #define cgs_unreachable() __builtin_unreachable()
-    #elif defined(unreachable)
-        #define cgs_unreachable() unreachable()
+    #if CGS_DEBUG
+        #include <assert.h>
+        #define cgs_unreachable() assert(0)
     #else
-        #define cgs_unreachable() (*(int *)0 = 0)
+        #if defined(_MSC_VER)
+            #define cgs_unreachable() __assume(0)
+        #elif defined(__GNUC__)
+            #define cgs_unreachable() __builtin_unreachable()
+        #elif defined(unreachable)
+            #define cgs_unreachable() unreachable()
+        #else
+            #define cgs_unreachable() (*(int *)0 = 0)
+        #endif
     #endif
 #endif
 
@@ -69,13 +61,23 @@
 #endif
 
 #ifndef cgs_assert
-    #define cgs_assert(x)          \
-        do                         \
-        {                          \
-            if (!(x))              \
-                cgs_debug_break(); \
+    #define cgs_assert(x, ...)                              \
+        do                                                  \
+        {                                                   \
+            if (!(x))                                       \
+            {                                               \
+                __VA_OPT__(cgs_fwriteln(stderr, "\n" msg);) \
+                cgs_unreachable();                          \
+            }                                               \
         } while (0)
 #endif
+
+#define cgs_unreachable_if(x)  \
+    do                         \
+    {                          \
+        if (!!(x))             \
+            cgs_unreachable(); \
+    } while (0)
 
 CGS_PRIVATE CGS_Allocation cgs__default_allocator_alloc(CGS_Allocator *allocator, size_t align, size_t n);
 CGS_PRIVATE void cgs__default_allocator_dealloc(CGS_Allocator *allocator, void *ptr, size_t n);
@@ -415,7 +417,7 @@ cgs__dstr_append_allocator_realloc(CGS_Allocator *allocator, void *ptr, size_t a
 {
     (void)align;
 
-    CGS__DStrAppendAllocator *dstr_append_allocator = (__typeof__(dstr_append_allocator))allocator;
+    CGS__DStrAppendAllocator *dstr_append_allocator = (typeof(dstr_append_allocator))allocator;
 
     CGS_DStr *owner = dstr_append_allocator->owner;
 
@@ -1278,7 +1280,7 @@ CGS_API CGS_Result(CGS_StrView) cgs__next_token(CGS_StrView *base, CGS_StrView d
         return (CGS_Result(CGS_StrView)) {.val = rest, .err = {CGS_NOT_FOUND}};
     }
 
-    CGS_StrView tok = cgs__strv_cspn(*base, delim_set);
+    CGS_StrView tok = cgs__cspn(*base, delim_set);
 
     base->chars += tok.len;
     base->len -= tok.len;
@@ -1325,12 +1327,6 @@ CGS_API void cgs__advance(CGS_StrView *v, unsigned int by)
     cgs_assert(v->len >= by);
     v->chars += by;
     v->len -= by;
-}
-
-CGS_PRIVATE CGS_Result(unsigned) cgs__cspn_result(CGS_StrView src, CGS_StrView charset)
-{
-    CGS_StrView sv = cgs__strv_cspn(src, charset);
-    return sv.len == src.len ? (CGS_Result(unsigned)) {.err.ec = CGS_NOT_FOUND} : (CGS_Result(unsigned)) {.val = sv.chars - src.chars};
 }
 
 CGS_PRIVATE CGS_StrView cgs__spn_r(CGS_StrView src, CGS_StrView charset)
@@ -1422,7 +1418,7 @@ CGS_API CGS_Result(unsigned) cgs__starts_with_tokens(CGS_StrView src, CGS_StrVie
 
 CGS_PRIVATE bool cgs__delim_token(CGS_StrView token, CGS_StrView delim_set)
 {
-    if (cgs__strv_spn(token, delim_set).len == token.len)
+    if (cgs__spn(token, delim_set).len == token.len)
         return true;
     return false;
 }
@@ -1454,7 +1450,7 @@ CGS_API CGS_Result(CGS_StrView) cgs__find_tokens(CGS_StrView src, CGS_StrView de
 
 first_found:;
 
-    unsigned int leading_delims = cgs__strv_spn(first, delim_set).len;
+    unsigned int leading_delims = cgs__spn(first, delim_set).len;
 
     need_delim |= !!leading_delims;
 
@@ -1515,26 +1511,53 @@ CGS_API CGS_Error cgs__dstr_replace_range(CGS_DStr *dstr, unsigned int begin, un
     return (CGS_Error) {CGS_OK};
 }
 
-CGS_PRIVATE void cgs__fmutstr_ref_replace_range_unsafe(CGS__FixedMutStrRef str, unsigned int begin, unsigned int end, CGS_StrView replacement)
+CGS_PRIVATE CGS_Error cgs__fmutstr_ref_replace_range_unsafe(CGS__FixedMutStrRef str, unsigned int begin, unsigned int end, CGS_StrView replacement)
 {
+    CGS_Error err = {CGS_OK};
+
     unsigned int len_to_delete = end - begin;
     if (len_to_delete > replacement.len)
     {
-        // shift left
-        cgs__memmove(str.chars + begin + replacement.len, str.chars + end, *str.len - end + 1);
         // insert the replacement
-        cgs__memmove(str.chars + begin, replacement.chars, replacement.len);
+        memmove(str.chars + begin, replacement.chars, replacement.len);
+        // shift left
+        memmove(str.chars + begin + replacement.len, str.chars + end, *str.len - end + 1);
 
         *str.len -= len_to_delete - replacement.len;
     }
     else if (len_to_delete < replacement.len)
     {
-        unsigned int new_space = cgs__uint_min(replacement.len - len_to_delete, str.cap - *str.len - 1);
+        unsigned int new_space;
+        if (replacement.len - len_to_delete > str.cap - *str.len - 1)
+        {
+            err.ec = CGS_DST_TOO_SMALL;
+            new_space = str.cap - *str.len - 1;
+        }
+        else
+        {
+            new_space = replacement.len - len_to_delete;
+        }
 
-        // shift right
-        cgs__memmove(str.chars + begin + new_space, str.chars + begin, *str.len - begin);
-        // insert the replacement
-        cgs__memmove(str.chars + begin, replacement.chars, cgs__uint_min(replacement.len, len_to_delete + new_space));
+        if (cgs__is_strv_within((CGS_StrView){str.chars, *str.len}, replacement))
+        {
+            unsigned int offset = replacement.chars - str.chars;
+            
+            unsigned int still = begin >= offset ? cgs__uint_max(begin - offset, end - begin) : 0;
+            
+            // shift right
+            memmove(str.chars + begin + new_space, str.chars + begin, *str.len - begin);
+            
+            memmove(str.chars + begin, replacement.chars, cgs__uint_min(replacement.len, len_to_delete + new_space));
+        }
+        else
+        {
+            // shift right
+            memmove(str.chars + begin + new_space, str.chars + begin, *str.len - begin);
+            
+            // insert the replacement
+            memmove(str.chars + begin, replacement.chars, cgs__uint_min(replacement.len, len_to_delete + new_space));
+        }
+
 
         *str.len += new_space;
 
@@ -1542,8 +1565,10 @@ CGS_PRIVATE void cgs__fmutstr_ref_replace_range_unsafe(CGS__FixedMutStrRef str, 
     }
     else
     {
-        cgs__memmove(str.chars + begin, replacement.chars, replacement.len);
+        memmove(str.chars + begin, replacement.chars, replacement.len);
     }
+    
+    return err;
 }
 
 CGS_PRIVATE CGS_StrView cgs__strv_fmutstr_ref2(CGS__FixedMutStrRef str, unsigned int begin);
@@ -1557,10 +1582,7 @@ CGS_Error cgs__fmutstr_ref_replace_range(CGS__FixedMutStrRef str, unsigned int b
     if (cgs__is_strv_within(cgs__strv_fmutstr_ref2(str, 0), replacement))
         return (CGS_Error) {CGS_ALIASING_ERROR};
 
-    CGS_Error err = (*str.len - (end - begin) + replacement.len) >= str.cap ? (CGS_Error) {CGS_DST_TOO_SMALL} : (CGS_Error) {CGS_OK};
-    cgs__fmutstr_ref_replace_range_unsafe(str, begin, end, replacement);
-
-    return err;
+    return cgs__fmutstr_ref_replace_range_unsafe(str, begin, end, replacement);
 }
 
 CGS_API CGS_Error cgs__mutstr_ref_replace_range(CGS_MutStrRef str, unsigned int begin, unsigned int end, CGS_StrView replacement)
@@ -1606,29 +1628,7 @@ CGS_API CGS_Result(unsigned) cgs__fmutstr_ref_replace(CGS__FixedMutStrRef str, C
             CGS_Result(unsigned) found = cgs__find(cgs__strv_fmutstr_ref2(str, i), target);
             if (found.err.ec == CGS_OK)
             {
-                unsigned int idx = found.val + i;
-
-                if (str.cap > *str.len + (replacement.len - target.len))
-                {
-                    // shift right
-                    cgs__memmove(
-                        str.chars + idx + replacement.len, str.chars + idx + target.len, (*str.len - idx - target.len) * sizeof(unsigned char)
-                    );
-
-                    // put the replacement
-                    cgs__memmove(str.chars + idx, replacement.chars, replacement.len * sizeof(unsigned char));
-
-                    *str.len += (replacement.len - target.len);
-
-                    i = idx + replacement.len;
-
-                    replace_count += 1;
-                }
-                else
-                {
-                    err = (CGS_Error) {CGS_DST_TOO_SMALL};
-                    break;
-                }
+                err = cgs__fmutstr_ref_replace_range_unsafe(str, found.val, target.len, replacement);
             }
             else
             {
@@ -1908,7 +1908,7 @@ CGS_API unsigned int cgs__count(CGS_StrView hay, CGS_StrView needle)
     return count;
 }
 
-CGS_API CGS_StrView cgs__strv_cspn(CGS_StrView src, CGS_StrView charset)
+CGS_API CGS_StrView cgs__cspn(CGS_StrView src, CGS_StrView charset)
 {
     if (charset.len == 1)
     {
@@ -1940,7 +1940,7 @@ CGS_API CGS_StrView cgs__strv_cspn(CGS_StrView src, CGS_StrView charset)
     return src;
 }
 
-CGS_API CGS_StrView cgs__strv_spn(CGS_StrView src, CGS_StrView charset)
+CGS_API CGS_StrView cgs__spn(CGS_StrView src, CGS_StrView charset)
 {
     for (unsigned int i = 0; i < src.len; i++)
     {
@@ -2242,7 +2242,7 @@ CGS_API CGS_StrView cgs__strv_strv1(CGS_StrView str)
 
 CGS_API CGS_StrView cgs__strv_zstrv1(CGS_ZStrView str)
 {
-    return *(CGS_StrView *)&str;
+    return (CGS_StrView) {.chars = str.chars, .len = str.len};
 }
 
 CGS_API CGS_StrView cgs__strv_strbuf1(const CGS_StrBuf str)
@@ -2282,7 +2282,7 @@ CGS_API CGS_StrView cgs__strv_cstr2(const char *str, unsigned int begin)
 #ifndef CGS_NDEBUG
     if (begin > len)
     {
-        cgs_debug_break();
+        cgs_assert(0);
         return (CGS_StrView) {
             .len   = 0,
             .chars = NULL,
@@ -2306,7 +2306,7 @@ CGS_API CGS_StrView cgs__strv_dstr_ptr2(const CGS_DStr *str, unsigned int begin)
 #ifndef CGS_NDEBUG
     if (begin > str->len)
     {
-        cgs_debug_break();
+        cgs_assert(0);
         return (CGS_StrView) {
             .len   = 0,
             .chars = NULL,
@@ -2330,7 +2330,7 @@ CGS_API CGS_StrView cgs__strv_strv2(CGS_StrView str, unsigned int begin)
 #ifndef CGS_NDEBUG
     if (begin > str.len)
     {
-        cgs_debug_break();
+        cgs_assert(0);
         return (CGS_StrView) {
             .len   = 0,
             .chars = NULL,
@@ -2355,7 +2355,7 @@ CGS_API CGS_StrView cgs__strv_strbuf_ptr2(const CGS_StrBuf *str, unsigned int be
 #ifndef CGS_NDEBUG
     if (begin > str->len)
     {
-        cgs_debug_break();
+        cgs_assert(0);
         return (CGS_StrView) {
             .len   = 0,
             .chars = NULL,
@@ -2396,7 +2396,7 @@ CGS_PRIVATE CGS_StrView cgs__strv_fmutstr_ref2(const CGS__FixedMutStrRef str, un
 #ifndef CGS_NDEBUG
     if (begin > len)
     {
-        cgs_debug_break();
+        cgs_assert(0);
         return (CGS_StrView) {
             .len   = 0,
             .chars = NULL,
@@ -2417,7 +2417,7 @@ CGS_PRIVATE CGS_StrView cgs__strv_fmutstr_ref3(const CGS__FixedMutStrRef str, un
 #ifndef CGS_NDEBUG
     if (begin > len || end > len || begin > end)
     {
-        cgs_debug_break();
+        cgs_assert(0);
         return (CGS_StrView) {
             .len   = 0,
             .chars = NULL,
@@ -2437,7 +2437,7 @@ CGS_API CGS_StrView cgs__strv_cstr3(const char *str, unsigned int begin, unsigne
     const char *found_nul = memchr(str + begin, 0, end - begin);
     if (found_nul)
     {
-        cgs_debug_break();
+        cgs_assert(0);
         return (CGS_StrView) {
             .len   = 0,
             .chars = NULL,
@@ -2461,7 +2461,7 @@ CGS_API CGS_StrView cgs__strv_dstr_ptr3(const CGS_DStr *str, unsigned int begin,
 #ifndef CGS_NDEBUG
     if (begin > str->len || end > str->len || begin > end)
     {
-        cgs_debug_break();
+        cgs_assert(0);
         return (CGS_StrView) {
             .len   = 0,
             .chars = NULL,
@@ -2477,7 +2477,7 @@ CGS_API CGS_StrView cgs__strv_strbuf_ptr3(const CGS_StrBuf *str, unsigned int be
 #ifndef CGS_NDEBUG
     if (begin > str->len || end > str->len || begin > end)
     {
-        cgs_debug_break();
+        cgs_assert(0);
         return (CGS_StrView) {
             .len   = 0,
             .chars = NULL,
@@ -2513,7 +2513,7 @@ CGS_API CGS_StrView cgs__strv_strv3(CGS_StrView str, unsigned int begin, unsigne
 #ifndef CGS_NDEBUG
     if (begin > str.len || end > str.len || begin > end)
     {
-        cgs_debug_break();
+        cgs_assert(0);
         return (CGS_StrView) {
             .len   = 0,
             .chars = NULL,
@@ -2916,7 +2916,7 @@ CGS_API CGS_Error cgs__append_fmt(
                 {
                     if (index_mode == SPECIFY_INDEX_MODE)
                     {
-                        cgs_debug_break(); // cannot change arg indexing mode. either all formats use index, or all automatic index
+                        cgs_assert(0); // cannot change arg indexing mode. either all formats use index, or all automatic index
                         err.ec = CGS_BAD_FORMAT;
                         goto out;
                     }
@@ -2929,7 +2929,7 @@ CGS_API CGS_Error cgs__append_fmt(
 
                     if (how_many_formatted >= nargs)
                     {
-                        cgs_debug_break(); // not enough format args
+                        cgs_assert(0); // not enough format args
                         err.ec = CGS_NOT_ENOUGH_ARGS;
                         goto out;
                     }
@@ -2941,7 +2941,7 @@ CGS_API CGS_Error cgs__append_fmt(
                 {
                     if (index_mode == AUTO_INDEX_MODE)
                     {
-                        cgs_debug_break(); // cannot change arg indexing mode. either all formats use index, or all automatic index
+                        cgs_assert(0); // cannot change arg indexing mode. either all formats use index, or all automatic index
                         err.ec = CGS_BAD_FORMAT;
                         goto out;
                     }
@@ -2953,7 +2953,7 @@ CGS_API CGS_Error cgs__append_fmt(
 
                     if (end == fmt_walk)
                     {
-                        cgs_debug_break();
+                        cgs_assert(0);
                         err.ec = CGS_BAD_FORMAT;
                         goto out;
                     }
@@ -2972,14 +2972,14 @@ CGS_API CGS_Error cgs__append_fmt(
 
                     if (fmt_walk[-1] != ']')
                     {
-                        cgs_debug_break();
+                        cgs_assert(0);
                         err.ec = CGS_BAD_FORMAT;
                         goto out;
                     }
 
                     if (arg_index >= nargs)
                     {
-                        cgs_debug_break(); // not enough format args
+                        cgs_assert(0); // not enough format args
                         err.ec = CGS_INDEX_OUT_OF_BOUNDS;
                         goto out;
                     }
@@ -3000,7 +3000,7 @@ CGS_API CGS_Error cgs__append_fmt(
                 break;
                 default:
                 {
-                    cgs_debug_break(); // lone percent
+                    cgs_assert(0); // lone percent
                     err.ec = CGS_BAD_FORMAT;
                     goto out;
                 }
@@ -3222,9 +3222,9 @@ static const char *cgs__2digits_decimal_representation = {"00010203040506070809"
 #define cgs__sinteger_tostr()                                                               \
     do                                                                                      \
     {                                                                                       \
-        if (obj == cgs__sinteger_min(__typeof__(obj)))                                      \
+        if (obj == cgs__sinteger_min(typeof(obj)))                                          \
         {                                                                                   \
-            return cgs__min_tostr(__typeof__(obj))(dst);                                    \
+            return cgs__min_tostr(typeof(obj))(dst);                                        \
         }                                                                                   \
         bool isneg = false;                                                                 \
         if (obj < 0)                                                                        \
@@ -3233,7 +3233,7 @@ static const char *cgs__2digits_decimal_representation = {"00010203040506070809"
             obj *= -1;                                                                      \
         }                                                                                   \
         unsigned int numlen = cgs__numstr_len((unsigned long long)obj);                     \
-        char cgs__tmp_buf[cgs__buf_size_for_integer_type(__typeof__(obj))];                 \
+        char cgs__tmp_buf[cgs__buf_size_for_integer_type(typeof(obj))];                     \
         if (numlen >= sizeof(cgs__tmp_buf))                                                 \
             cgs_unreachable();                                                              \
                                                                                             \
@@ -3279,7 +3279,7 @@ static const char *cgs__2digits_decimal_representation = {"00010203040506070809"
     do                                                                                      \
     {                                                                                       \
         unsigned int numlen = cgs__numstr_len(obj);                                         \
-        char cgs__tmp_buf[cgs__buf_size_for_integer_type(__typeof__(obj))];                 \
+        char cgs__tmp_buf[cgs__buf_size_for_integer_type(typeof(obj))];                     \
         if (numlen >= sizeof(cgs__tmp_buf))                                                 \
             cgs_unreachable();                                                              \
                                                                                             \
@@ -3635,7 +3635,7 @@ _Generic((char (*)[(cond) + 1])0,      \
 )
 
 #define cgs__unsigned_of_size(sz) \
-__typeof__(                       \
+typeof(                       \
     _Generic((char (*)[sz])0,     \
         char (*)[1]: (uint8_t) 0, \
         char (*)[2]: (uint16_t)0, \
@@ -3685,14 +3685,14 @@ return _Generic(num,                                                            
         return err;                                                                       \
     } while (0)
 
-#define cgs__highest_3bits(n) ((__typeof__(n))((n) & (((__typeof__(n))0b111) << ((sizeof(n) * 8) - 3))))
+#define cgs__highest_3bits(n) ((typeof(n))((n) & (((typeof(n))0b111) << ((sizeof(n) * 8) - 3))))
 
 #define cgs__highest_3bits_as_u8(n) (uint8_t)(cgs__highest_3bits(n) >> ((sizeof(n) - 1) * 8))
 
 #define cgs__integer_o_Fmt_tostr(dst, num)                                                       \
     do                                                                                           \
     {                                                                                            \
-        cgs__unsigned_of_size(sizeof(num)) unum = (__typeof__(unum))(num);                       \
+        cgs__unsigned_of_size(sizeof(num)) unum = (typeof(unum))(num);                           \
         CGS_Error err                           = {CGS_OK};                                      \
         const int bits                          = (int)(sizeof(unum) * 8);                       \
         int iters                               = bits / 3;                                      \
@@ -3710,7 +3710,7 @@ return _Generic(num,                                                            
             };                                                                                   \
             err = cgs__invoke_writer(dst, octal_sv);                                             \
         }                                                                                        \
-        unum = (__typeof__(unum))(unum << (3 - extra_bits));                                     \
+        unum = (typeof(unum))(unum << (3 - extra_bits));                                         \
                                                                                                  \
         for (int i = 0; i < iters; i++)                                                          \
         {                                                                                        \
@@ -3722,7 +3722,7 @@ return _Generic(num,                                                            
                 CGS_StrView octal_sv = {.chars = &(char) {(char)('0' + first_3bits)}, .len = 1}; \
                 err                  = cgs__invoke_writer(dst, octal_sv);                        \
             }                                                                                    \
-            unum = (__typeof__(unum))(unum << 3);                                                \
+            unum = (typeof(unum))(unum << 3);                                                    \
         }                                                                                        \
         return err;                                                                              \
     } while (0)
@@ -3731,14 +3731,14 @@ return _Generic(num,                                                            
     do                                                                              \
     {                                                                               \
         CGS_Error err                           = {CGS_OK};                         \
-        cgs__unsigned_of_size(sizeof(num)) unum = (__typeof__(unum))(num);          \
+        cgs__unsigned_of_size(sizeof(num)) unum = (typeof(unum))(num);              \
         size_t sz                               = sizeof(unum) * 8;                 \
         unsigned int written                    = 0;                                \
         unsigned int counter                    = (unsigned int)(sizeof(unum) * 8); \
         bool zero_pad                           = true;                             \
         while (written < sz && counter != 0)                                        \
         {                                                                           \
-            bool bit = unum & (((__typeof__(unum))1) << ((sizeof(unum) * 8) - 1));  \
+            bool bit = unum & (((typeof(unum))1) << ((sizeof(unum) * 8) - 1));      \
             if (bit)                                                                \
             {                                                                       \
                 zero_pad            = false;                                        \
@@ -3750,7 +3750,7 @@ return _Generic(num,                                                            
                 CGS_StrView bit_str = {.chars = &(char) {'0'}, .len = 1};           \
                 err                 = cgs__invoke_writer(dst, bit_str);             \
             }                                                                       \
-            unum = (__typeof__(unum))(unum << 1);                                   \
+            unum = (typeof(unum))(unum << 1);                                       \
             counter -= 1;                                                           \
         }                                                                           \
         return err;                                                                 \

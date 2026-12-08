@@ -11,19 +11,6 @@
 
 
 void test_tostr() {
-    
-    static bool cb_toupper(char *c, void *arg) {
-        (void)arg;
-        if (*c >= 'a' && *c <= 'z') *c -= 32;
-        return true;
-    }
-    
-    static bool cb_exit_on_bang(char *c, void *arg) {
-        int *count = (int*)arg;
-        if (*c == '!') return false;
-        (*count)++;
-        return true;
-    }
 
     TEST("cgs_tostr_len: scalar types");;;
     {
@@ -1426,7 +1413,7 @@ CGS_Error point_tostr(CGS_Writer *dst, Point p, CGS_StrView opt)
 }
 
 #define ADD_TOSTR (Point, point_tostr)
-#include "../cgs.h"
+#include "cgs.h"
 
 void test_repeatfmt(void)
 {
@@ -1638,34 +1625,6 @@ void test_repeatfmt(void)
 
 /* Tagged: echoes the spec it received, so tests can verify exactly
  * what StrView the parser captured (great for balanced brackets). */
-typedef struct Tagged { int id; } Tagged;
-
-CGS_Error tagged_tostr(CGS_Writer *dst, Tagged t, CGS_StrView spec)
-{
-    cgs_appendf(dst, "id=%?", t.id);
-    if (spec.len > 0)
-        cgs_appendf(dst, "[%?]", spec);
-    return (CGS_Error){CGS_OK};
-}
-
-#define ADD_TOSTR (Tagged, tagged_tostr)
-#include "../cgs.h"
-
-/* Temp: the spec selects the unit, so output changes with the spec. */
-typedef struct Temp { double celsius; } Temp;
-
-CGS_Error temp_tostr(CGS_Writer *dst, Temp t, CGS_StrView spec)
-{
-    if (cgs_equal(spec, "F"))
-        cgs_appendf(dst, "%?F", cgs_nfmt(t.celsius * 9.0 / 5.0 + 32.0, 'f', 1));
-    else /* empty spec or "C" → celsius */
-        cgs_appendf(dst, "%?C", cgs_nfmt(t.celsius, 'f', 1));
-    return (CGS_Error){CGS_OK};
-}
-
-#define ADD_TOSTR (Temp, temp_tostr)
-#include "../cgs.h"
-
 
 void test_fmt_spec(void)
 {

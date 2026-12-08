@@ -710,9 +710,9 @@ T: cgs__##name##_as_cstr,
 // @ Synopsis:
 //  char *cgs_chars(nulstr_t src);
 // @ Description:
-//  Takes a nulstr_t string type and returns a pointer to its chars.
+//  Gets a pointer to the characters of `src`, which are null-terminated.
 // @ Return:
-// A pointer to the chars of `src`.
+//  A pointer to the first character of `src`.
 #define cgs_chars(anystr) \
 _Generic(anystr, \
     CGS__T_NULL_TERMINATED_STRINGS(cgs__chars_generic_assoc, anystr) \
@@ -831,11 +831,11 @@ _Generic(mutstr_dst, \
 // @ Synopsis:
 //  CGS_Error cgs_prepend(mutstr_t dst, anystr_t src);
 // @ Description:
-//  Same as calling cgs_insert at index 0.
+//  Inserts `src` at the start of `dst`. Identical to cgs_insert(dst, src, 0).
 // @ Return:
-//  If `dst` is *not* a CGS_DStr and its capacity is not big enough for the prepend, then
-//  CGS_DST_TOO_SMALL is returned. If `dst` is a CGS_DStr and its capacity was not large enough
-//  for the insertion, and an allocation error occured, then CGS_ALLOC_ERROR is returned.
+//  - If a fixed-capacity `dst` is too small, CGS_DST_TOO_SMALL is returned.
+//  - If `dst` is a CGS_DStr and reallocating it fails, CGS_ALLOC_ERROR is returned.
+//  - Otherwise, CGS_OK is returned.
 #define cgs_prepend(mutstr_dst, anystr_src) \
 cgs_insert(mutstr_dst, anystr_src, 0)
 
@@ -844,10 +844,11 @@ cgs_insert(mutstr_dst, anystr_src, 0)
 //  1. CGS_Result(unsigned) cgs_find(anystr_t hay, anystr_t needle);
 //  2. CGS_Result(unsigned) cgs_find(anystr_t hay, char needle);
 // @ Description:
-//  Finds the first instance of `needle` inside `hay`.
+//  1. Finds the first occurrence of `needle` in `hay`. An empty `needle` is found at index 0.
+//  2. Same as (1), but `needle` is a single character.
 // @ Return:
-//  If the `needle` is not found, the CGS_NOT_FOUND is returned. Otherwise, the index of `needle`
-//  within `hay` is returned.
+//  `.err.ec`: CGS_OK if `needle` is found, otherwise CGS_NOT_FOUND.
+//  `.val`:    On CGS_OK, the index in `hay` where that first occurrence starts.
 #define cgs_find(anystr_hay, anystr_needle) \
 cgs__find(cgs__strv_1(anystr_hay), cgs__strv_1_allow_char(anystr_needle))
 
@@ -856,39 +857,47 @@ cgs__find(cgs__strv_1(anystr_hay), cgs__strv_1_allow_char(anystr_needle))
 //  1. unsigned cgs_count(anystr_t hay, anystr_t needle);
 //  2. unsigned cgs_count(anystr_t hay, char needle);
 // @ Description:
-//  Counts the non-overlapping occurrences of `needle` inside `hay`.
+//  1. Counts the non-overlapping occurrences of `needle` in `hay`, scanning left to right.
+//  2. Same as (1), but `needle` is a single character.
 // @ Return:
-//  The count.
+//  The number of occurrences.
+// @ Examples:
+//  1.
+//      assert(cgs_count("aaaa", "aa") == 2);
+//      assert(cgs_count("a,b,c", ',') == 2);
 #define cgs_count(anystr_hay, anystr_needle) \
 cgs__count(cgs__strv_1(anystr_hay), cgs__strv_1_allow_char(anystr_needle))
 
 // @ API: cgs_spn
 // @ Synopsis:
-//  CGS_Result(CGS_StrView) cgs_spn(anystr_t src, anystr_t charset);
+//  CGS_StrView cgs_spn(anystr_t src, anystr_t charset);
 // @ Description:
-//  Finds the longest leading section in `src` that only contains characters found in `charset`.
+//  Finds the longest leading section of `src` that only contains characters found in `charset`.
 // @ Return:
-//  A CGS_StrView of that leading section.
+//  A CGS_StrView of that section into `src`. It is empty if `src` doesn't start with a character
+//  of `charset`.
 #define cgs_spn(anystr, anystr_charset) \
-cgs__strv_spn(cgs__strv_1(anystr), cgs__strv_1(anystr_charset))
+cgs__spn(cgs__strv_1(anystr), cgs__strv_1(anystr_charset))
 
 // @ API: cgs_cspn
 // @ Synopsis:
-//  CGS_Result(CGS_StrView) cgs_cspn(anystr_t src, anystr_t charset);
+//  CGS_StrView cgs_cspn(anystr_t src, anystr_t charset);
 // @ Description:
-//  Finds the longest leading section in `src` that only contains characters *not* found in `charset`.
+//  Finds the longest leading section of `src` that contains no characters found in `charset`.
 // @ Return:
-//  A CGS_StrView of that leading section.
+//  A CGS_StrView of that section into `src`. It is empty if `src` starts with a character of
+//  `charset`, and it is all of `src` if `src` has none.
 #define cgs_cspn(anystr, anystr_charset) \
-cgs__strv_cspn(cgs__strv_1(anystr), cgs__strv_1(anystr_charset))
+cgs__cspn(cgs__strv_1(anystr), cgs__strv_1(anystr_charset))
 
 // @ API: cgs_trim_view
 // @ Synopsis:
 //  CGS_StrView cgs_trim_view(anystr_t src);
 // @ Description:
-//  None.
+//  Gets a view of `src` without its leading and trailing whitespace characters, as defined by
+//  isspace.
 // @ Return:
-//  A CGS_StrView into `src` without leading or trailing isspace characters.
+//  A CGS_StrView into `src`. It is empty if `src` is empty or contains only whitespace.
 #define cgs_trim_view(anystr) \
 cgs__trim_view(cgs__strv_1(anystr))
 
@@ -904,11 +913,12 @@ cgs__trim(cgs__fmutstr_ref(mutstr))
 
 // @ API: cgs_clear
 // @ Synopsis:
-//  CGS_Error cgs_clear(mutstr_t src);
+//  CGS_Error cgs_clear(mutstr_t dst);
 // @ Description:
-//  Set the length of `src` to zero, and, if the capacity is at least 1, sets the first byte to '\0'.
+//  Sets the length of `dst` to zero and, if its capacity is at least 1, writes '\0' to its first
+//  byte.
 // @ Return:
-//  CGS_OK
+//  Always CGS_OK.
 #define cgs_clear(mutstr) \
 cgs__fmutstr_ref_clear(cgs__fmutstr_ref_zero_len(mutstr)) \
 
@@ -917,9 +927,10 @@ cgs__fmutstr_ref_clear(cgs__fmutstr_ref_zero_len(mutstr)) \
 //  1. bool cgs_starts_with(anystr_t src, anystr_t start);
 //  2. bool cgs_starts_with(anystr_t src, char start);
 // @ Description:
-//  Checks if `src` starts with `start`.
+//  1. Checks if `src` starts with `start`. An empty `start` is always a match.
+//  2. Same as (1), but `start` is a single character.
 // @ Return:
-//  `true` if it does, `false` if it doesn't.
+//  `true` if `src` starts with `start`, `false` otherwise.
 #define cgs_starts_with(anystr_hay, anystr_needle) \
 cgs__strv_starts_with(cgs__strv_1(anystr_hay), cgs__strv_1_allow_char(anystr_needle))
 
@@ -928,19 +939,23 @@ cgs__strv_starts_with(cgs__strv_1(anystr_hay), cgs__strv_1_allow_char(anystr_nee
 //  1. bool cgs_ends_with(anystr_t src, anystr_t end);
 //  2. bool cgs_ends_with(anystr_t src, char end);
 // @ Description:
-//  Checks if `src` ends with `end`.
+//  1. Checks if `src` ends with `end`. An empty `end` is always a match.
+//  2. Same as (1), but `end` is a single character.
 // @ Return:
-//  `true` if it does, `false` if it doesn't.
+//  `true` if `src` ends with `end`, `false` otherwise.
 #define cgs_ends_with(anystr_hay, anystr_needle) \
 cgs__strv_ends_with(cgs__strv_1(anystr_hay), cgs__strv_1_allow_char(anystr_needle))
 
 // @ API: cgs_map_chars
 // @ Synopsis:
-//  CGS_Error cgs_map_chars(mutstr_t base, cgs_char_map_fn map_fn, void *arg = NULL);
+//  CGS_Error cgs_map_chars(mutstr_t dst, bool (*map_fn)(char*, void*), void *arg = NULL);
 // @ Description:
-//  Calls `map_fn` on each char of `base` until done, or until `map_fn` returns false.
+//  Calls `map_fn` on each character of `dst`, from first to last, passing a pointer to the
+//  character, which `map_fn` may modify, and `arg`. Iteration stops early if `map_fn` returns
+//  false.
 // @ Return:
-//  If `map_fn` returns false, CGS_CALLBACK_EXIT is returned, CGS_OK otherwise.
+//  - If `map_fn` returns false, CGS_CALLBACK_EXIT is returned.
+//  - Otherwise, CGS_OK is returned.
 #define cgs_map_chars(mutstr, map_func, ...) \
 cgs__map_chars(cgs__fmutstr_ref(mutstr), map_func, CGS__VA_OR(NULL, __VA_ARGS__))
 
@@ -2446,8 +2461,8 @@ CGS_API CGS_Result(unsigned) cgs__find(CGS_StrView hay, CGS_StrView needle);
 CGS_API unsigned int         cgs__count(CGS_StrView hay, CGS_StrView needle);
 CGS_API CGS_StrView          cgs__trim_view(CGS_StrView str);
 CGS_API CGS_Error            cgs__trim(CGS__FixedMutStrRef str);
-CGS_API CGS_StrView          cgs__strv_cspn(CGS_StrView src, CGS_StrView charset);
-CGS_API CGS_StrView          cgs__strv_spn(CGS_StrView src, CGS_StrView charset);
+CGS_API CGS_StrView          cgs__cspn(CGS_StrView src, CGS_StrView charset);
+CGS_API CGS_StrView          cgs__spn(CGS_StrView src, CGS_StrView charset);
 CGS_API bool                 cgs__strv_starts_with(CGS_StrView hay, CGS_StrView needle);
 CGS_API bool                 cgs__strv_ends_with(CGS_StrView hay, CGS_StrView needle);
 

@@ -1,7 +1,7 @@
 #include "test_common.h"
 
 #define cgs_debug_break()
-#include "../cgs.c"
+#include "cgs.c"
 // Forward declaration for appender state
 
 // ============================================================================
