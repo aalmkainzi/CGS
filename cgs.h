@@ -953,8 +953,8 @@ cgs_insert(mutstr_dst, anystr_src, 0)
 //  1. Finds the first occurrence of `needle` in `hay`. An empty `needle` is found at index 0.
 //  2. Same as (1), but `needle` is a single character.
 // @ Return:
-//  `.err.ec`: CGS_OK if `needle` is found, otherwise CGS_NOT_FOUND.
-//  `.val`: On CGS_OK, the index in `hay` where that first occurrence starts.
+//  - `.err.ec`: CGS_OK if `needle` is found, otherwise CGS_NOT_FOUND.
+//  - `.val`: On CGS_OK, the index in `hay` where that first occurrence starts.
 #define cgs_find(anystr_hay, anystr_needle) \
 cgs__find(cgs__strv_1(anystr_hay), cgs__strv_1_allow_char(anystr_needle))
 
@@ -1002,7 +1002,7 @@ cgs__cspn(cgs__strv_1(anystr), cgs__strv_1(anystr_charset))
 //  CGS_StrView cgs_trim_view(anystr_t src);
 // @ Description:
 //  Gets a view of `src` without its leading and trailing whitespace characters, as defined by
-//  isspace.
+//  `isspace`.
 // @ Return:
 //  A CGS_StrView into `src`. It is empty if `src` is empty or contains only whitespace.
 #define cgs_trim_view(anystr) \
@@ -1012,7 +1012,7 @@ cgs__trim_view(cgs__strv_1(anystr))
 // @ Synopsis:
 //  CGS_Error cgs_trim(mutstr_t dst);
 // @ Description:
-//  Removes the leading and trailing whitespace characters of `dst`, as defined by isspace.
+//  Removes the leading and trailing whitespace characters of `dst`, as defined by `isspace`.
 // @ Return:
 //  Always CGS_OK.
 #define cgs_trim(mutstr) \
@@ -1022,7 +1022,7 @@ cgs__trim(cgs__fmutstr_ref(mutstr))
 // @ Synopsis:
 //  CGS_Error cgs_clear(mutstr_t dst);
 // @ Description:
-//  Sets the length of `dst` to zero and, if its capacity is at least 1, writes '\0' to its first
+//  Sets the length of `dst` to zero and, if its capacity is at least 1, writes `'\0'` to its first
 //  byte.
 // @ Return:
 //  Always CGS_OK.
@@ -1070,7 +1070,7 @@ cgs__map_chars(cgs__fmutstr_ref(mutstr), map_func, CGS__VA_OR(NULL, __VA_ARGS__)
 // @ Synopsis:
 //  CGS_Error cgs_tolower(mutstr_t dst);
 // @ Description:
-//  Converts each character of `dst` to lowercase, as defined by tolower.
+//  Converts each character of `dst` to lowercase, as defined by `tolower`.
 // @ Return:
 //  Always CGS_OK.
 #define cgs_tolower(mutstr) \
@@ -1080,7 +1080,7 @@ cgs__tolower(cgs__fmutstr_ref(mutstr))
 // @ Synopsis:
 //  CGS_Error cgs_toupper(mutstr_t dst);
 // @ Description:
-//  Converts each character of `dst` to uppercase, as defined by toupper.
+//  Converts each character of `dst` to uppercase, as defined by `toupper`.
 // @ Return:
 //  Always CGS_OK.
 #define cgs_toupper(mutstr) \
@@ -1207,8 +1207,8 @@ _Generic(mutstr_dst, \
 //  characters found in `delim_charset`, and advances `*walk` to just past that sequence. The
 //  delimiter ending the sequence, if any, is not consumed.
 // @ Return:
-//  `.err.ec`: CGS_OK if such a sequence is found, otherwise CGS_NOT_FOUND.
-//  `.val`: On CGS_OK, a CGS_StrView of that sequence.
+//  - `.err.ec`: CGS_OK if such a sequence is found, otherwise CGS_NOT_FOUND.
+//  - `.val`: On CGS_OK, a CGS_StrView of that sequence.
 #define cgs_next_token(strv_ptr, delim_set) \
 cgs__next_token(strv_ptr, cgs__strv_1(delim_set))
 
@@ -1311,8 +1311,8 @@ _Generic(typeof(src),                                                         \
 //  - Requiring the same boundary twice has no effect, so "else", " ", "if" is the same as
 //    "else ", "if".
 // @ Return:
-//  `.err.ec`: CGS_OK if `src` begins with `tokens`, otherwise CGS_NOT_FOUND.
-//  `.val`: A length measured from the start of `src`:
+//  - `.err.ec`: CGS_OK if `src` begins with `tokens`, otherwise CGS_NOT_FOUND.
+//  - `.val`: A length measured from the start of `src`:
 //
 //  - On CGS_OK, to the end of the match, excluding the delims consumed by a trailing boundary.
 //  - On CGS_NOT_FOUND, to the end of the last token that did match (0 if none).
@@ -1346,8 +1346,8 @@ cgs__starts_with_tokens(cgs__strv_1(anystr_src), cgs__strv_1(delim_set), cgs_str
 //  token and/or end the last token with a delim. A leading delim matches a delim or the start of
 //  `src`, and a trailing one matches a delim or the end of `src`.
 // @ Return:
-//  `.err.ec`: CGS_OK if a match is found, otherwise CGS_NOT_FOUND.
-//  `.val`:
+//  - `.err.ec`: CGS_OK if a match is found, otherwise CGS_NOT_FOUND.
+//  - `.val`:
 //
 //  - On CGS_OK, a view into `src` from the first to the last matched token, excluding the delims
 //  consumed by a leading or trailing boundary.
