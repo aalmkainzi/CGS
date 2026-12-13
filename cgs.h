@@ -483,7 +483,7 @@ enum CGS__ErrorCode
 //  - CGS_OK: no error.
 //  - CGS_DST_TOO_SMALL: a fixed-capacity destination is too small.
 //  - CGS_ALLOC_ERROR: an allocation or reallocation failed.
-//  - CGS_INDEX_OUT_OF_BOUNDS: an index is past the end of a string.
+//  - CGS_INDEX_OUT_OF_BOUNDS: an index was passed that is past the end.
 //  - CGS_BAD_RANGE: a range starts after it ends.
 //  - CGS_NOT_FOUND: what was searched for was not found.
 //  - CGS_ALIASING_ERROR: an argument overlaps a destination that doesn't allow it.
@@ -491,7 +491,7 @@ enum CGS__ErrorCode
 //  - CGS_IO_ERROR: reading from or writing to a stream failed.
 //  - CGS_CALLBACK_EXIT: a callback asked to stop.
 //  - CGS_TOO_MANY_ARGS: more arguments were passed than a format string uses.
-//  - CGS_NOT_ENOUGH_ARGS: a format string refers to an argument that was not passed.
+//  - CGS_NOT_ENOUGH_ARGS: a format string uses more arguments than were passed.
 //  - CGS_BAD_FORMAT: a format string is malformed.
 typedef struct CGS_Error
 {
@@ -1098,7 +1098,6 @@ cgs__toupper(cgs__fmutstr_ref(mutstr))
 // @ Return:
 //  - If `dst` is not a CGS_DStr and `target` or `replacement` overlaps it, `.err.ec` is
 //    CGS_ALIASING_ERROR.
-//  - If `target` is not found in `dst`, `.err.ec` is CGS_NOT_FOUND.
 //  - If `dst` has a fixed capacity that is too small for every replacement, `.err.ec` is
 //    CGS_DST_TOO_SMALL and `.val` is the number of replacements made.
 //  - If `dst` is a CGS_DStr and reallocating it fails, `.err.ec` is CGS_ALLOC_ERROR and `dst` is
@@ -1313,9 +1312,8 @@ _Generic(typeof(src),                                                         \
 // @ Return:
 //  - `.err.ec`: CGS_OK if `src` begins with `tokens`, otherwise CGS_NOT_FOUND.
 //  - `.val`: A length measured from the start of `src`:
-//
-//  - On CGS_OK, to the end of the match, excluding the delims consumed by a trailing boundary.
-//  - On CGS_NOT_FOUND, to the end of the last token that did match (0 if none).
+//      - On CGS_OK, to the end of the match, excluding the delims consumed by a trailing boundary.
+//      - On CGS_NOT_FOUND, to the end of the last token that did match (0 if none).
 // @ Examples:
 //  1.
 //  CGS_Result(unsigned) a = cgs_starts_with_tokens("#include <a.h>", " \t", "#", "include");
@@ -1348,10 +1346,9 @@ cgs__starts_with_tokens(cgs__strv_1(anystr_src), cgs__strv_1(delim_set), cgs_str
 // @ Return:
 //  - `.err.ec`: CGS_OK if a match is found, otherwise CGS_NOT_FOUND.
 //  - `.val`:
-//
-//  - On CGS_OK, a view into `src` from the first to the last matched token, excluding the delims
-//  consumed by a leading or trailing boundary.
-//  - On CGS_NOT_FOUND, an empty view.
+//      - On CGS_OK, a view into `src` from the first to the last matched token, excluding the delims
+//      consumed by a leading or trailing boundary.
+//      - On CGS_NOT_FOUND, an empty view.
 // @ Examples:
 //  1.
 //  auto a = cgs_find_tokens("x = max(a, b);", " \t", "max", "(");
@@ -1695,7 +1692,7 @@ cgs__mutstr_ref_commit_appender(cgs_mutstr_ref(mutstr_owner), appender)
 //     length of `src`.
 //  3. Same as (2), but the view covers the range [from, to_exclusive). `from` must not be
 //     greater than `to_exclusive`, and `to_exclusive` must not be greater than the length of
-//     `str`.
+//     `src`.
 // @ Return:
 //  The constructed CGS_StrView. It is valid only as long as the data it views.
 #define cgs_strv(anystr, ...) \
@@ -1883,7 +1880,7 @@ cgs__as_ptr(a),
             writer,                                                                                                   \
             cgs__zstrv_1(fmt),                                                                                        \
             0 CGS__FOREACH(cgs__arg_count_each, __VA_ARGS__),                                                         \
-            (void*[]){CGS__FOREACH(cgs__as_ptr_elm, __VA_ARGS__)},                                                    \
+            (const void*[]){CGS__FOREACH(cgs__as_ptr_elm, __VA_ARGS__)},                                              \
             (CGS_Error(*[])(CGS_Writer*, const void*, CGS_StrView)){CGS__FOREACH(cgs__tostr_p_func_elm, __VA_ARGS__)} \
         )                                                                                                             \
     )                                                                                                                 \
@@ -1912,6 +1909,7 @@ cgs__as_ptr(a),
 //     - `%[(spec)]` and `%[idx(spec)]` also pass `spec` to the tostr of the argument. `spec` may
 //       contain parentheses as long as they are balanced.
 //     - `%%` writes a single '%'.
+//
 //     The grammar of a format specifier is:
 //     ```
 //     format-specifier:
@@ -1934,10 +1932,12 @@ cgs__as_ptr(a),
 //  - If `fmt` is malformed, CGS_BAD_FORMAT.
 //  - If `%[idx]` refers to an argument that was not passed, CGS_INDEX_OUT_OF_BOUNDS.
 //  - If `%[]` is used after the last argument was formatted, CGS_NOT_ENOUGH_ARGS.
-//  - If `fmt` has no `%[idx]` and not every argument was formatted, CGS_TOO_MANY_ARGS. This is
-//    only checked once the whole of `fmt` has been processed.
-//  The last four also fail an assertion through cgs_assert, so they are only returned if
-//  cgs_assert is overridden to not stop the program.
+//  - If no format specifier in `fmt` has an index and not every argument was formatted,
+//    CGS_TOO_MANY_ARGS. This is only checked once all of `fmt` has been processed.
+//
+//  The last four are also checked with cgs_assert, which stops the program by default. They are
+//  only returned if cgs_assert is defined in cgs.c to not stop it.
+//
 //  If no error occurs, CGS_OK is returned.
 // @ Examples:
 //  1.
@@ -1977,10 +1977,13 @@ cgs__fmt_helper(cgs__appendln_fmt_, cgs_writer_ptr(cgs__clear_and_return(cgs_mut
 //  2. CGS_DStr cgs_asprintf(CGS_Allocator *allocator, zstr_t fmt, ...T);
 // @ Description:
 //  1. Creates a CGS_DStr using the default allocator and formats `fmt` into it, as cgs_fmt does.
+//     Any error from formatting is discarded. To detect errors, call cgs_fmt on a CGS_DStr
+//     instead.
 //  2. Same as (1), but `allocator` is used for the CGS_DStr's allocations.
 // @ Return:
-//  The constructed CGS_DStr. If allocation fails, its `chars` is NULL and its length is 0.
-//  Release it with cgs_dstr_deinit(&dstr) when done.
+//  The constructed CGS_DStr. If an error occurs, it holds what was formatted before the error.
+//  If allocation fails, its `chars` is NULL and its length is 0. Release it with
+//  cgs_dstr_deinit(&dstr) when done.
 #define cgs_asprintf(allocator_or_fmt, ...)                                                                                                               \
 cgs__fmt_helper(                                                                                                                                          \
     _Generic(allocator_or_fmt, CGS_Allocator*: cgs__asprintf_with_allocator, default: cgs__asprintf),                                                     \
@@ -2702,10 +2705,10 @@ CGS_API CGS_Error cgs__fmutstr_ref_append_fread_until(CGS__FixedMutStrRef dst, F
 CGS_API unsigned int cgs__fprint_strv(FILE *stream, CGS_StrView str);
 CGS_API unsigned int cgs__fprintln_strv(FILE *stream, CGS_StrView str);
 
-CGS_API CGS_Error cgs__append_fmt(CGS_Writer *dst, CGS_ZStrView fmt, unsigned int nargs, void **objs, CGS_Error(*tostr_p_funcs[])(CGS_Writer*, const void*, CGS_StrView));
-CGS_API CGS_Error cgs__appendln_fmt_(CGS_Writer *dst, CGS_ZStrView fmt, unsigned int nargs, void **objs, CGS_Error(*tostr_p_funcs[])(CGS_Writer*, const void*, CGS_StrView));
-CGS_API CGS_DStr cgs__asprintf(CGS_Writer *dst, CGS_ZStrView fmt, unsigned int nargs, void **objs, CGS_Error(*tostr_p_funcs[])(CGS_Writer*, const void*, CGS_StrView));
-CGS_API CGS_DStr cgs__asprintf_with_allocator(CGS_Writer *dst, CGS_ZStrView fmt, unsigned int nargs, void **objs, CGS_Error(*tostr_p_funcs[])(CGS_Writer*, const void*, CGS_StrView));
+CGS_API CGS_Error cgs__append_fmt(CGS_Writer *dst, CGS_ZStrView fmt, unsigned int nargs, const void **objs, CGS_Error(*tostr_p_funcs[])(CGS_Writer*, const void*, CGS_StrView));
+CGS_API CGS_Error cgs__appendln_fmt_(CGS_Writer *dst, CGS_ZStrView fmt, unsigned int nargs, const void **objs, CGS_Error(*tostr_p_funcs[])(CGS_Writer*, const void*, CGS_StrView));
+CGS_API CGS_DStr cgs__asprintf(CGS_Writer *dst, CGS_ZStrView fmt, unsigned int nargs, const void **objs, CGS_Error(*tostr_p_funcs[])(CGS_Writer*, const void*, CGS_StrView));
+CGS_API CGS_DStr cgs__asprintf_with_allocator(CGS_Writer *dst, CGS_ZStrView fmt, unsigned int nargs, const void **objs, CGS_Error(*tostr_p_funcs[])(CGS_Writer*, const void*, CGS_StrView));
 
 CGS_API CGS_MutStrRefWriter cgs__mutstr_ref_to_writer(CGS_MutStrRef ref);
 

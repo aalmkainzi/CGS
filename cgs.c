@@ -1642,7 +1642,8 @@ CGS_API CGS_Result(unsigned) cgs__fmutstr_ref_replace(CGS__FixedMutStrRef str, C
             err = cgs__fmutstr_ref_insert(str, replacement, i);
             replace_count += 1;
         }
-        goto out;
+
+        return (CGS_Result(unsigned)) {.val = replace_count, .err = err};
     }
 
     if (target.len < replacement.len)
@@ -1738,9 +1739,6 @@ CGS_API CGS_Result(unsigned) cgs__fmutstr_ref_replace(CGS__FixedMutStrRef str, C
     if (str.cap > 0)
         str.chars[*str.len] = '\0';
 
-out:
-    if (replace_count == 0 && err.ec == CGS_OK)
-        err.ec = CGS_NOT_FOUND;
     return (CGS_Result(unsigned)) {.val = replace_count, .err = err};
 }
 
@@ -2852,174 +2850,86 @@ CGS_API CGS_Error cgs__ChainWriter_write(CGS_Writer *dst, CGS_StrView str)
     return err1.ec == CGS_OK ? err2 : err1;
 }
 
-CGS_PRIVATE CGS_Error cgs__parse_optional_grouping(const char **fmt_walk, char closer)
-{
-    while ((*fmt_walk)[0] != '\0' && (*fmt_walk)[0] != closer)
-    {
-        if ((*fmt_walk)[0] == '(')
-        {
-            (*fmt_walk) += 1;
-            CGS_Error err = cgs__parse_optional_grouping(fmt_walk, ')');
-            if (err.ec != CGS_OK)
-                return err;
-        }
-        else if ((*fmt_walk)[0] == '[')
-        {
-            (*fmt_walk) += 1;
-            CGS_Error err = cgs__parse_optional_grouping(fmt_walk, ']');
-            if (err.ec != CGS_OK)
-                return err;
-        }
-        else if ((*fmt_walk)[0] == ']' || (*fmt_walk)[0] == ')')
-        {
-            return (CGS_Error) {CGS_BAD_FORMAT};
-        }
-        else
-        {
-            (*fmt_walk) += 1;
-        }
-    }
-
-    if ((*fmt_walk)[0] == '\0')
-    {
-        return (CGS_Error) {CGS_BAD_FORMAT};
-    }
-    else
-    {
-        (*fmt_walk) += 1;
-    }
-    return (CGS_Error) {CGS_OK};
-}
-
-CGS_PRIVATE CGS_Error cgs__parse_optional_format_string(const char **fmt_walk, CGS_StrView *fmt_arg)
+CGS_PRIVATE CGS_Error cgs__parse_fmt_spec(const char **fmt_walk, CGS_StrView *fmt_arg)
 {
     cgs_assert((*fmt_walk)[-1] == '(');
 
     fmt_arg->chars = *fmt_walk;
-    CGS_Error err  = cgs__parse_optional_grouping(fmt_walk, ')');
-    if (err.ec != CGS_OK)
-        return err;
-    fmt_arg->len = (unsigned int)(((*fmt_walk) - 1) - fmt_arg->chars);
-    return (CGS_Error) {CGS_OK};
+
+    int level = 1;
+    while ((*fmt_walk)[0] != '\0' && (*fmt_walk)[0] != ')' && level == 0)
+    {
+        if ((*fmt_walk)[0] != '(')
+            level++;
+        else if ((*fmt_walk)[0] != ')')
+            level--;
+
+        *fmt_walk += 1;
+        fmt_arg->len += 1;
+    }
+
+    // string ended before closing )
+    if (level != 0)
+        return (CGS_Error){CGS_BAD_FORMAT};
+
+    // skip the )
+    *fmt_walk += 1;
+    return (CGS_Error){CGS_OK};
 }
 
 CGS_API CGS_Error cgs__append_fmt(
-    CGS_Writer *dst, CGS_ZStrView fmt, unsigned int nargs, void **objs,
+    CGS_Writer *dst, CGS_ZStrView fmt, unsigned int nargs, const void **objs,
     CGS_Error (*tostr_p_funcs[])(CGS_Writer *, const void *, CGS_StrView fmt_arg)
 )
 {
-    enum
-    {
-        UNKNOWN_INDEX_MODE,
-        AUTO_INDEX_MODE,
-        SPECIFY_INDEX_MODE
-    };
-
-    uint8_t index_mode = UNKNOWN_INDEX_MODE;
-
-    const char *fmt_walk = fmt.chars;
-
-    size_t how_many_formatted = 0;
     CGS_Error err             = {CGS_OK};
+    const char *fmt_walk = fmt.chars;
+    size_t how_many_formatted = 0;
+    unsigned int next_idx = 0;
+    bool used_explicit_idx = false;
 
     const char *fmt_end = fmt.chars + fmt.len;
     while (fmt_walk[0] != '\0' && err.ec == CGS_OK)
     {
         const char *found   = memchr(fmt_walk, '%', fmt_end - fmt_walk);
-        CGS_StrView fmt_arg = {};
         if (found)
         {
             unsigned int index = (unsigned int)(found - fmt_walk);
             CGS_StrView chunk  = {.chars = fmt_walk, .len = index};
-            fmt_walk += (index + 2);
+            fmt_walk += index + 1;
 
-            switch (fmt_walk[-1])
+            switch (fmt_walk[0])
             {
-                case '(':
-                {
-                    err = cgs__parse_optional_format_string(&fmt_walk, &fmt_arg);
-                    if (err.ec != CGS_OK)
-                        goto out;
-                }
-                // fallthrough
-                case '?':
-                {
-                    if (index_mode == SPECIFY_INDEX_MODE)
-                    {
-                        cgs_assert(0); // cannot change arg indexing mode. either all formats use index, or all automatic index
-                        err.ec = CGS_BAD_FORMAT;
-                        goto out;
-                    }
-                    index_mode = AUTO_INDEX_MODE;
-
-                    err = cgs__invoke_writer(dst, chunk);
-
-                    if (err.ec != CGS_OK)
-                        goto out;
-
-                    if (how_many_formatted >= nargs)
-                    {
-                        cgs_assert(0); // not enough format args
-                        err.ec = CGS_NOT_ENOUGH_ARGS;
-                        goto out;
-                    }
-                    err = tostr_p_funcs[how_many_formatted](dst, objs[how_many_formatted], fmt_arg);
-                    how_many_formatted += 1;
-                }
-                break;
                 case '[':
                 {
-                    if (index_mode == AUTO_INDEX_MODE)
+                    fmt_walk += 1;
+                    if (fmt_walk[0] >= '0' && fmt_walk[0] <= '9')
                     {
-                        cgs_assert(0); // cannot change arg indexing mode. either all formats use index, or all automatic index
-                        err.ec = CGS_BAD_FORMAT;
-                        goto out;
+                        used_explicit_idx = true;
+                        next_idx = strtoul(fmt_walk, (char**)&fmt_walk, 10);
                     }
 
-                    index_mode = SPECIFY_INDEX_MODE;
+                    CGS_StrView spec = {};
 
-                    char *end               = NULL;
-                    unsigned long arg_index = strtoul(fmt_walk, &end, 10); // we can assume fmt is null terminated
-
-                    if (end == fmt_walk)
+                    if (fmt_walk[0] == '(')
                     {
-                        cgs_assert(0);
-                        err.ec = CGS_BAD_FORMAT;
-                        goto out;
-                    }
-
-                    unsigned int end_pos = (unsigned int)(end - fmt_walk) + 1;
-
-                    fmt_walk += end_pos;
-
-                    if (fmt_walk[-1] == '(')
-                    {
-                        err = cgs__parse_optional_format_string(&fmt_walk, &fmt_arg);
-                        fmt_walk += 1;
+                        err = cgs__parse_fmt_spec(&fmt_walk, &spec);
                         if (err.ec != CGS_OK)
-                            goto out;
+                            return err;
                     }
 
-                    if (fmt_walk[-1] != ']')
-                    {
-                        cgs_assert(0);
-                        err.ec = CGS_BAD_FORMAT;
-                        goto out;
-                    }
-
-                    if (arg_index >= nargs)
-                    {
-                        cgs_assert(0); // not enough format args
-                        err.ec = CGS_INDEX_OUT_OF_BOUNDS;
-                        goto out;
-                    }
+                    if (fmt_walk[0] != ']')
+                        return (CGS_Error){CGS_BAD_FORMAT};
+                    fmt_walk += 1;
 
                     err = cgs__invoke_writer(dst, chunk);
-
                     if (err.ec != CGS_OK)
-                        goto out;
+                        return err;
 
-                    err = tostr_p_funcs[arg_index](dst, objs[arg_index], fmt_arg);
+                    const void *obj = objs[next_idx];
+                    auto tostr = tostr_p_funcs[next_idx];
+                    err = tostr(dst, obj, spec);
+                    next_idx++;
                 }
                 break;
                 case '%':
@@ -3031,8 +2941,7 @@ CGS_API CGS_Error cgs__append_fmt(
                 default:
                 {
                     cgs_assert(0); // lone percent
-                    err.ec = CGS_BAD_FORMAT;
-                    goto out;
+                    return (CGS_Error){CGS_BAD_FORMAT};
                 }
             }
         }
@@ -3042,17 +2951,16 @@ CGS_API CGS_Error cgs__append_fmt(
             break;
         }
     }
-out:
 
-    if (err.ec == CGS_OK && how_many_formatted < nargs && index_mode != SPECIFY_INDEX_MODE)
-    {
+    // TODO if user used the %[idx] syntax, never return CGS_TOO_MANY_ARGS
+    if (err.ec == CGS_OK && !used_explicit_idx && how_many_formatted < nargs)
         return (CGS_Error) {CGS_TOO_MANY_ARGS};
-    }
+
     return err;
 }
 
 CGS_API CGS_Error cgs__appendln_fmt_(
-    CGS_Writer *dst, CGS_ZStrView fmt, unsigned int nargs, void **objs,
+    CGS_Writer *dst, CGS_ZStrView fmt, unsigned int nargs, const void **objs,
     CGS_Error (*tostr_p_funcs[])(CGS_Writer *, const void *, CGS_StrView fmt_arg)
 )
 {
@@ -3064,7 +2972,7 @@ CGS_API CGS_Error cgs__appendln_fmt_(
 }
 
 CGS_API CGS_DStr cgs__asprintf(
-    CGS_Writer *dst, CGS_ZStrView fmt, unsigned int nargs, void **objs,
+    CGS_Writer *dst, CGS_ZStrView fmt, unsigned int nargs, const void **objs,
     CGS_Error (*tostr_p_funcs[])(CGS_Writer *, const void *, CGS_StrView fmt_arg)
 )
 {
@@ -3073,7 +2981,7 @@ CGS_API CGS_DStr cgs__asprintf(
 }
 
 CGS_API CGS_DStr cgs__asprintf_with_allocator(
-    CGS_Writer *dst, CGS_ZStrView fmt, unsigned int nargs, void **objs,
+    CGS_Writer *dst, CGS_ZStrView fmt, unsigned int nargs, const void **objs,
     CGS_Error (*tostr_p_funcs[])(CGS_Writer *, const void *, CGS_StrView fmt_arg)
 )
 {
