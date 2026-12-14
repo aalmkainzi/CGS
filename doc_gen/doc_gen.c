@@ -27,10 +27,8 @@ typedef struct Overload
 {
     CGS_StrView decl;
 
-    unsigned int desc_leading_spaces;
     CGS_StrView desc;
 
-    unsigned int ret_leading_spaces;
     CGS_StrView ret;
 
     struct Overload *next;
@@ -55,6 +53,9 @@ typedef struct API
     bool one_desc;
     bool one_ret;
 
+    unsigned int desc_leading_spaces;
+    unsigned int ret_leading_spaces;
+
     int n_overloads;
     Overload *overloads;
 
@@ -66,6 +67,8 @@ typedef struct API
 typedef struct Type
 {
     CGS_StrView name;
+
+    unsigned int desc_leading_spaces;
     CGS_StrView desc;
     Example *examples;
     struct Type *next;
@@ -84,9 +87,9 @@ typedef struct Word
 
 enum ExpectNextFlags : unsigned char
 {
-    NO_SKIP_BEFORE           = 0b00000000,
-    SKIP_BEFORE_NON_NEWLINE  = 0b00000001,
-    SKIP_BEFORE              = 0b00000011,
+    NO_SKIP_BEFORE          = 0b00000000,
+    SKIP_BEFORE_NON_NEWLINE = 0b00000001,
+    SKIP_BEFORE             = 0b00000011,
 
     NO_SKIP_AFTER          = 0b00000000,
     SKIP_AFTER_NON_NEWLINE = 0b00000100,
@@ -254,56 +257,73 @@ static CGS_StrView trim_end(CGS_StrView s)
     return s;
 }
 
-#define parse_text_section(memb) \
-api->one_##memb = api->n_overloads <= 1 || cgs_skip_any(walk, non_newline_whitespace).chars[0] != '1';           \
-                                                                                                                 \
-Overload *o = api->overloads;                                                                                    \
-int i       = 0;                                                                                                 \
-                                                                                                                 \
-if (!api->one_##memb)                                                                                              \
-{                                                                                                                \
-    api->memb##_leading_spaces = cgs_spn(walk, non_newline_whitespace).len + 2; \
-    \
-    while (o)                                                                                                    \
-    {                                                                                                            \
-        expect_next(&walk, ((char[]) {'1' + i++, '.', 0}), SKIP_BEFORE_NON_NEWLINE | SKIP_AFTER_NON_NEWLINE);    \
-                                                                                                                 \
-                                                                                                                 \
-        o->memb.leading_spaces = text_start - line_start;                                                        \
-                                                                                                                 \
-        CGS_Result(unsigned) next_boundary;                                                                      \
-        if (o->next)                                                                                             \
-            next_boundary = cgs_find(walk, ((char[]) {'1' + i, '.', 0}));                                        \
-        else                                                                                                     \
-        { \
-            next_boundary = cgs_find(walk, '@');                                                                 \
-            if (next_boundary.err.ec == CGS_NOT_FOUND) \
-            { \
-                next_boundary = (CGS_Result(unsigned)){.val = walk.len}; \
-                stage = DONE_STAGE; \
-            } \
-        } \
-                                                                                                                 \
-        if (next_boundary.err.ec != CGS_OK)                                                                      \
-        {                                                                                                        \
-            cgs_printf("could not find next description");                                                       \
-            cgs_fwriteln(stderr, cgs_strv(walk, 0, cgs_find(walk, '\n').val));                                   \
-            return NULL;                                                                                         \
-        }                                                                                                        \
-                                                                                                                 \
-        o->desc.s = trim_end(cgs_strv(walk, 0, next_boundary.val));                                              \
-        cgs_advance(&walk, next_boundary.val);                                                                   \
-                                                                                                                 \
-        o = o->next;                                                                                             \
-    }                                                                                                            \
-}                                                                                                                \
-else                                                                                                             \
-{                                                                                                                \
-    auto next_boundary = cgs_find(walk, "@");                                                                    \
-    o->desc.leading_spaces = cgs_spn(walk, " ").len;                                                             \
-    o->desc.s            = trim_end(cgs_strv(walk, 0, next_boundary.val));                                       \
-    cgs_advance(&walk, next_boundary.val);                                                                       \
-}
+#define parse_text_section(memb)                                                                                           \
+    do                                                                                                                     \
+    {                                                                                                                      \
+        if (walk.chars[0] == '\n')                                                                                         \
+            cgs_advance(&walk, 1);                                                                                         \
+                                                                                                                           \
+        api->one_##memb = api->n_overloads <= 1 || cgs_skip_any(walk, non_newline_whitespace).chars[0] != '1';             \
+                                                                                                                           \
+        Overload *o = api->overloads;                                                                                      \
+        int i       = 0;                                                                                                   \
+                                                                                                                           \
+        if (!api->one_##memb)                                                                                              \
+        {                                                                                                                  \
+            api->memb##_leading_spaces = cgs_spn(walk, non_newline_whitespace).len + 2;                                    \
+            api->memb##_leading_spaces += cgs_spn(cgs_strv(walk, api->memb##_leading_spaces), non_newline_whitespace).len; \
+            while (o)                                                                                                      \
+            {                                                                                                              \
+                expect_next(&walk, ((char[]) {'1' + i++, '.', 0}), SKIP_BEFORE_NON_NEWLINE | SKIP_AFTER_NON_NEWLINE);      \
+                                                                                                                           \
+                CGS_Result(unsigned) next_boundary;                                                                        \
+                if (o->next)                                                                                               \
+                    next_boundary = cgs_find(walk, ((char[]) {'1' + i, '.', 0}));                                          \
+                else                                                                                                       \
+                {                                                                                                          \
+                    next_boundary = cgs_find(walk, '@');                                                                   \
+                    if (next_boundary.err.ec == CGS_NOT_FOUND)                                                             \
+                    {                                                                                                      \
+                        next_boundary = (CGS_Result(unsigned)) {.val = walk.len};                                          \
+                        stage         = DONE_STAGE;                                                                        \
+                    }                                                                                                      \
+                    else                                                                                                   \
+                    {                                                                                                      \
+                        stage += 1;                                                                                        \
+                    }                                                                                                      \
+                }                                                                                                          \
+                                                                                                                           \
+                if (next_boundary.err.ec != CGS_OK)                                                                        \
+                {                                                                                                          \
+                    cgs_printf("could not find next description");                                                         \
+                    cgs_fwriteln(stderr, cgs_strv(walk, 0, cgs_find(walk, '\n').val));                                     \
+                    return NULL;                                                                                           \
+                }                                                                                                          \
+                                                                                                                           \
+                o->memb = trim_end(cgs_strv(walk, 0, next_boundary.val));                                                  \
+                cgs_advance(&walk, next_boundary.val);                                                                     \
+                                                                                                                           \
+                o = o->next;                                                                                               \
+            }                                                                                                              \
+        }                                                                                                                  \
+        else                                                                                                               \
+        {                                                                                                                  \
+            api->memb##_leading_spaces = cgs_spn(walk, non_newline_whitespace).len;                                        \
+            auto next_boundary         = cgs_find(walk, "@");                                                              \
+            if (next_boundary.err.ec == CGS_NOT_FOUND)                                                                     \
+            {                                                                                                              \
+                                                                                                                           \
+                stage         = DONE_STAGE;                                                                                \
+                next_boundary = (CGS_Result(unsigned)) {.val = walk.len};                                                  \
+            }                                                                                                              \
+            else                                                                                                           \
+            {                                                                                                              \
+                stage += 1;                                                                                                \
+            }                                                                                                              \
+            o->memb = trim_end(cgs_strv(walk, 0, next_boundary.val));                                                      \
+            cgs_advance(&walk, next_boundary.val);                                                                         \
+        }                                                                                                                  \
+    } while (0)
 
 static API *parse_api(CGS_StrView src)
 {
@@ -427,54 +447,7 @@ static API *parse_api(CGS_StrView src)
                 cgs_advance(&walk, desc_found.val);
                 cgs_skip_any(&walk, non_newline_whitespace);
 
-                if (walk.chars[0] == '\n')
-                    cgs_advance(&walk, 1);
-
-                api->one_desc = api->n_overloads <= 1 || cgs_skip_any(walk, non_newline_whitespace).chars[0] != '1';
-
-                Overload *o = api->overloads;
-                int i       = 0;
-
-                if (!api->one_desc)
-                {
-                    while (o)
-                    {
-                        const char *line_start = walk.chars;
-
-                        expect_next(&walk, ((char[]) {'1' + i++, '.', 0}), SKIP_BEFORE_NON_NEWLINE | SKIP_AFTER_NON_NEWLINE);
-
-                        const char *text_start = walk.chars;
-
-                        o->desc.leading_spaces = text_start - line_start;
-
-                        CGS_Result(unsigned) next_boundary;
-                        if (o->next)
-                            next_boundary = cgs_find(walk, ((char[]) {'1' + i, '.', 0}));
-                        else
-                            next_boundary = cgs_find(walk, '@');
-
-                        if (next_boundary.err.ec != CGS_OK)
-                        {
-                            cgs_printf("could not find next description");
-                            cgs_fwriteln(stderr, cgs_strv(walk, 0, cgs_find(walk, '\n').val));
-                            return NULL;
-                        }
-
-                        o->desc.s = trim_end(cgs_strv(walk, 0, next_boundary.val));
-                        cgs_advance(&walk, next_boundary.val);
-
-                        o = o->next;
-                    }
-                }
-                else
-                {
-                    auto next_boundary = cgs_find(walk, "@");
-                    o->desc.leading_spaces = cgs_spn(walk, " ").len;
-                    o->desc.s            = trim_end(cgs_strv(walk, 0, next_boundary.val));
-                    cgs_advance(&walk, next_boundary.val);
-                }
-
-                stage = RETURN_STAGE;
+                parse_text_section(desc);
             }
             break;
 
@@ -490,61 +463,7 @@ static API *parse_api(CGS_StrView src)
                 cgs_advance(&walk, return_found.val);
                 cgs_skip_any(&walk, non_newline_whitespace);
 
-                if (walk.chars[0] == '\n')
-                    cgs_advance(&walk, 1);
-
-                api->one_ret = api->n_overloads <= 1 || cgs_skip_any(walk, non_newline_whitespace).chars[0] != '1';
-
-                Overload *o = api->overloads;
-                int i       = 0;
-
-                stage = EXAMPLES_STAGE; // setting the '@ Examples' stage now, because we determine if it exists in the next block, and set stage
-                                        // to DONE_STAGE if not.
-
-                if (!api->one_ret)
-                {
-                    while (o)
-                    {
-                        expect_next(&walk, ((char[]) {'1' + i++, '.', 0}));
-
-                        CGS_Result(unsigned) next_boundary;
-                        if (o->next)
-                        {
-                            next_boundary = cgs_find(walk, ((char[]) {'1' + i, '.', 0}));
-                        }
-                        else
-                        {
-                            next_boundary = cgs_find(walk, '@'); // possibly @ Examples ahead
-                            if (next_boundary.err.ec == CGS_NOT_FOUND)
-                            {
-                                next_boundary = (CGS_Result(unsigned)) {.val = walk.len};
-                                stage         = DONE_STAGE;
-                            }
-                        }
-
-                        if (next_boundary.err.ec != CGS_OK)
-                        {
-                            cgs_printf("could not find next description");
-                            return NULL;
-                        }
-
-                        o->ret = trim_end(cgs_strv(walk, 0, next_boundary.val));
-                        cgs_advance(&walk, next_boundary.val);
-
-                        o = o->next;
-                    }
-                }
-                else
-                {
-                    auto next_boundary = cgs_find(walk, '@');
-                    if (next_boundary.err.ec == CGS_NOT_FOUND)
-                    {
-                        next_boundary = (CGS_Result(unsigned)) {.val = walk.len};
-                        stage         = DONE_STAGE;
-                    }
-                    o->ret = trim_end(cgs_strv(walk, 0, next_boundary.val));
-                    cgs_advance(&walk, next_boundary.val);
-                }
+                parse_text_section(ret);
             }
             break;
 
@@ -577,7 +496,7 @@ static Type *parse_type(CGS_StrView src)
         return NULL;
     }
     cgs_advance(&walk, type_found.val);
-    cgs_skip_any(&walk, whitespace);
+    cgs_skip_any(&walk, non_newline_whitespace);
 
     type->name = cgs_spn(walk, ident_charset);
     cgs_advance(&walk, type->name.len);
@@ -591,7 +510,12 @@ static Type *parse_type(CGS_StrView src)
         return NULL;
     }
     cgs_advance(&walk, desc_found.val);
-    cgs_skip_any(&walk, whitespace);
+    cgs_skip_any(&walk, non_newline_whitespace);
+
+    if (walk.chars[0] == '\n')
+        cgs_advance(&walk, 1);
+
+    type->desc_leading_spaces = cgs_spn(walk, non_newline_whitespace).len;
 
     bool has_examples = true;
 
@@ -685,8 +609,8 @@ void parse_examples(Example **next_example, CGS_StrView *walk)
 static bool expect_next_(CGS_StrView *base, CGS_StrView expect, enum ExpectNextFlags flags)
 {
     unsigned char l = flags & 0b00000011;
-    char *skip = "";
-    switch(l)
+    char *skip      = "";
+    switch (l)
     {
         case SKIP_BEFORE:
             skip = whitespace;
@@ -723,17 +647,16 @@ static CGS_Error write_function(CGS_Writer *dst, Overload func, CGS_StrView)
     return cgs_append(dst, cgs_trim_view(func.decl));
 }
 
-static void write_words(CGS_Writer *dst, CGS_StrView s)
+static void write_words(CGS_Writer *dst, CGS_StrView s, int line_leading_spaces)
 {
-    // this is to skip spaces at the start of a newline
     bool in_tick = false;
 
     int i = 0;
-    unsigned int base_indent = 0;
-    while(s.chars[i++] == ' ')
-        base_indent++;
-
-    cgs_advance(&s, base_indent);
+    while (s.chars[0] == ' ' && i < line_leading_spaces)
+    {
+        cgs_advance(&s, 1);
+        i++;
+    }
 
     while (s.len)
     {
@@ -789,18 +712,46 @@ static void write_words(CGS_Writer *dst, CGS_StrView s)
             cgs_advance(&s, word.s.len);
             continue;
         }
+        if ((s.chars[0] == '\'' || s.chars[0] == '\"') && !in_tick)
+        {
+            char quote_char = s.chars[0];
+            CGS_StrView next_word = cgs_cspn(cgs_strv(s, 1), whitespace "\'\"");
+            
+            // we dont want to tick things like: can't
+            // so it must be either "", or be a single continuous word between ''
+            if (quote_char == '\"' || (next_word.len && next_word.chars[next_word.len] == '\''))
+            {
+                cgs_putc(dst, '`');
+                cgs_putc(dst, quote_char);
+                cgs_advance(&s, 1);
+                
+                while (s.len && s.chars[0] != quote_char)
+                {
+                    cgs_putc(dst, s.chars[0]);
+                    cgs_advance(&s, 1);
+                }
+                cgs_putc(dst, quote_char);
+                cgs_putc(dst, '`');
+                cgs_advance(&s, 1);
+                continue;
+            }
+        }
 
         if (s.chars[0] == '\n')
         {
-            while(s.chars[0] == '\n')
+            while (s.chars[0] == '\n')
             {
                 cgs_putc(dst, '\n');
                 cgs_advance(&s, 1);
             }
 
-            assert(cgs_spn(s, " ").len >= base_indent);
+            int i = 0;
+            while (s.chars[0] == ' ' && i < line_leading_spaces)
+            {
+                cgs_advance(&s, 1);
+                i++;
+            }
 
-            cgs_advance(&s, base_indent);
             continue;
         }
 
@@ -851,7 +802,7 @@ static CGS_Error write_api(CGS_Writer *dst, API api, CGS_StrView)
     o = api.overloads;
     if (api.one_desc)
     {
-        write_words(dst, o->desc);
+        write_words(dst, o->desc, api.desc_leading_spaces);
     }
     else
     {
@@ -859,7 +810,7 @@ static CGS_Error write_api(CGS_Writer *dst, API api, CGS_StrView)
         while (o)
         {
             cgs_appendf(dst, "%[]. ", i);
-            write_words(dst, o->desc);
+            write_words(dst, o->desc, api.desc_leading_spaces);
             cgs_putc(dst, '\n');
             o = o->next;
             i++;
@@ -871,7 +822,7 @@ static CGS_Error write_api(CGS_Writer *dst, API api, CGS_StrView)
 
     if (api.one_ret)
     {
-        write_words(dst, o->ret);
+        write_words(dst, o->ret, api.ret_leading_spaces);
     }
     else
     {
@@ -879,7 +830,7 @@ static CGS_Error write_api(CGS_Writer *dst, API api, CGS_StrView)
         while (o)
         {
             cgs_appendf(dst, "%[]. ", i);
-            write_words(dst, o->ret);
+            write_words(dst, o->ret, api.ret_leading_spaces);
             cgs_putc(dst, '\n');
             o = o->next;
             i++;
@@ -904,7 +855,7 @@ static CGS_Error write_type(CGS_Writer *dst, Type type, CGS_StrView)
 {
     cgs_appendf(dst, "<a id=\"%[0]\"></a>\n\n## `%[0]`\n", type.name);
     cgs_appendf(dst, "\n### Description\n\n");
-    write_words(dst, type.desc);
+    write_words(dst, type.desc, type.desc_leading_spaces);
     cgs_putc(dst, '\n');
     if (type.examples)
     {

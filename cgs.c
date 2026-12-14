@@ -525,6 +525,7 @@ CGS_PRIVATE unsigned int cgs__chars_strlen(const char *chars, unsigned int cap)
     }
     else
     {
+        cgs_assert(0);
         len = cap - 1;
     }
 
@@ -614,7 +615,7 @@ CGS_API CGS_Error cgs__dstr_append(CGS_DStr *dstr, CGS_StrView src)
 
     if (err.ec == CGS_OK)
     {
-        cgs__memmove(dstr->chars + dstr->len, to_append.chars, to_append.len * sizeof(unsigned char));
+        memmove(dstr->chars + dstr->len, to_append.chars, to_append.len * sizeof(unsigned char));
 
         dstr->len += to_append.len;
         dstr->chars[dstr->len] = '\0';
@@ -644,8 +645,8 @@ CGS_API CGS_Error cgs__dstr_prepend_strv(CGS_DStr *dstr, CGS_StrView src)
 
     if (err.ec == CGS_OK)
     {
-        cgs__memmove(dstr->chars + to_prepend.len, dstr->chars, dstr->len);
-        cgs__memmove(dstr->chars, to_prepend.chars, to_prepend.len);
+        memmove(dstr->chars + to_prepend.len, dstr->chars, dstr->len);
+        memmove(dstr->chars, to_prepend.chars, to_prepend.len);
 
         dstr->len += to_prepend.len;
         dstr->chars[dstr->len] = '\0';
@@ -657,7 +658,10 @@ CGS_API CGS_Error cgs__dstr_prepend_strv(CGS_DStr *dstr, CGS_StrView src)
 CGS_API CGS_Error cgs__dstr_insert(CGS_DStr *dstr, CGS_StrView src, unsigned int idx)
 {
     if (idx > dstr->len)
+    {
+        cgs_assert(0);
         return (CGS_Error) {CGS_INDEX_OUT_OF_BOUNDS};
+    }
 
     CGS_Error err;
 
@@ -832,7 +836,10 @@ CGS_API CGS_Error cgs__fmutstr_ref_insert(CGS__FixedMutStrRef dst, CGS_StrView s
 {
     unsigned int len = *dst.len;
     if (idx > len)
+    {
+        cgs_assert(0);
         return (CGS_Error) {CGS_INDEX_OUT_OF_BOUNDS};
+    }
     if (dst.cap - 1 == len)
     {
         if (src.len)
@@ -844,7 +851,7 @@ CGS_API CGS_Error cgs__fmutstr_ref_insert(CGS__FixedMutStrRef dst, CGS_StrView s
     unsigned int nb_chars_to_insert = cgs__uint_min(dst.cap - len - 1, src.len);
 
     // shift right
-    cgs__memmove(dst.chars + idx + nb_chars_to_insert, dst.chars + idx, len - idx + 1);
+    memmove(dst.chars + idx + nb_chars_to_insert, dst.chars + idx, len - idx + 1);
 
     if (cgs__is_strv_within((CGS_StrView) {dst.chars, *dst.len}, src))
     {
@@ -854,13 +861,13 @@ CGS_API CGS_Error cgs__fmutstr_ref_insert(CGS__FixedMutStrRef dst, CGS_StrView s
         unsigned int still = idx > src_idx ? cgs__uint_min(idx - src_idx, nb_chars_to_insert) : 0;
 
         // insert the src
-        cgs__memmove(dst.chars + idx, dst.chars + src_idx, still);
-        cgs__memmove(dst.chars + idx + still, dst.chars + src_idx + nb_chars_to_insert + still, nb_chars_to_insert - still);
+        memmove(dst.chars + idx, dst.chars + src_idx, still);
+        memmove(dst.chars + idx + still, dst.chars + src_idx + nb_chars_to_insert + still, nb_chars_to_insert - still);
     }
     else
     {
         // insert the src
-        cgs__memmove(dst.chars + idx, src.chars, nb_chars_to_insert);
+        memmove(dst.chars + idx, src.chars, nb_chars_to_insert);
     }
 
     len += nb_chars_to_insert;
@@ -938,7 +945,7 @@ CGS_API CGS_Error cgs__dstr_copy(CGS_DStr *dstr, CGS_StrView src)
 
     if (err.ec == CGS_OK)
     {
-        cgs__memmove(dstr->chars, src.chars, src.len * sizeof(unsigned char));
+        memmove(dstr->chars, src.chars, src.len * sizeof(unsigned char));
 
         dstr->len              = src.len;
         dstr->chars[dstr->len] = '\0';
@@ -1045,16 +1052,18 @@ CGS_API CGS_Error cgs__fmutstr_ref_delete_range(CGS__FixedMutStrRef str, unsigne
 
     if (end > len || begin > len)
     {
+        cgs_assert(0);
         return (CGS_Error) {CGS_INDEX_OUT_OF_BOUNDS};
     }
     if (begin > end)
     {
+        cgs_assert(0);
         return (CGS_Error) {CGS_BAD_RANGE};
     }
 
     unsigned int substr_len = end - begin;
 
-    cgs__memmove(str.chars + begin, str.chars + begin + substr_len, len - begin - substr_len);
+    memmove(str.chars + begin, str.chars + begin + substr_len, len - begin - substr_len);
 
     len -= substr_len;
 
@@ -1315,7 +1324,7 @@ CGS_API CGS_StrView cgs__skip_any(CGS_StrView src, CGS_StrView delim_set)
 
 CGS_API void cgs__skip_walk(CGS_StrView *src, char delim)
 {
-    *src = cgs_skip(*src, delim);
+    *src = cgs__skip(*src, delim);
 }
 
 CGS_API void cgs__skip_any_walk(CGS_StrView *src, CGS_StrView delim_set)
@@ -1323,7 +1332,29 @@ CGS_API void cgs__skip_any_walk(CGS_StrView *src, CGS_StrView delim_set)
     *src = cgs_skip_any(*src, delim_set);
 }
 
+CGS__NODISCARD("discarding the skipped view")
+CGS_API CGS_ZStrView cgs__zstrv_skip(CGS_ZStrView src, char delim)
+{
+    CGS_StrView skipped = cgs__skip(cgs__strv_zstrv1(src), delim);
+    return (CGS_ZStrView){skipped.chars, skipped.len};
+}
 
+CGS__NODISCARD("discarding the skipped view")
+CGS_API CGS_ZStrView cgs__zstrv_skip_any(CGS_ZStrView src, CGS_StrView delim_set)
+{
+    CGS_StrView skipped = cgs__skip_any(cgs__strv_zstrv1(src), delim_set);
+    return (CGS_ZStrView){skipped.chars, skipped.len};
+}
+
+CGS_API void cgs__zstrv_skip_walk(CGS_ZStrView *src, char delim)
+{
+    *src = cgs__zstrv_skip(*src, delim);
+}
+
+CGS_API void cgs__zstrv_skip_any_walk(CGS_ZStrView *src, CGS_StrView delim_set)
+{
+    *src = cgs__zstrv_skip_any(*src, delim_set);
+}
 
 CGS_API CGS_StrView cgs__advance(CGS_StrView src, unsigned int by)
 {
@@ -1501,9 +1532,16 @@ first_found:;
 CGS_API CGS_Error cgs__dstr_replace_range(CGS_DStr *dstr, unsigned int begin, unsigned int end, CGS_StrView replacement)
 {
     if (begin > dstr->len || end > dstr->len)
+    {
+        cgs_assert(0);
         return (CGS_Error) {CGS_INDEX_OUT_OF_BOUNDS};
+    }
     if (begin > end)
+    {
+        cgs_assert(0);
         return (CGS_Error) {CGS_BAD_RANGE};
+    }
+
     if (cgs__is_strv_within(cgs__strv_dstr_ptr2(dstr, 0), replacement))
         return (CGS_Error) {CGS_ALIASING_ERROR};
 
@@ -1511,22 +1549,22 @@ CGS_API CGS_Error cgs__dstr_replace_range(CGS_DStr *dstr, unsigned int begin, un
     if (len_to_delete > replacement.len)
     {
         // shift left
-        cgs__memmove(dstr->chars + begin + replacement.len, dstr->chars + end, dstr->len - end + 1);
+        memmove(dstr->chars + begin + replacement.len, dstr->chars + end, dstr->len - end + 1);
         // insert the replacement
-        cgs__memmove(dstr->chars + begin, replacement.chars, replacement.len);
+        memmove(dstr->chars + begin, replacement.chars, replacement.len);
     }
     else if (len_to_delete < replacement.len)
     {
         cgs__dstr_ensure_cap(dstr, dstr->len + replacement.len - len_to_delete + 1);
 
         // shift right
-        cgs__memmove(dstr->chars + end + (replacement.len - len_to_delete), dstr->chars + end, dstr->len - end + 1);
+        memmove(dstr->chars + end + (replacement.len - len_to_delete), dstr->chars + end, dstr->len - end + 1);
         // insert the replacement
-        cgs__memmove(dstr->chars + begin, replacement.chars, replacement.len);
+        memmove(dstr->chars + begin, replacement.chars, replacement.len);
     }
     else
     {
-        cgs__memmove(dstr->chars + begin, replacement.chars, replacement.len);
+        memmove(dstr->chars + begin, replacement.chars, replacement.len);
     }
 
     dstr->len = dstr->len - len_to_delete + replacement.len;
@@ -1600,9 +1638,16 @@ CGS_PRIVATE CGS_StrView cgs__strv_fmutstr_ref2(CGS__FixedMutStrRef str, unsigned
 CGS_Error cgs__fmutstr_ref_replace_range(CGS__FixedMutStrRef str, unsigned int begin, unsigned int end, CGS_StrView replacement)
 {
     if (begin >= *str.len)
+    {
+        cgs_assert(0);
         return (CGS_Error) {CGS_INDEX_OUT_OF_BOUNDS};
+    }
     if (begin >= end || end > *str.len)
+    {
+        cgs_assert(0);
         return (CGS_Error) {CGS_BAD_RANGE};
+    }
+
     if (cgs__is_strv_within(cgs__strv_fmutstr_ref2(str, 0), replacement))
         return (CGS_Error) {CGS_ALIASING_ERROR};
 
@@ -1654,21 +1699,21 @@ CGS_API CGS_Result(unsigned) cgs__fmutstr_ref_replace(CGS__FixedMutStrRef str, C
             if (found.err.ec == CGS_OK)
             {
                 unsigned int idx = found.val + i;
-                
+
                 if (str.cap > *str.len + (replacement.len - target.len))
                 {
                     // shift right
-                    cgs__memmove(
+                    memmove(
                         str.chars + idx + replacement.len, str.chars + idx + target.len, (*str.len - idx - target.len) * sizeof(unsigned char)
                     );
-                    
+
                     // put the replacement
-                    cgs__memmove(str.chars + idx, replacement.chars, replacement.len * sizeof(unsigned char));
-                    
+                    memmove(str.chars + idx, replacement.chars, replacement.len * sizeof(unsigned char));
+
                     *str.len += (replacement.len - target.len);
-                    
+
                     i = idx + replacement.len;
-                    
+
                     replace_count += 1;
                 }
                 else
@@ -1693,12 +1738,12 @@ CGS_API CGS_Result(unsigned) cgs__fmutstr_ref_replace(CGS__FixedMutStrRef str, C
                 unsigned int idx = found.val + i;
 
                 // shift left
-                cgs__memmove(
+                memmove(
                     str.chars + idx + replacement.len, str.chars + idx + target.len, (*str.len - idx - target.len) * sizeof(unsigned char)
                 );
 
                 // put the replacement
-                cgs__memmove(str.chars + idx, replacement.chars, replacement.len * sizeof(unsigned char));
+                memmove(str.chars + idx, replacement.chars, replacement.len * sizeof(unsigned char));
 
                 *str.len -= (target.len - replacement.len);
 
@@ -1723,7 +1768,7 @@ CGS_API CGS_Result(unsigned) cgs__fmutstr_ref_replace(CGS__FixedMutStrRef str, C
                 unsigned int idx = found.val + i;
 
                 // put the replacement
-                cgs__memmove(str.chars + idx, replacement.chars, replacement.len * sizeof(unsigned char));
+                memmove(str.chars + idx, replacement.chars, replacement.len * sizeof(unsigned char));
 
                 i = idx + replacement.len;
 
@@ -1776,12 +1821,12 @@ CGS_API CGS_Result(unsigned) cgs__dstr_replace(CGS_DStr *dstr, CGS_StrView targe
                 err = cgs__dstr_ensure_cap(dstr, dstr->len + (replacement.len - target.len) + 1);
 
                 // shift right
-                cgs__memmove(
+                memmove(
                     dstr->chars + idx + replacement.len, dstr->chars + idx + target.len, (dstr->len - idx - target.len) * sizeof(unsigned char)
                 );
 
                 // put the replacement
-                cgs__memmove(dstr->chars + idx, replacement.chars, replacement.len * sizeof(unsigned char));
+                memmove(dstr->chars + idx, replacement.chars, replacement.len * sizeof(unsigned char));
 
                 dstr->len += (replacement.len - target.len);
 
@@ -1805,12 +1850,12 @@ CGS_API CGS_Result(unsigned) cgs__dstr_replace(CGS_DStr *dstr, CGS_StrView targe
                 unsigned int idx = found.val + i;
 
                 // shift left
-                cgs__memmove(
+                memmove(
                     dstr->chars + idx + replacement.len, dstr->chars + idx + target.len, (dstr->len - idx - target.len) * sizeof(unsigned char)
                 );
 
                 // put the replacement
-                cgs__memmove(dstr->chars + idx, replacement.chars, replacement.len * sizeof(unsigned char));
+                memmove(dstr->chars + idx, replacement.chars, replacement.len * sizeof(unsigned char));
 
                 dstr->len -= (target.len - replacement.len);
 
@@ -1834,7 +1879,7 @@ CGS_API CGS_Result(unsigned) cgs__dstr_replace(CGS_DStr *dstr, CGS_StrView targe
                 unsigned int idx = found.val + i;
 
                 // put the replacement
-                cgs__memmove(dstr->chars + idx, replacement.chars, replacement.len * sizeof(unsigned char));
+                memmove(dstr->chars + idx, replacement.chars, replacement.len * sizeof(unsigned char));
 
                 i = idx + replacement.len;
 
@@ -2082,13 +2127,13 @@ CGS_PRIVATE bool cgs__map_toupper(char *c, void *arg)
 CGS_API CGS_Error cgs__tolower(CGS__FixedMutStrRef str)
 {
     cgs__map_chars(str, cgs__map_tolower, NULL);
-    return (CGS_Error){CGS_OK};
+    return (CGS_Error) {CGS_OK};
 }
 
 CGS_API CGS_Error cgs__toupper(CGS__FixedMutStrRef str)
 {
     cgs__map_chars(str, cgs__map_toupper, NULL);
-    return (CGS_Error){CGS_OK};
+    return (CGS_Error) {CGS_OK};
 }
 
 CGS_API CGS_Error cgs__fmutstr_ref_clear(CGS__FixedMutStrRef str)
@@ -2180,6 +2225,8 @@ CGS_API CGS_StrBuf cgs__strbuf_from_cstr(const char *ptr)
 
 CGS_API CGS_StrBuf cgs__strbuf_from_cstr_cap(const char *ptr, unsigned int cap)
 {
+    cgs_assert(cap != 0);
+
     unsigned int len = cgs__chars_strlen(ptr, cap);
 
     return (CGS_StrBuf) {
@@ -2191,6 +2238,8 @@ CGS_API CGS_StrBuf cgs__strbuf_from_cstr_cap(const char *ptr, unsigned int cap)
 
 CGS_API CGS_StrBuf cgs__strbuf_from_buf(const CGS_Buffer buf)
 {
+    cgs_assert(buf.cap != 0);
+
     CGS_StrBuf ret = {.cap = buf.cap, .len = 0, .chars = buf.ptr};
 
     if (ret.cap > 0)
@@ -2229,6 +2278,12 @@ CGS_API CGS_Buffer cgs__buf_from_ucarr(const unsigned char *str, size_t cap)
         .ptr = (char *)str,
         .cap = (unsigned int)cap,
     };
+}
+
+CGS_API unsigned int cgs__assert_not_zero(unsigned int n)
+{
+    cgs_assert(n != 0);
+    return n;
 }
 
 CGS_API CGS_StrView cgs__strv_cstr1(const char *str)
@@ -2565,7 +2620,7 @@ CGS_API CGS_StrView cgs__strv_strbuf3(CGS_StrBuf str, unsigned int begin, unsign
 
 CGS_PRIVATE CGS_ZStrView cgs__strv_to_zstrv(CGS_StrView sv)
 {
-    return (CGS_ZStrView){sv.chars, sv.len};
+    return (CGS_ZStrView) {sv.chars, sv.len};
 }
 
 CGS_API CGS_ZStrView cgs__zstrv_cstr1(const char *str)
@@ -2683,7 +2738,7 @@ CGS_API CGS_Error cgs__fmutstr_ref_fread_until(CGS__FixedMutStrRef dst, FILE *st
     cgs_assert(delim == EOF || (delim >= 0 && delim <= 255));
 
     // TODO delim may be EOF, so dont ret here?
-    if (dst.cap == 0)
+    if (dst.cap <= 1)
     {
         return (CGS_Error) {CGS_DST_TOO_SMALL};
     }
@@ -2870,11 +2925,11 @@ CGS_PRIVATE CGS_Error cgs__parse_fmt_spec(const char **fmt_walk, CGS_StrView *fm
 
     // string ended before closing )
     if (level != 0)
-        return (CGS_Error){CGS_BAD_FORMAT};
+        return (CGS_Error) {CGS_BAD_FORMAT};
 
     // skip the )
     *fmt_walk += 1;
-    return (CGS_Error){CGS_OK};
+    return (CGS_Error) {CGS_OK};
 }
 
 CGS_API CGS_Error cgs__append_fmt(
@@ -2883,15 +2938,15 @@ CGS_API CGS_Error cgs__append_fmt(
 )
 {
     CGS_Error err             = {CGS_OK};
-    const char *fmt_walk = fmt.chars;
+    const char *fmt_walk      = fmt.chars;
     size_t how_many_formatted = 0;
-    unsigned int next_idx = 0;
-    bool used_explicit_idx = false;
+    unsigned int next_idx     = 0;
+    bool used_explicit_idx    = false;
 
     const char *fmt_end = fmt.chars + fmt.len;
     while (fmt_walk[0] != '\0' && err.ec == CGS_OK)
     {
-        const char *found   = memchr(fmt_walk, '%', fmt_end - fmt_walk);
+        const char *found = memchr(fmt_walk, '%', fmt_end - fmt_walk);
         if (found)
         {
             unsigned int index = (unsigned int)(found - fmt_walk);
@@ -2906,7 +2961,7 @@ CGS_API CGS_Error cgs__append_fmt(
                     if (fmt_walk[0] >= '0' && fmt_walk[0] <= '9')
                     {
                         used_explicit_idx = true;
-                        next_idx = strtoul(fmt_walk, (char**)&fmt_walk, 10);
+                        next_idx          = strtoul(fmt_walk, (char **)&fmt_walk, 10);
                     }
 
                     CGS_StrView spec = {};
@@ -2919,7 +2974,7 @@ CGS_API CGS_Error cgs__append_fmt(
                     }
 
                     if (fmt_walk[0] != ']')
-                        return (CGS_Error){CGS_BAD_FORMAT};
+                        return (CGS_Error) {CGS_BAD_FORMAT};
                     fmt_walk += 1;
 
                     err = cgs__invoke_writer(dst, chunk);
@@ -2927,8 +2982,8 @@ CGS_API CGS_Error cgs__append_fmt(
                         return err;
 
                     const void *obj = objs[next_idx];
-                    auto tostr = tostr_p_funcs[next_idx];
-                    err = tostr(dst, obj, spec);
+                    auto tostr      = tostr_p_funcs[next_idx];
+                    err             = tostr(dst, obj, spec);
                     next_idx++;
                 }
                 break;
@@ -2941,7 +2996,7 @@ CGS_API CGS_Error cgs__append_fmt(
                 default:
                 {
                     cgs_assert(0); // lone percent
-                    return (CGS_Error){CGS_BAD_FORMAT};
+                    return (CGS_Error) {CGS_BAD_FORMAT};
                 }
             }
         }
