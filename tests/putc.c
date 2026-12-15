@@ -373,7 +373,7 @@ void test_putc() {
     TEST("cgs_fmt: single % substituted with string arg");
     {
         CGS_DStr dst = cgs_dstr_init();
-        const char *fmt = "hello %?";
+        const char *fmt = "hello %[]";
         CGS_Error err = cgs_fmt(&dst, fmt, cgs_strv("world"));
         ASSERT_TRUE(err.ec == CGS_OK);
         ASSERT_TRUE(cgs_equal(dst, cgs_strv("hello world")));
@@ -383,7 +383,7 @@ void test_putc() {
     TEST("cgs_fmt: % at start of format string");
     {
         CGS_DStr dst = cgs_dstr_init();
-        CGS_Error err = cgs_fmt(&dst, "%? world", cgs_strv("hello"));
+        CGS_Error err = cgs_fmt(&dst, "%[] world", cgs_strv("hello"));
         ASSERT_TRUE(err.ec == CGS_OK);
         ASSERT_TRUE(cgs_equal(dst, cgs_strv("hello world")));
         cgs_dstr_deinit(&dst);
@@ -392,7 +392,7 @@ void test_putc() {
     TEST("cgs_fmt: % at end of format string");
     {
         CGS_DStr dst = cgs_dstr_init();
-        CGS_Error err = cgs_fmt(&dst, "hello %?", cgs_strv("world"));
+        CGS_Error err = cgs_fmt(&dst, "hello %[]", cgs_strv("world"));
         ASSERT_TRUE(err.ec == CGS_OK);
         ASSERT_TRUE(cgs_equal(dst, cgs_strv("hello world")));
         cgs_dstr_deinit(&dst);
@@ -401,7 +401,7 @@ void test_putc() {
     TEST("cgs_fmt: % substituted with empty string arg");
     {
         CGS_DStr dst = cgs_dstr_init();
-        CGS_Error err = cgs_fmt(&dst, "hello%?world", cgs_strv(""));
+        CGS_Error err = cgs_fmt(&dst, "hello%[]world", cgs_strv(""));
         ASSERT_TRUE(err.ec == CGS_OK);
         ASSERT_TRUE(cgs_equal(dst, cgs_strv("helloworld")));
         cgs_dstr_deinit(&dst);
@@ -414,7 +414,7 @@ void test_putc() {
     TEST("cgs_fmt: multiple % substituted in order");
     {
         CGS_DStr dst = cgs_dstr_init();
-        CGS_Error err = cgs_fmt(&dst, "%? %? %?",
+        CGS_Error err = cgs_fmt(&dst, "%[] %[] %[]",
                                    cgs_strv("one"), cgs_strv("two"), cgs_strv("three"));
         ASSERT_TRUE(err.ec == CGS_OK);
         ASSERT_TRUE(cgs_equal(dst, cgs_strv("one two three")));
@@ -424,7 +424,7 @@ void test_putc() {
     TEST("cgs_fmt: mixed %% escapes and % substitutions");
     {
         CGS_DStr dst = cgs_dstr_init();
-        CGS_Error err = cgs_fmt(&dst, "%% of %? is %?",
+        CGS_Error err = cgs_fmt(&dst, "%% of %[] is %[]",
                                    cgs_strv("50"), cgs_strv("done"));
         ASSERT_TRUE(err.ec == CGS_OK);
         ASSERT_TRUE(cgs_equal(dst, cgs_strv("% of 50 is done")));
@@ -438,7 +438,7 @@ void test_putc() {
     TEST("cgs_fmt: more % than args returns CGS_NOT_ENOUGH_ARGS");
     {
         CGS_DStr dst = cgs_dstr_init();
-        CGS_Error err = cgs_fmt(&dst, "%? and %?", cgs_strv("only one"));
+        CGS_Error err = cgs_fmt(&dst, "%[] and %[]", cgs_strv("only one"));
         ASSERT_TRUE(err.ec == CGS_NOT_ENOUGH_ARGS);
         cgs_dstr_deinit(&dst);
     }
@@ -455,7 +455,7 @@ void test_putc() {
     TEST("cgs_fmt: %% escape does not consume an arg");
     {
         CGS_DStr dst = cgs_dstr_init();
-        CGS_Error err = cgs_fmt(&dst, "%% and %?", cgs_strv("hello"));
+        CGS_Error err = cgs_fmt(&dst, "%% and %[]", cgs_strv("hello"));
         ASSERT_TRUE(err.ec == CGS_OK);
         ASSERT_TRUE(cgs_equal(dst, cgs_strv("% and hello")));
         cgs_dstr_deinit(&dst);
@@ -477,7 +477,7 @@ void test_putc() {
     {
         char buf[8];
         CGS_StrBuf dst = cgs_strbuf_init_from_buf(buf);
-        CGS_Error err = cgs_fmt(&dst, "hi %?", cgs_strv("this is way too long"));
+        CGS_Error err = cgs_fmt(&dst, "hi %[]", cgs_strv("this is way too long"));
         ASSERT_TRUE(err.ec == CGS_DST_TOO_SMALL);
     }
     
@@ -497,7 +497,7 @@ void test_putc() {
     TEST("cgs_fmt: writer as char[]");
     {
         char buf[32] = {0};
-        CGS_Error err = cgs_fmt(buf, "hello %?", cgs_strv("world"));
+        CGS_Error err = cgs_fmt(buf, "hello %[]", cgs_strv("world"));
         ASSERT_TRUE(err.ec == CGS_OK);
         ASSERT_TRUE(strcmp(buf, "hello world") == 0);
     }
@@ -506,7 +506,7 @@ void test_putc() {
     {
         char buf[32] = {0};
         CGS_MutStrRef dst = cgs_mutstr_ref(buf);
-        CGS_Error err = cgs_fmt(dst, "hello %?", cgs_strv("world"));
+        CGS_Error err = cgs_fmt(dst, "hello %[]", cgs_strv("world"));
         ASSERT_TRUE(err.ec == CGS_OK);
         ASSERT_TRUE(strcmp(buf, "hello world") == 0);
     }
@@ -514,7 +514,7 @@ void test_putc() {
     TEST("cgs_fmt: writer as FILE*");
     {
         FILE *f = tmpfile();
-        CGS_Error err = cgs_appendf(f, "hello %?", cgs_strv("world"));
+        CGS_Error err = cgs_appendf(f, "hello %[]", cgs_strv("world"));
         ASSERT_TRUE(err.ec == CGS_OK);
         rewind(f);
         char buf[32] = {0};
@@ -539,7 +539,7 @@ void test_putc() {
     TEST("cgs_appendf: appends with substitution to existing CGS_DStr content");
     {
         CGS_DStr dst = cgs_dstr_init_from(cgs_strv("hello "));
-        CGS_Error err = cgs_appendf(&dst, "%?", cgs_strv("world"));
+        CGS_Error err = cgs_appendf(&dst, "%[]", cgs_strv("world"));
         ASSERT_TRUE(err.ec == CGS_OK);
         ASSERT_TRUE(cgs_equal(dst, cgs_strv("hello world")));
         cgs_dstr_deinit(&dst);
@@ -592,7 +592,7 @@ void test_putc() {
     {
         FILE *f = tmpfile();
         fwrite("hello ", 1, 6, f);
-        CGS_Error err = cgs_appendf(f, "%?", cgs_strv("world"));
+        CGS_Error err = cgs_appendf(f, "%[]", cgs_strv("world"));
         ASSERT_TRUE(err.ec == CGS_OK);
         rewind(f);
         char buf[32] = {0};
@@ -616,7 +616,7 @@ void test_putc() {
         char buf[32];
         CGS_StrBuf dst = cgs_strbuf_init_from_buf(buf);
         cgs_appendf(&dst, "hello ");
-        CGS_Error err = cgs_appendf(&dst, "%?", cgs_strv("world"));
+        CGS_Error err = cgs_appendf(&dst, "%[]", cgs_strv("world"));
         ASSERT_TRUE(err.ec == CGS_OK);
         ASSERT_TRUE(cgs_equal(dst, cgs_strv("hello world")));
     }
@@ -666,78 +666,78 @@ void test_putc() {
     }
     
     /* =========================================================================
-     * cgs_fmt — auto-indexed substitution (%?)
+     * cgs_fmt — auto-indexed substitution (%[])
      * ========================================================================= */
     
-    TEST("cgs_fmt: single %? substituted with string arg");
+    TEST("cgs_fmt: single %[] substituted with string arg");
     {
         CGS_DStr dst = cgs_dstr_init();
-        CGS_Error err = cgs_fmt(&dst, "hello %?", cgs_strv("world"));
+        CGS_Error err = cgs_fmt(&dst, "hello %[]", cgs_strv("world"));
         ASSERT_TRUE(err.ec == CGS_OK);
         ASSERT_TRUE(cgs_equal(dst, cgs_strv("hello world")));
         cgs_dstr_deinit(&dst);
     }
     
-    TEST("cgs_fmt: multiple %? substituted in order");
+    TEST("cgs_fmt: multiple %[] substituted in order");
     {
         CGS_DStr dst = cgs_dstr_init();
-        CGS_Error err = cgs_fmt(&dst, "%? %? %?",
+        CGS_Error err = cgs_fmt(&dst, "%[] %[] %[]",
                                    cgs_strv("one"), cgs_strv("two"), cgs_strv("three"));
         ASSERT_TRUE(err.ec == CGS_OK);
         ASSERT_TRUE(cgs_equal(dst, cgs_strv("one two three")));
         cgs_dstr_deinit(&dst);
     }
     
-    TEST("cgs_fmt: %? substituted with integer arg");
+    TEST("cgs_fmt: %[] substituted with integer arg");
     {
         CGS_DStr dst = cgs_dstr_init();
-        CGS_Error err = cgs_fmt(&dst, "value is %?", 42);
+        CGS_Error err = cgs_fmt(&dst, "value is %[]", 42);
         ASSERT_TRUE(err.ec == CGS_OK);
         ASSERT_TRUE(cgs_equal(dst, cgs_strv("value is 42")));
         cgs_dstr_deinit(&dst);
     }
     
-    TEST("cgs_fmt: %? substituted with float arg");
+    TEST("cgs_fmt: %[] substituted with float arg");
     {
         CGS_DStr dst = cgs_dstr_init();
-        CGS_Error err = cgs_fmt(&dst, "pi is %?", 3.14f);
+        CGS_Error err = cgs_fmt(&dst, "pi is %[]", 3.14f);
         ASSERT_TRUE(err.ec == CGS_OK);
         ASSERT_TRUE(cgs_equal(dst, cgs_strv("pi is 3.14")));
         cgs_dstr_deinit(&dst);
     }
     
-    TEST("cgs_fmt: mixed %% escape and %? substitution");
+    TEST("cgs_fmt: mixed %% escape and %[] substitution");
     {
         CGS_DStr dst = cgs_dstr_init();
-        CGS_Error err = cgs_fmt(&dst, "%% of %? is %?",
+        CGS_Error err = cgs_fmt(&dst, "%% of %[] is %[]",
                                    cgs_strv("50"), cgs_strv("done"));
         ASSERT_TRUE(err.ec == CGS_OK);
         ASSERT_TRUE(cgs_equal(dst, cgs_strv("% of 50 is done")));
         cgs_dstr_deinit(&dst);
     }
     
-    TEST("cgs_fmt: %? at start of format string");
+    TEST("cgs_fmt: %[] at start of format string");
     {
         CGS_DStr dst = cgs_dstr_init();
-        CGS_Error err = cgs_fmt(&dst, "%? world", cgs_strv("hello"));
+        CGS_Error err = cgs_fmt(&dst, "%[] world", cgs_strv("hello"));
         ASSERT_TRUE(err.ec == CGS_OK);
         ASSERT_TRUE(cgs_equal(dst, cgs_strv("hello world")));
         cgs_dstr_deinit(&dst);
     }
     
-    TEST("cgs_fmt: %? at end of format string");
+    TEST("cgs_fmt: %[] at end of format string");
     {
         CGS_DStr dst = cgs_dstr_init();
-        CGS_Error err = cgs_fmt(&dst, "hello %?", cgs_strv("world"));
+        CGS_Error err = cgs_fmt(&dst, "hello %[]", cgs_strv("world"));
         ASSERT_TRUE(err.ec == CGS_OK);
         ASSERT_TRUE(cgs_equal(dst, cgs_strv("hello world")));
         cgs_dstr_deinit(&dst);
     }
     
-    TEST("cgs_fmt: %? substituted with empty string arg");
+    TEST("cgs_fmt: %[] substituted with empty string arg");
     {
         CGS_DStr dst = cgs_dstr_init();
-        CGS_Error err = cgs_fmt(&dst, "hello%?world", cgs_strv(""));
+        CGS_Error err = cgs_fmt(&dst, "hello%[]world", cgs_strv(""));
         ASSERT_TRUE(err.ec == CGS_OK);
         ASSERT_TRUE(cgs_equal(dst, cgs_strv("helloworld")));
         cgs_dstr_deinit(&dst);
@@ -807,10 +807,10 @@ void test_putc() {
      * cgs_fmt — mixing auto and explicit indexing
      * ========================================================================= */
     
-    TEST("cgs_fmt: mixing %? and explicit index returns CGS_BAD_FORMAT");
+    TEST("cgs_fmt: mixing %[] and explicit index returns CGS_BAD_FORMAT");
     {
         CGS_DStr dst = cgs_dstr_init();
-        CGS_Error err = cgs_fmt(&dst, "%? and %[0]",
+        CGS_Error err = cgs_fmt(&dst, "%[] and %[0]",
                                    cgs_strv("hello"), cgs_strv("world"));
         ASSERT_TRUE(err.ec == CGS_BAD_FORMAT);
         cgs_dstr_deinit(&dst);
@@ -820,15 +820,15 @@ void test_putc() {
      * cgs_fmt — arg count errors
      * ========================================================================= */
     
-    TEST("cgs_fmt: more %? than args returns CGS_NOT_ENOUGH_ARGS");
+    TEST("cgs_fmt: more %[] than args returns CGS_NOT_ENOUGH_ARGS");
     {
         CGS_DStr dst = cgs_dstr_init();
-        CGS_Error err = cgs_fmt(&dst, "%? and %?", cgs_strv("only one"));
+        CGS_Error err = cgs_fmt(&dst, "%[] and %[]", cgs_strv("only one"));
         ASSERT_TRUE(err.ec == CGS_NOT_ENOUGH_ARGS);
         cgs_dstr_deinit(&dst);
     }
     
-    TEST("cgs_fmt: more args than %? returns CGS_TOO_MANY_ARGS");
+    TEST("cgs_fmt: more args than %[] returns CGS_TOO_MANY_ARGS");
     {
         CGS_DStr dst = cgs_dstr_init();
         CGS_Error err = cgs_fmt(&dst, "hello",
@@ -840,7 +840,7 @@ void test_putc() {
     TEST("cgs_fmt: %% escape does not consume an arg");
     {
         CGS_DStr dst = cgs_dstr_init();
-        CGS_Error err = cgs_fmt(&dst, "%% and %?", cgs_strv("hello"));
+        CGS_Error err = cgs_fmt(&dst, "%% and %[]", cgs_strv("hello"));
         ASSERT_TRUE(err.ec == CGS_OK);
         ASSERT_TRUE(cgs_equal(dst, cgs_strv("% and hello")));
         cgs_dstr_deinit(&dst);
@@ -862,7 +862,7 @@ void test_putc() {
     {
         char buf[8];
         CGS_StrBuf dst = cgs_strbuf_init_from_buf(buf);
-        CGS_Error err = cgs_fmt(&dst, "hi %?", cgs_strv("this is way too long"));
+        CGS_Error err = cgs_fmt(&dst, "hi %[]", cgs_strv("this is way too long"));
         ASSERT_TRUE(err.ec == CGS_DST_TOO_SMALL);
     }
     
@@ -882,7 +882,7 @@ void test_putc() {
     TEST("cgs_fmt: writer as char[]");
     {
         char buf[32] = {0};
-        CGS_Error err = cgs_fmt(buf, "hello %?", cgs_strv("world"));
+        CGS_Error err = cgs_fmt(buf, "hello %[]", cgs_strv("world"));
         ASSERT_TRUE(err.ec == CGS_OK);
         ASSERT_TRUE(strcmp(buf, "hello world") == 0);
     }
@@ -891,7 +891,7 @@ void test_putc() {
     {
         char buf[32] = {0};
         CGS_MutStrRef dst = cgs_mutstr_ref(buf);
-        CGS_Error err = cgs_fmt(dst, "hello %?", cgs_strv("world"));
+        CGS_Error err = cgs_fmt(dst, "hello %[]", cgs_strv("world"));
         ASSERT_TRUE(err.ec == CGS_OK);
         ASSERT_TRUE(strcmp(buf, "hello world") == 0);
     }

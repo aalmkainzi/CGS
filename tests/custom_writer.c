@@ -50,7 +50,7 @@ void test_custom_writer(void)
         CountCtx ctx = {0};
         CGS_CustomWriter cw = { .base = { .write = count_write }, .ctx = &ctx };
 
-        cgs_appendf(&cw, "%? + %? = %?", 1, 2, 3);
+        cgs_appendf(&cw, "%[] + %[] = %[]", 1, 2, 3);
 
         /* "1 + 2 = 3" is 9 chars total, however many chunks it arrives in */
         ASSERT_TRUE(ctx.total == 9);
@@ -83,7 +83,7 @@ void test_custom_writer(void)
         UpperCtx ctx = {0};
         CGS_CustomWriter cw = { .base = { .write = upper_write }, .ctx = &ctx };
 
-        cgs_appendf(&cw, "value is %?", "forty two");
+        cgs_appendf(&cw, "value is %[]", "forty two");
 
         ASSERT_STR_EQ(ctx.buf, "VALUE IS FORTY TWO");
     }

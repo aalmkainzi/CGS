@@ -56,7 +56,7 @@ void test_chain_writer(void)
         CGS_StrBuf b = cgs_strbuf_init_from_buf(m2);
 
         CGS_ChainWriter chain = cgs_writer(&a, &b);
-        cgs_appendf(&chain, "%? + %? = %?", 1, 2, 3);
+        cgs_appendf(&chain, "%[] + %[] = %[]", 1, 2, 3);
 
         ASSERT_TRUE(cgs_equal(a, "1 + 2 = 3"));
         ASSERT_TRUE(cgs_equal(b, "1 + 2 = 3"));
@@ -94,7 +94,7 @@ void test_chain_writer(void)
         unsigned int n1 = 0, n2 = 0;
 
         CGS_ChainWriter chain = cgs_writer(&n1, &n2);
-        cgs_appendf(&chain, "%?", "abcdef");
+        cgs_appendf(&chain, "%[]", "abcdef");
 
         ASSERT_TRUE(n1 == 6);
         ASSERT_TRUE(n2 == 6);
@@ -205,7 +205,7 @@ void test_chain_writer(void)
         unsigned int len = 0;
 
         CGS_ChainWriter tee = cgs_writer(&out, &len);
-        cgs_appendf(&tee, "%?-%?", "id", 99);
+        cgs_appendf(&tee, "%[]-%[]", "id", 99);
 
         ASSERT_TRUE(cgs_equal(out, "id-99"));
         ASSERT_TRUE(len == cgs_len(out));

@@ -386,7 +386,7 @@ cgs__allocator_invoke_dealloc((allocator), (ptr), 1, (n))
 //  bytes, with an alignment of `alignof(max_align_t)`.
 // @ Return:
 //  The CGS_Allocation returned by the realloc callback.
-#define cgs_realloc_bytes(allocator, ptr, old_n, new_n, actual) \
+#define cgs_realloc_bytes(allocator, ptr, old_n, new_n) \
 cgs__allocator_invoke_realloc((allocator), (ptr), _Alignof(max_align_t), 1, (old_n), (new_n))
 
 // @ Type: CGS_DStr

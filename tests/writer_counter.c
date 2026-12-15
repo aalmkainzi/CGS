@@ -72,7 +72,7 @@ void test_writer_counter(void)
     TEST("writer unsigned int*: cgs_appendf counts formatted output length");
     {
         unsigned int n = 0;
-        cgs_appendf(&n, "%? + %? = %?", 1, 2, 3);
+        cgs_appendf(&n, "%[] + %[] = %[]", 1, 2, 3);
         /* "1 + 2 = 3" → 9 chars */
         ASSERT_TRUE(n == 9);
     }
@@ -80,8 +80,8 @@ void test_writer_counter(void)
     TEST("writer unsigned int*: cgs_appendf accumulates across calls");
     {
         unsigned int n = 0;
-        cgs_appendf(&n, "%?", "hello");
-        cgs_appendf(&n, "%?", "world");
+        cgs_appendf(&n, "%[]", "hello");
+        cgs_appendf(&n, "%[]", "world");
         ASSERT_TRUE(n == 10);
     }
     
@@ -89,7 +89,7 @@ void test_writer_counter(void)
     {
         /* cgs_nfmt(255, 'X') → "FF" (2 chars) */
         unsigned int n = 0;
-        cgs_appendf(&n, "%?", cgs_nfmt(255, 'X'));
+        cgs_appendf(&n, "%[]", cgs_nfmt(255, 'X'));
         ASSERT_TRUE(n == 2);
     }
     
@@ -98,7 +98,7 @@ void test_writer_counter(void)
         /* "{1, 2, 3}" → 9 chars */
         int arr[] = {1, 2, 3};
         unsigned int n = 0;
-        cgs_appendf(&n, "%?", cgs_arrfmt(arr, 3));
+        cgs_appendf(&n, "%[]", cgs_arrfmt(arr, 3));
         ASSERT_TRUE(n == 9);
     }
     
@@ -107,7 +107,7 @@ void test_writer_counter(void)
         /* "hello" left-aligned in width 10 → "hello     " → 10 chars */
         char *s = "hello";
         unsigned int n = 0;
-        cgs_appendf(&n, "%?", cgs_alignfmt(s, LEFT, 10, ' '));
+        cgs_appendf(&n, "%[]", cgs_alignfmt(s, LEFT, 10, ' '));
         ASSERT_TRUE(n == 10);
     }
     
@@ -151,10 +151,10 @@ void test_writer_counter(void)
     {
         /* count first, then write to a real buffer, check lengths match */
         unsigned int n = 0;
-        cgs_appendf(&n, "%? = %?", "answer", 42);
+        cgs_appendf(&n, "%[] = %[]", "answer", 42);
         
         char buf[64];
-        cgs_fmt(buf, "%? = %?", "answer", 42);
+        cgs_fmt(buf, "%[] = %[]", "answer", 42);
         
         ASSERT_TRUE(n == cgs_len(buf));
     }
@@ -165,10 +165,10 @@ void test_writer_counter(void)
         char *label = "vals";
         
         unsigned int n = 0;
-        cgs_appendf(&n, "%?: %?", cgs_alignfmt(label, LEFT, 8, '.'), cgs_arrfmt(arr, 3));
+        cgs_appendf(&n, "%[]: %[]", cgs_alignfmt(label, LEFT, 8, '.'), cgs_arrfmt(arr, 3));
         
         char buf[64];
-        cgs_fmt(buf, "%?: %?", cgs_alignfmt(label, LEFT, 8 , '.'), cgs_arrfmt(arr, 3));
+        cgs_fmt(buf, "%[]: %[]", cgs_alignfmt(label, LEFT, 8 , '.'), cgs_arrfmt(arr, 3));
         
         ASSERT_TRUE(n == cgs_len(buf));
     }
@@ -198,7 +198,7 @@ void test_writer_counter(void)
         /* "1 + 2 = 3" → 9 chars */
         unsigned int n = 0;
         CGS_Writer *w = cgs_writer_ptr(&n);
-        cgs_appendf(w, "%? + %? = %?", 1, 2, 3);
+        cgs_appendf(w, "%[] + %[] = %[]", 1, 2, 3);
         ASSERT_TRUE(n == 9);
     }
 }

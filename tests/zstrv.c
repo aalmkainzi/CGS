@@ -278,21 +278,21 @@ void test_zstrv()
     TEST("cgs_zstrv: printable via cgs_fmt");
     {
         char buf[64];
-        cgs_fmt(buf, "%?", cgs_zstrv("hello, world", 7));
+        cgs_fmt(buf, "%[]", cgs_zstrv("hello, world", 7));
         ASSERT_STR_EQ(buf, "world");
     }
     
     TEST("cgs_zstrv: usable as a fmt arg alongside other types");
     {
         char buf[64];
-        cgs_fmt(buf, "%? = %?", cgs_zstrv("answer"), 42);
+        cgs_fmt(buf, "%[] = %[]", cgs_zstrv("answer"), 42);
         ASSERT_STR_EQ(buf, "answer = 42");
     }
     
     TEST("cgs_zstrv: length via unsigned int* counting writer");
     {
         unsigned int n = 0;
-        cgs_appendf(&n, "%?", cgs_zstrv("hello, world", 7));
+        cgs_appendf(&n, "%[]", cgs_zstrv("hello, world", 7));
         ASSERT_TRUE(n == 5);
     }
     
