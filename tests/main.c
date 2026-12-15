@@ -56,6 +56,7 @@ void test_writer_counter();
 void test_zstrv();
 void test_read_stdin();
 
+int test_number = 0;
 int test_counter = 0;
 int passed_count = 0;
 

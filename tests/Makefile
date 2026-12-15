@@ -1,30 +1,26 @@
-CC      := cc
-CFLAGS  := -ggdb -std=c23 -I.. -D'cgs_assert(x, ...)='
-SAN     := -fsanitize=address,undefined
+CC     := cc
+CFLAGS := -std=c23 -ggdb -I.. -D'cgs_assert(x, ...)='
+SAN    := -fsanitize=address,undefined
 
-TARGET  := test
-BUILD   := build
-
-SRCS := $(wildcard *.c) ../cgs.c
-OBJS := $(patsubst %.c,$(BUILD)/%.o,$(notdir $(SRCS)))
-
-vpath %.c ..
-DEPS := $(OBJS:.o=.d)
+BUILD  := build
+OBJS   := $(patsubst %.c,$(BUILD)/%.o,$(wildcard *.c)) $(BUILD)/cgs.o
+HDRS   := ../cgs.h test_common.h
 
 .PHONY: all clean
 
-all: $(TARGET)
+all: test
 
-$(TARGET): $(OBJS)
-	$(CC) $(SAN) $(LDFLAGS) $^ $(LDLIBS) -o $@
+test: $(OBJS)
+	$(CC) $(SAN) $^ -o $@
 
-$(BUILD)/%.o: %.c | $(BUILD)
-	$(CC) $(SAN) $(CFLAGS) -MMD -MP -c $< -o $@
+$(BUILD)/%.o: %.c $(HDRS) | $(BUILD)
+	$(CC) $(SAN) $(CFLAGS) -c $< -o $@
+
+$(BUILD)/cgs.o: ../cgs.c ../cgs.h | $(BUILD)
+	$(CC) $(SAN) $(CFLAGS) -c $< -o $@
 
 $(BUILD):
 	mkdir -p $@
 
 clean:
-	rm -rf $(BUILD) $(TARGET)
-
--include $(DEPS)
+	rm -rf $(BUILD) test

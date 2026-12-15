@@ -22,20 +22,37 @@ void test_asprintf() {
         cgs_dstr_deinit(&s);
     }
 
-    TEST("cgs_asprintf: empty result has non-NULL, null-terminated chars");
+    TEST("cgs_asprintf: empty fmt gives NULL chars and length 0");
     {
         CGS_DStr s = cgs_asprintf("");
-        ASSERT_NOT_NULL(s.chars);
+        ASSERT_NULL(s.chars);
         ASSERT_EQ(cgs_len(&s), 0);
-        ASSERT_TRUE(s.chars && s.chars[0] == '\0');
         cgs_dstr_deinit(&s);
     }
 
-    TEST("cgs_asprintf: empty result from an empty string argument has non-NULL chars");
+    TEST("cgs_asprintf: empty result from an empty string argument gives NULL chars");
     {
         CGS_DStr s = cgs_asprintf("%[]", "");
-        ASSERT_NOT_NULL(s.chars);
+        ASSERT_NULL(s.chars);
         ASSERT_EQ(cgs_len(&s), 0);
+        cgs_dstr_deinit(&s);
+    }
+
+    TEST("cgs_asprintf: empty result from several empty arguments gives NULL chars");
+    {
+        CGS_DStr s = cgs_asprintf("%[]%[]%[]", "", cgs_strv("abc", 1, 1), "");
+        ASSERT_NULL(s.chars);
+        ASSERT_EQ(cgs_len(&s), 0);
+        cgs_dstr_deinit(&s);
+    }
+
+    TEST("cgs_asprintf: empty result can be appended to later");
+    {
+        CGS_DStr s = cgs_asprintf("");
+        CGS_Error err = cgs_append(&s, "grown");
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&s, "grown"));
+        ASSERT_NOT_NULL(s.chars);
         cgs_dstr_deinit(&s);
     }
 
@@ -95,6 +112,22 @@ void test_asprintf() {
         cgs_dstr_deinit(&s);
     }
 
+    TEST("cgs_asprintf: error before anything is written gives NULL chars and length 0");
+    {
+        CGS_DStr s = cgs_asprintf("%[ never", 1);
+        ASSERT_NULL(s.chars);
+        ASSERT_EQ(cgs_len(&s), 0);
+        cgs_dstr_deinit(&s);
+    }
+
+    TEST("cgs_asprintf: index error before anything is written gives NULL chars");
+    {
+        CGS_DStr s = cgs_asprintf("%[3]rest", 1);
+        ASSERT_NULL(s.chars);
+        ASSERT_EQ(cgs_len(&s), 0);
+        cgs_dstr_deinit(&s);
+    }
+
     TEST("cgs_asprintf: too many arguments still holds the full output");
     {
         CGS_DStr s = cgs_asprintf("%[]", 1, 2);
@@ -127,22 +160,90 @@ void test_asprintf() {
         ASSERT_EQ(ta.live_blocks, 0);
     }
 
-    TEST("cgs_asprintf: custom allocator with an empty result has non-NULL chars");
+    TEST("cgs_asprintf: custom allocator with an empty result allocates nothing");
     {
         TestAllocator ta = make_test_allocator(-1);
         CGS_DStr s = cgs_asprintf(&ta.base, "");
-        ASSERT_NOT_NULL(s.chars);
+        ASSERT_NULL(s.chars);
         ASSERT_EQ(cgs_len(&s), 0);
+        ASSERT_EQ(ta.allocs + ta.reallocs, 0);
+        ASSERT_EQ(ta.live_blocks, 0);
         cgs_dstr_deinit(&s);
         ASSERT_EQ(ta.live_blocks, 0);
     }
 
-    TEST("cgs_asprintf: allocation failure gives NULL chars and length 0");
+    TEST("cgs_asprintf: custom allocator, empty arguments allocate nothing");
+    {
+        TestAllocator ta = make_test_allocator(-1);
+        CGS_DStr s = cgs_asprintf(&ta.base, "%[]%[]", "", "");
+        ASSERT_NULL(s.chars);
+        ASSERT_EQ(ta.allocs + ta.reallocs, 0);
+        cgs_dstr_deinit(&s);
+    }
+
+    TEST("cgs_asprintf: custom allocator, error before any output allocates nothing");
+    {
+        TestAllocator ta = make_test_allocator(-1);
+        CGS_DStr s = cgs_asprintf(&ta.base, "%[", 1);
+        ASSERT_NULL(s.chars);
+        ASSERT_EQ(cgs_len(&s), 0);
+        ASSERT_EQ(ta.allocs + ta.reallocs, 0);
+        cgs_dstr_deinit(&s);
+    }
+
+    TEST("cgs_asprintf: allocation failure before anything is formatted gives an empty DStr");
     {
         TestAllocator ta = make_test_allocator(0);
         CGS_DStr s = cgs_asprintf(&ta.base, "%[]", "will not fit anywhere");
         ASSERT_NULL(s.chars);
         ASSERT_EQ(cgs_len(&s), 0);
+        ASSERT_TRUE(ta.failures >= 1);
+        cgs_dstr_deinit(&s);
+        ASSERT_EQ(ta.live_blocks, 0);
+    }
+
+    TEST("cgs_asprintf: allocation failure while growing keeps what was formatted before it");
+    {
+        static char big[8001];
+        static char full[8008];
+        memset(big, 'b', 8000);
+        big[8000] = '\0';
+        strcpy(full, "start|");
+        strcat(full, big);
+
+        TestAllocator ta = make_test_allocator(1); /* the first allocation succeeds, then all fail */
+        CGS_DStr s = cgs_asprintf(&ta.base, "start|%[]", big);
+        if (ta.failures > 0)
+            ASSERT_TRUE(cgs_len(&s) < 8006);      /* an allocation failed, so not all of it */
+        else
+            ASSERT_TRUE(cgs_equal(&s, full));     /* no failure happened: the whole output */
+        ASSERT_TRUE(cgs_starts_with(full, &s));   /* what is there is a prefix of the output */
+        if (cgs_len(&s) > 0)
+        {
+            ASSERT_NOT_NULL(s.chars);
+            ASSERT_TRUE(s.chars && s.chars[cgs_len(&s)] == '\0');
+        }
+        ta.fail_after = -1;
+        cgs_dstr_deinit(&s);
+        ASSERT_EQ(ta.live_blocks, 0);
+        ASSERT_TRUE(ta.live_bytes == 0);
+    }
+
+    TEST("cgs_asprintf: allocation failure part way through keeps earlier arguments whole");
+    {
+        static char big[8001];
+        memset(big, 'z', 8000);
+        big[8000] = '\0';
+
+        TestAllocator ta = make_test_allocator(1);
+        CGS_DStr s = cgs_asprintf(&ta.base, "%[]%[]", "ab", big);
+        /* "ab" needs the first (successful) allocation, so it is always there */
+        ASSERT_TRUE(cgs_starts_with(&s, "ab"));
+        if (ta.failures > 0)
+            ASSERT_TRUE(cgs_len(&s) < 8002);
+        else
+            ASSERT_EQ(cgs_len(&s), 8002);
+        ta.fail_after = -1;
         cgs_dstr_deinit(&s);
         ASSERT_EQ(ta.live_blocks, 0);
     }

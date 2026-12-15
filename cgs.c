@@ -581,12 +581,10 @@ CGS_API CGS_Error cgs__dstr_shrink_to_fit(CGS_DStr *dstr)
     {
         return (CGS_Error) {CGS_ALLOC_ERROR};
     }
-    else
-    {
-        dstr->chars = allocation.ptr;
-        dstr->cap   = (unsigned int)allocation.n;
-        return (CGS_Error) {CGS_OK};
-    }
+    
+    dstr->chars = allocation.ptr;
+    dstr->cap   = (unsigned int)allocation.n;
+    return (CGS_Error) {CGS_OK};
 }
 
 CGS_PRIVATE CGS_Error cgs__dstr_maybe_grow(CGS_DStr *dstr, unsigned int len_to_append)
@@ -686,14 +684,14 @@ CGS_API CGS_Error cgs__dstr_ensure_cap(CGS_DStr *dstr, unsigned int at_least)
         char *save                = dstr->chars;
         size_t new_cap            = cgs__uint_max(at_least, dstr->cap * 2);
         CGS_Allocation allocation = cgs_realloc(dstr->allocator, dstr->chars, unsigned char, dstr->cap, new_cap);
-        dstr->chars               = allocation.ptr;
-        dstr->cap                 = (unsigned int)allocation.n;
 
-        if (dstr->chars == NULL)
+        if (allocation.ptr == NULL)
         {
-            dstr->chars = save;
             return (CGS_Error) {CGS_ALLOC_ERROR};
         }
+
+        dstr->chars               = allocation.ptr;
+        dstr->cap                 = (unsigned int)allocation.n;
 
         dstr->chars[dstr->len] = 0; // in case this is the first allocation.
 
@@ -1209,6 +1207,10 @@ CGS_PRIVATE bool cgs__combine_views_into_array(CGS_StrView str, void *arg)
     if (array->cap <= array->len)
     {
         CGS_Allocation allocation = cgs_realloc(allocator, array->strs, CGS_StrView, array->cap, (size_t)2 * (array->len + 1));
+        if (allocation.ptr == NULL)
+        {
+            return false;
+        }
         array->strs               = allocation.ptr;
         array->cap                = (unsigned int)(allocation.n / sizeof(CGS_StrView));
     }
@@ -1554,7 +1556,9 @@ CGS_API CGS_Error cgs__dstr_replace_range(CGS_DStr *dstr, unsigned int begin, un
     }
     else if (len_to_delete < replacement.len)
     {
-        cgs__dstr_ensure_cap(dstr, dstr->len + replacement.len - len_to_delete + 1);
+        CGS_Error err = cgs__dstr_ensure_cap(dstr, dstr->len + replacement.len - len_to_delete + 1);
+        if (err.ec != CGS_OK)
+            return err;
 
         // shift right
         memmove(dstr->chars + end + (replacement.len - len_to_delete), dstr->chars + end, dstr->len - end + 1);
@@ -1818,6 +1822,9 @@ CGS_API CGS_Result(unsigned) cgs__dstr_replace(CGS_DStr *dstr, CGS_StrView targe
                 unsigned int idx = found.val + i;
 
                 err = cgs__dstr_ensure_cap(dstr, dstr->len + (replacement.len - target.len) + 1);
+
+                if (err.ec != CGS_OK)
+                    return (CGS_Result(unsigned)){.val = replace_count, .err.ec = CGS_ALLOC_ERROR};
 
                 // shift right
                 memmove(
@@ -2961,7 +2968,22 @@ CGS_API CGS_Error cgs__append_fmt(
                     {
                         used_explicit_idx = true;
                         next_idx          = strtoul(fmt_walk, (char **)&fmt_walk, 10);
+                        
+                        if (next_idx >= nargs)
+                        {
+                            cgs_assert(0);
+                            return (CGS_Error){CGS_INDEX_OUT_OF_BOUNDS};
+                        }
                     }
+                    else
+                    {
+                        if (next_idx >= nargs)
+                        {
+                            cgs_assert(0);
+                            return (CGS_Error){CGS_NOT_ENOUGH_ARGS};
+                        }
+                    }
+
 
                     CGS_StrView spec = {};
 
@@ -2983,7 +3005,9 @@ CGS_API CGS_Error cgs__append_fmt(
                     const void *obj = objs[next_idx];
                     auto tostr      = tostr_p_funcs[next_idx];
                     err             = tostr(dst, obj, spec);
+
                     next_idx++;
+                    how_many_formatted++;
                 }
                 break;
                 case '%':
@@ -3006,7 +3030,6 @@ CGS_API CGS_Error cgs__append_fmt(
         }
     }
 
-    // TODO if user used the %[idx] syntax, never return CGS_TOO_MANY_ARGS
     if (err.ec == CGS_OK && !used_explicit_idx && how_many_formatted < nargs)
         return (CGS_Error) {CGS_TOO_MANY_ARGS};
 
@@ -3040,8 +3063,7 @@ CGS_API CGS_DStr cgs__asprintf_with_allocator(
 )
 {
     // shifting the pointers by 1 to skip the fmt arg
-    cgs__append_fmt(dst, fmt, nargs - 1, objs + 1, tostr_p_funcs + 1);
-    return *((CGS_DStrWriter *)dst)->dstr;
+    return cgs__asprintf(dst, fmt, nargs - 1, objs + 1, tostr_p_funcs + 1);
 }
 
 CGS_PRIVATE unsigned int cgs__numstr_len(unsigned long long num)

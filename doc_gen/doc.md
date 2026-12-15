@@ -1859,9 +1859,9 @@ instead.
 ### Return
 
 The constructed <a href="#CGS_DStr">`CGS_DStr`</a>. Release it with <a href="#cgs_dstr_deinit">`cgs_dstr_deinit(&dstr)`</a> when done.
-- On success, its `chars` is never NULL, even if the result is empty.
-- If allocation fails, its `chars` is NULL and its length is 0.
-- If formatting fails, it holds what was formatted before the error.
+- If the result is empty, nothing is allocated and its `chars` is NULL.
+- If an error occurs, including an allocation failure, it holds what was formatted before
+  the error.
 
 <a id="cgs_nfmt"></a>
 ## `cgs_nfmt`

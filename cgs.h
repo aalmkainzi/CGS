@@ -1331,7 +1331,7 @@ T: cgs__advance_z(cgs__zstrv_1(cgs__coerce(CGS__ARG1 arg, T)), CGS__ARG2 arg),
 //  2.
 //  assert(cgs_equal(cgs_advance("> command", 2), "command"));
 #define cgs_advance(src, by)                                                  \
-_Generic(typeof(src),                                                         \
+_Generic(src,                                                                 \
     CGS__T_NULL_TERMINATED_STRINGS2(cgs__advance_macro_zstr, (src, by))       \
     CGS_StrView   : cgs__advance(cgs__coerce(src, CGS_StrView), by),          \
     CGS_ZStrView* : cgs__advance_walk_z(cgs__coerce(src, CGS_ZStrView*), by), \
@@ -1663,14 +1663,16 @@ _Generic((typeof(carr)*){}, \
     unsigned char(*)[sizeof(typeof(carr))]: (CGS_Buffer){.ptr = (char*) (carr), .cap = sizeof(carr)} \
 )
 
-#define cgs__cstr_to_buf_2(carr_or_ptr, cap_) \
-((void)_Generic(carr_or_ptr, \
-    char(*)[sizeof(typeof(carr_or_ptr))]: 0, \
-    unsigned char(*)[sizeof(typeof(carr_or_ptr))]: 0, \
-    char*: 0, \
-    unsigned char*: 0 \
-), \
-(CGS_Buffer){.ptr = (char*) (carr_or_ptr), .cap = cgs__assert_not_zero(cap_)})
+#define cgs__cstr_to_buf_2(carr_or_ptr, cap_)                                     \
+(                                                                                 \
+    (void)_Generic(carr_or_ptr,                                                   \
+        char(*)[sizeof(typeof(carr_or_ptr))]: 0,                                  \
+        unsigned char(*)[sizeof(typeof(carr_or_ptr))]: 0,                         \
+        char*: 0,                                                                 \
+        unsigned char*: 0                                                         \
+    ),                                                                            \
+    (CGS_Buffer){.ptr = (char*) (carr_or_ptr), .cap = cgs__assert_not_zero(cap_)} \
+)
 
 // @ API: cgs_mutstr_ref
 // @ Synopsis:
@@ -1688,13 +1690,13 @@ CGS__JOIN(cgs__mutstr_ref, __VA_OPT__(2))((mutstr) __VA_OPT__(,) __VA_ARGS__)
 
 #define cgs__mutstr_ref(mutstr)                                                                                                                   \
 _Generic((typeof(mutstr)*){},                                                                                                                     \
-char**                                   : cgs__cstr_as_mutstr_ref,                                                                               \
-unsigned char**                          : cgs__ucstr_as_mutstr_ref,                                                                              \
-CGS_DStr**                               : cgs__dstr_ptr_as_mutstr_ref,                                                                           \
-CGS_StrBuf**                             : cgs__strbuf_ptr_as_mutstr_ref,                                                                         \
-CGS_MutStrRef*                           : cgs__mutstr_ref_as_mutstr_ref,                                                                         \
-char(*)[sizeof(typeof(mutstr))]          : cgs__buf_as_mutstr_ref,                                                                                \
-unsigned char(*)[sizeof(typeof(mutstr))] : cgs__buf_as_mutstr_ref                                                                                 \
+    char**                                   : cgs__cstr_as_mutstr_ref,                                                                           \
+    unsigned char**                          : cgs__ucstr_as_mutstr_ref,                                                                          \
+    CGS_DStr**                               : cgs__dstr_ptr_as_mutstr_ref,                                                                       \
+    CGS_StrBuf**                             : cgs__strbuf_ptr_as_mutstr_ref,                                                                     \
+    CGS_MutStrRef*                           : cgs__mutstr_ref_as_mutstr_ref,                                                                     \
+    char(*)[sizeof(typeof(mutstr))]          : cgs__buf_as_mutstr_ref,                                                                            \
+    unsigned char(*)[sizeof(typeof(mutstr))] : cgs__buf_as_mutstr_ref                                                                             \
 )(_Generic((typeof(mutstr)*){},                                                                                                                   \
     char(*)[sizeof(typeof(mutstr))]          : (CGS_Buffer){.ptr =         cgs__coerce((mutstr), char*),          .cap = sizeof(typeof(mutstr))}, \
     unsigned char(*)[sizeof(typeof(mutstr))] : (CGS_Buffer){.ptr = (char*) cgs__coerce((mutstr), unsigned char*), .cap = sizeof(typeof(mutstr))}, \
@@ -1702,7 +1704,7 @@ unsigned char(*)[sizeof(typeof(mutstr))] : cgs__buf_as_mutstr_ref               
 ))
 
 #define cgs__mutstr_ref2(carr_or_ptr, cap_) \
-(CGS_MutStrRef){.ty = CGS__BUF_TY, .str.buf = cgs__cstr_to_buf(carr_or_ptr, cap_)} \
+((CGS_MutStrRef){.ty = CGS__BUF_TY, .str.buf = cgs__cstr_to_buf(carr_or_ptr, cap_)})
 
 // @ API: cgs_appender
 // @ Synopsis:
@@ -1988,7 +1990,7 @@ cgs__as_ptr(a),
 //  cgs_fmt(&s, "%[] + %[] = %[1] + %[0]", 1, 2);
 //  assert(cgs_equal(&s, "1 + 2 = 2 + 1"));
 #define cgs_fmt(mutstr_dst, fmt, ...) \
-cgs__fmt_helper(cgs__append_fmt, cgs_writer_ptr(cgs__clear_and_return(cgs_mutstr_ref(mutstr_dst))), fmt, __VA_ARGS__)
+cgs__fmt_helper(cgs__append_fmt, cgs_writer_ptr(cgs__clear_and_return(cgs__mutstr_ref(mutstr_dst))), fmt, __VA_ARGS__)
 
 #define cgs_appendf(writer_dst, fmt, ...) \
 cgs__fmt_helper(cgs__append_fmt, cgs_writer_ptr(writer_dst), fmt, __VA_ARGS__)
@@ -2012,7 +2014,7 @@ cgs_fprintfln(stdout, fmt, __VA_ARGS__)
 cgs_fmt(mutstr_dst, fmt, __VA_ARGS__)
 
 #define cgs_sprintfln(mutstr_dst, fmt, ...) \
-cgs__fmt_helper(cgs__appendln_fmt_, cgs_writer_ptr(cgs__clear_and_return(cgs_mutstr_ref(mutstr_dst))), fmt, __VA_ARGS__)
+cgs__fmt_helper(cgs__appendln_fmt_, cgs_writer_ptr(cgs__clear_and_return(cgs__mutstr_ref(mutstr_dst))), fmt, __VA_ARGS__)
 
 // @ API: cgs_asprintf
 // @ Synopsis:
@@ -2025,9 +2027,9 @@ cgs__fmt_helper(cgs__appendln_fmt_, cgs_writer_ptr(cgs__clear_and_return(cgs_mut
 //  2. Same as (1), but `allocator` is used for the CGS_DStr's allocations.
 // @ Return:
 //  The constructed CGS_DStr. Release it with cgs_dstr_deinit(&dstr) when done.
-//  - On success, its `chars` is never NULL, even if the result is empty.
-//  - If allocation fails, its `chars` is NULL and its length is 0.
-//  - If formatting fails, it holds what was formatted before the error.
+//  - If the result is empty, nothing is allocated and its `chars` is NULL.
+//  - If an error occurs, including an allocation failure, it holds what was formatted before
+//    the error.
 #define cgs_asprintf(allocator_or_fmt, ...)                                                                                                               \
 cgs__fmt_helper(                                                                                                                                          \
     _Generic(allocator_or_fmt, CGS_Allocator*: cgs__asprintf_with_allocator, default: cgs__asprintf),                                                     \

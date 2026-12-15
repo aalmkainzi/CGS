@@ -87,7 +87,7 @@ void test_alloc_failure() {
         cgs_dstr_deinit(&s);
     }
 
-    TEST("cgs_asprintf: failed allocation gives NULL chars and length 0");
+    TEST("cgs_asprintf: failed first allocation holds nothing: NULL chars, length 0");
     {
         TestAllocator ta = make_test_allocator(0);
         CGS_DStr s = cgs_asprintf(&ta.base, "hello world");
@@ -97,13 +97,14 @@ void test_alloc_failure() {
         ASSERT_EQ(ta.live_blocks, 0);
     }
 
-    TEST("cgs_asprintf: empty result on success has non-NULL chars");
+    TEST("cgs_asprintf: empty result allocates nothing and has NULL chars");
     {
-        TestAllocator ta = make_test_allocator(-1);
+        TestAllocator ta = make_test_allocator(0);
         CGS_DStr s = cgs_asprintf(&ta.base, "");
-        ASSERT_NOT_NULL(s.chars);
+        ASSERT_NULL(s.chars);
         ASSERT_EQ(cgs_len(&s), 0);
-        ASSERT_TRUE(s.chars && s.chars[0] == '\0');
+        ASSERT_EQ(ta.failures, 0);
+        ASSERT_EQ(ta.allocs + ta.reallocs, 0);
         cgs_dstr_deinit(&s);
         ASSERT_EQ(ta.live_blocks, 0);
     }
@@ -361,7 +362,7 @@ void test_alloc_failure() {
         ASSERT_TRUE(cgs_equal(&s, "recovered and grown well past its old capacity"));
         cgs_dstr_deinit(&s);
         ASSERT_EQ(ta.live_blocks, 0);
-        ASSERT_TRUE(ta.live_bytes == 0);
+        ASSERT_EQ(ta.live_bytes, 0);
     }
 
     TEST("recovery: DStr from failed cgs_dstr_init can be appended to later");
