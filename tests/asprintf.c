@@ -30,19 +30,29 @@ void test_asprintf() {
         cgs_dstr_deinit(&s);
     }
 
-    TEST("cgs_asprintf: empty result from an empty string argument gives NULL chars");
+    TEST("cgs_asprintf: a lone %[] with no arguments writes nothing: NULL chars");
     {
-        CGS_DStr s = cgs_asprintf("%[]", "");
+        CGS_DStr s = cgs_asprintf("%[]");
         ASSERT_NULL(s.chars);
         ASSERT_EQ(cgs_len(&s), 0);
         cgs_dstr_deinit(&s);
     }
 
-    TEST("cgs_asprintf: empty result from several empty arguments gives NULL chars");
+    TEST("cgs_asprintf: empty result from an empty string argument has non-NULL chars");
+    {
+        CGS_DStr s = cgs_asprintf("%[]", "");
+        ASSERT_NOT_NULL(s.chars);
+        ASSERT_EQ(cgs_len(&s), 0);
+        ASSERT_TRUE(s.chars && s.chars[0] == '\0');
+        cgs_dstr_deinit(&s);
+    }
+
+    TEST("cgs_asprintf: empty result from several empty arguments has non-NULL chars");
     {
         CGS_DStr s = cgs_asprintf("%[]%[]%[]", "", cgs_strv("abc", 1, 1), "");
-        ASSERT_NULL(s.chars);
+        ASSERT_NOT_NULL(s.chars);
         ASSERT_EQ(cgs_len(&s), 0);
+        ASSERT_TRUE(s.chars && s.chars[0] == '\0');
         cgs_dstr_deinit(&s);
     }
 
@@ -172,11 +182,23 @@ void test_asprintf() {
         ASSERT_EQ(ta.live_blocks, 0);
     }
 
-    TEST("cgs_asprintf: custom allocator, empty arguments allocate nothing");
+    TEST("cgs_asprintf: custom allocator, empty arguments still give an allocated DStr");
     {
         TestAllocator ta = make_test_allocator(-1);
         CGS_DStr s = cgs_asprintf(&ta.base, "%[]%[]", "", "");
+        ASSERT_NOT_NULL(s.chars);
+        ASSERT_EQ(cgs_len(&s), 0);
+        ASSERT_EQ(ta.live_blocks, 1);
+        cgs_dstr_deinit(&s);
+        ASSERT_EQ(ta.live_blocks, 0);
+    }
+
+    TEST("cgs_asprintf: custom allocator, a lone %[] with no arguments allocates nothing");
+    {
+        TestAllocator ta = make_test_allocator(-1);
+        CGS_DStr s = cgs_asprintf(&ta.base, "%[]");
         ASSERT_NULL(s.chars);
+        ASSERT_EQ(cgs_len(&s), 0);
         ASSERT_EQ(ta.allocs + ta.reallocs, 0);
         cgs_dstr_deinit(&s);
     }

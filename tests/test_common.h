@@ -9,13 +9,40 @@
 #include "cgs.h"
 
 // test_number counts TEST()s; test_counter and passed_count count assertions
-extern int test_number;
-extern int test_counter;
-extern int passed_count;
+extern int         test_number;
+extern int         test_counter;
+extern int         passed_count;
+extern bool        test_print_all;      // -a / -all: print every test, not just failed ones
+extern bool        test_exit_early;     // -e / -early: exit at the first failure
+extern const char *test_current_name;
+extern bool        test_header_printed;
+
+#define TEST_PRINT_HEADER_() \
+do { \
+    if (!test_header_printed) { \
+        fprintf(stderr, "Running test %d: %s\n", test_number, test_current_name); \
+        test_header_printed = true; \
+    } \
+} while(0)
 
 #define TEST(name) \
 do { \
-    fprintf(stderr, "Running test %d: %s\n", ++test_number, name); \
+    test_number++; \
+    test_current_name   = (name); \
+    test_header_printed = false; \
+    if (test_print_all) \
+        TEST_PRINT_HEADER_(); \
+} while(0)
+
+#define TEST_FAIL_(...) \
+do { \
+    TEST_PRINT_HEADER_(); \
+    fprintf(stderr, "  \033[31mFAILED\033[0m: " __VA_ARGS__); \
+    fprintf(stderr, " at %s:%d\n", __FILE__, __LINE__); \
+    if (test_exit_early) { \
+        fflush(stderr); \
+        exit(1); \
+    } \
 } while(0)
 
 #define ASSERT_EQ(a, b) \
@@ -24,7 +51,7 @@ do { \
     if ((a) == (b)) { \
         passed_count++; \
     } else { \
-        fprintf(stderr, "  \033[31mFAILED\033[0m: Expected %d, got %d at %s:%d\n", (int)(b), (int)(a), __FILE__, __LINE__); \
+        TEST_FAIL_("Expected %d, got %d", (int)(b), (int)(a)); \
     } \
 } while(0)
 
@@ -34,7 +61,7 @@ do { \
     if (cond) { \
         passed_count++; \
     } else { \
-        fprintf(stderr, "  \033[31mFAILED\033[0m: Condition false at %s:%d\n", __FILE__, __LINE__); \
+        TEST_FAIL_("Condition false"); \
     } \
 } while(0)
 
@@ -44,7 +71,7 @@ do { \
     if (!(cond)) { \
         passed_count++; \
     } else { \
-        fprintf(stderr, "  \033[31mFAILED\033[0m: Condition true at %s:%d\n", __FILE__, __LINE__); \
+        TEST_FAIL_("Condition true"); \
     } \
 } while(0)
 
@@ -57,7 +84,7 @@ do { \
     if ((ptr) == NULL) { \
         passed_count++; \
     } else { \
-        fprintf(stderr, "  \033[31mFAILED\033[0m: Expected NULL at %s:%d\n", __FILE__, __LINE__); \
+        TEST_FAIL_("Expected NULL"); \
     } \
 } while(0)
 
@@ -67,7 +94,7 @@ do { \
     if ((ptr) != NULL) { \
         passed_count++; \
     } else { \
-        fprintf(stderr, "  \033[31mFAILED\033[0m: Expected non-NULL at %s:%d\n", __FILE__, __LINE__); \
+        TEST_FAIL_("Expected non-NULL"); \
     } \
 } while(0)
 

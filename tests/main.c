@@ -56,12 +56,32 @@ void test_writer_counter();
 void test_zstrv();
 void test_read_stdin();
 
-int test_number = 0;
-int test_counter = 0;
-int passed_count = 0;
+#include <stdio.h>
+#include <string.h>
 
-int main()
+int         test_number         = 0;
+int         test_counter        = 0;
+int         passed_count        = 0;
+bool        test_print_all      = false;
+bool        test_exit_early     = false;
+const char *test_current_name   = "";
+bool        test_header_printed = false;
+
+int main(int argc, char **argv)
 {
+    for (int i = 1; i < argc; i++)
+    {
+        if (strcmp(argv[i], "-a") == 0 || strcmp(argv[i], "-all") == 0)
+            test_print_all = true;
+        else if (strcmp(argv[i], "-e") == 0 || strcmp(argv[i], "-early") == 0)
+            test_exit_early = true;
+        else
+        {
+            fprintf(stderr, "usage: %s [-a|-all] [-e|-early]\n", argv[0]);
+            return 2;
+        }
+    }
+
     test_advance();
     test_alignfmt();
     test_alloc_failure();
@@ -118,4 +138,6 @@ int main()
     test_writer_counter();
     test_zstrv();
     test_read_stdin();
+
+    return passed_count == test_counter ? 0 : 1;
 }

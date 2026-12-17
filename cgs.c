@@ -2915,10 +2915,11 @@ CGS_PRIVATE CGS_Error cgs__parse_fmt_spec(const char **fmt_walk, CGS_StrView *fm
 {
     cgs_assert((*fmt_walk)[-1] == '(');
 
+    *fmt_walk += 1;
     fmt_arg->chars = *fmt_walk;
 
     int level = 1;
-    while ((*fmt_walk)[0] != '\0' && (*fmt_walk)[0] != ')' && level == 0)
+    while ((*fmt_walk)[0] != '\0' && !((*fmt_walk)[0] == ')' && level == 0))
     {
         if ((*fmt_walk)[0] != '(')
             level++;
