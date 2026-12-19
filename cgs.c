@@ -2812,7 +2812,7 @@ CGS_API CGS_Error cgs__ChainWriter_write(CGS_Writer *dst, CGS_StrView str)
 
 CGS_PRIVATE CGS_Error cgs__parse_fmt_spec(const char **fmt_walk, CGS_StrView *fmt_arg)
 {
-    cgs_assert((*fmt_walk)[-1] == '(');
+    cgs_assert((*fmt_walk)[0] == '(');
 
     *fmt_walk += 1;
     fmt_arg->chars = *fmt_walk;

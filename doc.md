@@ -86,13 +86,13 @@ then include cgs.h, again if it was already included.
 
 By default, these types are stringable:
 - <a href="#anystr_t">`anystr_t`</a>
-- All standard integer types
+- All standard integer types. `char` and `unsigned char` are written as characters, not decimals.
 - float and double
-- <a href="#CGS_Error">`CGS_Error`</a>
 - <a href="#cgs_nfmt_t">`cgs_nfmt_t`</a>
 - CGS_ArrayFmt
 - CGS_AlignFmt
 - CGS_RepeatFmt
+- <a href="#CGS_Error">`CGS_Error`</a>
 
 
 ### Examples
@@ -1011,8 +1011,8 @@ CGS_StrViewArray cgs_split(anystr_t src, anystr_t delim, CGS_Allocator *allocato
 
 ### Description
 
-Splits `src` at every occurrence of `delim`. Empty substrings are kept. The array is
-allocated with `allocator`.
+Splits `src` at every non-overlapping occurrence of `delim`, scanning left to right. Empty
+substrings are kept. The array is allocated with `allocator`.
 ### Return
 
 A <a href="#CGS_StrViewArray">`CGS_StrViewArray`</a> of views into `src`. The views are valid only as long as `src` is. Release
@@ -1024,14 +1024,14 @@ and capacity are 0.
 ## `cgs_split_foreach`
 ### Synopsis
 ```c++
-for cgs_split_foreach(anystr_t src, anystr_t delim, Name name);
+for cgs_split_foreach(anystr_t src, anystr_t delim, name);
 ```
 
 ### Description
 
-Expands into a loop header that iterates over the substrings of `src` between occurrences of
-`delim`. Empty substrings are kept. In each iteration, `name` is a <a href="#CGS_StrView">`CGS_StrView`</a> of the current
-substring. Nothing is allocated.
+Expands into a loop header that iterates over the substrings of `src`, split at every
+non-overlapping occurrence of `delim`, scanning left to right. Empty substrings are kept. In
+each iteration, `name` is a <a href="#CGS_StrView">`CGS_StrView`</a> of the current substring. Nothing is allocated.
 ### Return
 
 None.

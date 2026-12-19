@@ -187,6 +187,30 @@ void test_tostr() {
         CHECK_TOSTR(ULLONG_MAX, "%llu");
     }
 
+    TEST("cgs_tostr: char and unsigned char are written as characters");
+    {
+        char          buf[16] = "old";
+        char          c = 'a';
+        unsigned char u = 'Z';
+        ASSERT_EQ(cgs_tostr(buf, c).ec, CGS_OK);
+        ASSERT_STR_EQ(buf, "a");
+        ASSERT_EQ(cgs_tostr(buf, u).ec, CGS_OK);
+        ASSERT_STR_EQ(buf, "Z");
+        ASSERT_EQ(cgs_tostr(buf, (char)'7').ec, CGS_OK);
+        ASSERT_STR_EQ(buf, "7");
+    }
+
+    TEST("cgs_tostr: signed char and a character constant (an int) are written as decimals");
+    {
+        char buf[16] = "old";
+        ASSERT_EQ(cgs_tostr(buf, (signed char)-5).ec, CGS_OK);
+        ASSERT_STR_EQ(buf, "-5");
+        ASSERT_EQ(cgs_tostr(buf, (signed char)65).ec, CGS_OK);
+        ASSERT_STR_EQ(buf, "65");
+        ASSERT_EQ(cgs_tostr(buf, 'a').ec, CGS_OK);
+        ASSERT_STR_EQ(buf, "97");
+    }
+
     TEST("cgs_tostr: user type with a registered tostr");
     {
         char buf[16] = "old contents";

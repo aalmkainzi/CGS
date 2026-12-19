@@ -222,13 +222,13 @@ macro(CGS_StrView, strv, arg)               \
 //
 //  By default, these types are stringable:
 //  - anystr_t
-//  - All standard integer types
+//  - All standard integer types. char and unsigned char are written as characters, not decimals.
 //  - float and double
-//  - CGS_Error
 //  - cgs_nfmt_t
 //  - CGS_ArrayFmt
 //  - CGS_AlignFmt
 //  - CGS_RepeatFmt
+//  - CGS_Error
 // @ Examples:
 //  1.
 //  #include "cgs.h"
@@ -1152,8 +1152,8 @@ _Generic(mutstr_dst, \
 // @ Synopsis:
 //  CGS_StrViewArray cgs_split(anystr_t src, anystr_t delim, CGS_Allocator *allocator = cgs_get_default_allocator());
 // @ Description:
-//  Splits `src` at every occurrence of `delim`. Empty substrings are kept. The array is
-//  allocated with `allocator`.
+//  Splits `src` at every non-overlapping occurrence of `delim`, scanning left to right. Empty
+//  substrings are kept. The array is allocated with `allocator`.
 // @ Return:
 //  A CGS_StrViewArray of views into `src`. The views are valid only as long as `src` is. Release
 //  the array with cgs_dealloc(allocator, arr.strs, CGS_StrView, arr.cap) when done. This only
@@ -1173,11 +1173,11 @@ typedef struct CGS__SplitForeachIter
 
 // @ API: cgs_split_foreach
 // @ Synopsis:
-//  for cgs_split_foreach(anystr_t src, anystr_t delim, Name name);
+//  for cgs_split_foreach(anystr_t src, anystr_t delim, name);
 // @ Description:
-//  Expands into a loop header that iterates over the substrings of `src` between occurrences of
-//  `delim`. Empty substrings are kept. In each iteration, `name` is a CGS_StrView of the current
-//  substring. Nothing is allocated.
+//  Expands into a loop header that iterates over the substrings of `src`, split at every
+//  non-overlapping occurrence of `delim`, scanning left to right. Empty substrings are kept. In
+//  each iteration, `name` is a CGS_StrView of the current substring. Nothing is allocated.
 // @ Return:
 //  None.
 // @ Examples:
@@ -1188,8 +1188,7 @@ typedef struct CGS__SplitForeachIter
 //  assert(n == 4);
 #define cgs_split_foreach(base, delim, name) \
 for (bool _b = true; _b; _b = false) \
-for (CGS_StrView cgs__base = cgs__strv_1(base); _b; _b = false) \
-for (CGS_StrView name = {}; _b; _b = false) \
+for (CGS_StrView cgs__base = cgs__strv_1(base), name = {}; _b; _b = false) \
 for (CGS__SplitForeachIter cgs__iter = cgs__split_foreach_begin(&cgs__base, &name, cgs__strv_1(delim)); !cgs__iter.done; cgs__split_foreach_next(&cgs__iter))
 
 // @ API: cgs_join

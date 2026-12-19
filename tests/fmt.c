@@ -120,6 +120,15 @@ void test_fmt() {
         ASSERT_TRUE(cgs_equal(buf, "[]"));
     }
 
+    TEST("cgs_fmt: char and unsigned char arguments are written as characters");
+    {
+        char          buf[32] = "old";
+        char          c = 'x';
+        unsigned char u = 'y';
+        ASSERT_EQ(cgs_fmt(buf, "[%[]%[]] %[]", c, u, (signed char)7).ec, CGS_OK);
+        ASSERT_STR_EQ(buf, "[xy] 7");
+    }
+
     TEST("cgs_fmt: user type with a registered tostr");
     {
         char buf[32];

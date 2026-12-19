@@ -122,6 +122,24 @@ void test_split() {
         cgs_dealloc(cgs_get_default_allocator(), arr.strs, CGS_StrView, arr.cap);
     }
 
+    TEST("cgs_split: occurrences are non-overlapping, scanning left to right");
+    {
+        const char *srcs[]  = {"aaa", "aaaa", "aaaaa", "abab", "xababx"};
+        const char *delims[] = {"aa", "aa", "aa", "aba", "aba"};
+        const char *expected[][4] = {
+            {"", "a"}, {"", "", ""}, {"", "", "a"}, {"", "b"}, {"x", "bx"},
+        };
+        const unsigned int counts[] = {2, 3, 3, 2, 2};
+        for (unsigned int c = 0; c < 5; c++)
+        {
+            CGS_StrViewArray arr = cgs_split(srcs[c], delims[c]);
+            ASSERT_EQ(arr.len, counts[c]);
+            for (unsigned int i = 0; i < arr.len && i < counts[c]; i++)
+                ASSERT_TRUE(cgs_equal(arr.strs[i], expected[c][i]));
+            cgs_dealloc(cgs_get_default_allocator(), arr.strs, CGS_StrView, arr.cap);
+        }
+    }
+
     TEST("cgs_split: does not look past the end of a view");
     {
         CGS_StrViewArray arr = cgs_split(cgs_strv("a,b,c", 0, 3), ",");

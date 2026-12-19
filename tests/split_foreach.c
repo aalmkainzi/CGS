@@ -1381,6 +1381,31 @@ void test_split_foreach()
         ASSERT_TRUE(cgs_equal(cells[2], "c") && cgs_equal(cells[3], "d"));
     }
 
+    TEST("cgs_split_foreach: visits the same substrings that cgs_split returns");
+    {
+        const char *cases[][2] = {
+            {"a,b,,c", ","},  {",x,", ","},     {"", ","},      {"abc", "zz"},
+            {"a::b::", "::"}, {"::", "::"},     {"a b", " "},   {"x--y----z", "--"},
+            {"aaaaa", "aa"},  {"xababx", "aba"},
+        };
+        for (unsigned int c = 0; c < sizeof cases / sizeof cases[0]; c++)
+        {
+            CGS_StrViewArray arr = cgs_split(cases[c][0], cases[c][1]);
+            ASSERT_NOT_NULL(arr.strs);
+            unsigned int n = 0;
+            bool same = true;
+            cgs_split_foreach(cases[c][0], cases[c][1], part)
+            {
+                if (n >= arr.len || !cgs_equal(part, arr.strs[n]))
+                    same = false;
+                n++;
+            }
+            ASSERT_EQ(n, arr.len);
+            ASSERT_TRUE(same);
+            cgs_dealloc(cgs_get_default_allocator(), arr.strs, CGS_StrView, arr.cap);
+        }
+    }
+
     FOR_EACH_ANYSTR("cgs_split_foreach: every anystr_t type as base", "a,b,,c",
         unsigned int n = 0;
         unsigned int chars = 0;

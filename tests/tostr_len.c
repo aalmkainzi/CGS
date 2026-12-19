@@ -83,6 +83,13 @@ void test_tostr_len() {
     FOR_EACH_ANYSTR("cgs_tostr_len: every anystr_t type", "hello",
         ASSERT_EQ(cgs_tostr_len(s), 5));
 
+    TEST("cgs_tostr_len: char and unsigned char are one character long");
+    {
+        ASSERT_EQ(cgs_tostr_len((char)'a'), 1);
+        ASSERT_EQ(cgs_tostr_len((unsigned char)'Z'), 1);
+        ASSERT_EQ(cgs_tostr_len((signed char)-100), 4); // "-100"
+    }
+
     TEST("cgs_tostr_len: user types");
     {
         Point p = {10, -2};
