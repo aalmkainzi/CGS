@@ -16,11 +16,9 @@ int main()
     
     cgs_replace_first(&amalgam, "#include \"cgs.h\"", "");
     
-    FILE *hh = fopen("cgs.h.h", "w");
-    cgs_append(hh, amalgam);
+    cgs_write(amalgam);
     
     fclose(h);
     fclose(c);
-    fclose(hh);
     cgs_dstr_deinit(&amalgam);
 }
