@@ -12,7 +12,7 @@ static CGS_Error broken_tostr(CGS_Writer *dst, [[maybe_unused]] Broken b, [[mayb
     return (CGS_Error){CGS_BAD_RANGE};
 }
 
-#define ADD_TOSTR (Broken, broken_tostr)
+#define CGS_ADD_TOSTR Broken, broken_tostr
 #include "cgs.h"
 
 #define CHECK_TOSTR(value, printf_spec) \

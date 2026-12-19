@@ -16,7 +16,7 @@ static CGS_Error err_obj_tostr(CGS_Writer *dst, ErrObj o, CGS_StrView spec)
     return (CGS_Error){.ec = o.code};
 }
 
-#define ADD_TOSTR (ErrObj, err_obj_tostr)
+#define CGS_ADD_TOSTR ErrObj, err_obj_tostr
 #include "cgs.h"
 
 /* a tostr that passes on the error from writing to dst */
@@ -28,7 +28,7 @@ static CGS_Error propagating_tostr(CGS_Writer *dst, Propagating p, CGS_StrView s
     return cgs_append(dst, p.text);
 }
 
-#define ADD_TOSTR (Propagating, propagating_tostr)
+#define CGS_ADD_TOSTR Propagating, propagating_tostr
 #include "cgs.h"
 
 void test_tostr_io() {

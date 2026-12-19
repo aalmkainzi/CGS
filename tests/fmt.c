@@ -16,7 +16,7 @@ static CGS_Error failing_obj_tostr(CGS_Writer *dst, FailingObj o, CGS_StrView sp
     return (CGS_Error){CGS_ENCODING_ERROR};
 }
 
-#define ADD_TOSTR (FailingObj, failing_obj_tostr)
+#define CGS_ADD_TOSTR FailingObj, failing_obj_tostr
 #include "cgs.h"
 
 void test_fmt() {

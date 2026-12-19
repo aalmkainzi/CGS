@@ -235,22 +235,18 @@ macro(CGS_StrView, strv, arg)               \
 //
 //  typedef struct { int x, y; } Point;
 //
-//  CGS_Error point_tostr(CGS_Writer *dst, Point p, CGS_StrView spec) {
+//  CGS_Error point_tostr(CGS_Writer *dst, Point p, CGS_StrView spec)
+//  {
 //      return cgs_appendf(dst, "(%[], %[])", p.x, p.y);
 //  }
 //
 //  #define CGS_ADD_TOSTR Point, point_tostr
 //  #include "cgs.h"
 //
-//  int main() {
+//  int main()
+//  {
 //      cgs_printfln("%[]", (Point){1, 2}); // prints "(1, 2)"
 //  }
-
-#define cgs__strv_type_erasure(anystr)                                   \
-_Generic(anystr,                                                         \
-    CGS_ZStrView: cgs__strv_zstrv1(cgs__coerce((anystr), CGS_ZStrView)), \
-    default: anystr                                                      \
-)
 
 typedef struct CGS__INCOMPAT {char c;} CGS__INCOMPAT; // used in generic association to not match with anything
 
@@ -636,14 +632,6 @@ typedef struct CGS__AlignModeStruct
 #define CGS_ALIGN_LEFT   (CGS__AlignModeStruct){CGS__ALIGNMODE_LEFT}
 #define CGS_ALIGN_RIGHT  (CGS__AlignModeStruct){CGS__ALIGNMODE_RIGHT}
 
-#define CGS__ALIGN_CENTER           CGS_ALIGN_CENTER
-#define CGS__ALIGN_LEFT             CGS_ALIGN_LEFT
-#define CGS__ALIGN_RIGHT            CGS_ALIGN_RIGHT
-
-#define CGS__ALIGN_CGS_ALIGN_CENTER CGS_ALIGN_CENTER
-#define CGS__ALIGN_CGS_ALIGN_LEFT   CGS_ALIGN_LEFT
-#define CGS__ALIGN_CGS_ALIGN_RIGHT  CGS_ALIGN_RIGHT
-
 typedef struct CGS_AlignFmt
 {
     const void *obj;
@@ -768,6 +756,12 @@ _Generic(anystr,                                                                
     const unsigned char* : (unsigned) strlen((char*) cgs__coerce_fallback(anystr, const unsigned char*, "")), \
     const CGS_DStr*      : ((void)0, cgs__coerce((anystr), const CGS_DStr*)->len),                            \
     const CGS_StrBuf*    : ((void)0, cgs__coerce((anystr), const CGS_StrBuf*)->len)                           \
+)
+
+#define cgs__strv_type_erasure(anystr)                                   \
+_Generic(anystr,                                                         \
+    CGS_ZStrView: cgs__strv_zstrv1(cgs__coerce((anystr), CGS_ZStrView)), \
+    default: anystr                                                      \
 )
 
 #define cgs__cap_generic_assoc(T, name, arg) \
@@ -2201,7 +2195,7 @@ CGS__FLOATING_FMT_LAST_GENERIC_ASSOC(ty, extra),
 #define cgs_nfmt(x, fmt_chr, ...) \
 ( \
     cgs__static_assertx( (CGS__IS_FLOATING(x) && (fmt_chr == 'f' || fmt_chr == 'g' || fmt_chr == 'e' || fmt_chr == 'a' || fmt_chr == 'F' || fmt_chr == 'G' || fmt_chr == 'E' || fmt_chr == 'A')  ) || (CGS__IS_INTEGER(x) && (fmt_chr == 'd' || fmt_chr == 'x' || fmt_chr == 'o' || fmt_chr == 'b' || fmt_chr == 'X')), "Incorrect formatting char for the type"), \
-    cgs__static_assertx((CGS__IS_FLOATING(x) || (1 __VA_OPT__(-1))), "nfmt Integers dont take a third parameter"), \
+    cgs__static_assertx((CGS__IS_FLOATING(x) || (1 __VA_OPT__(-1))), "nfmt integers dont take a third parameter"), \
     _Generic((x), \
         CGS__INTEGER_TYPES(CGS__INTEGER_FMT_GENERIC_ASSOCIATIONS, (x, fmt_chr)) \
         CGS__FLOATING_TYPES(CGS__FLOATING_FMT_GENERIC_ASSOC, (x, fmt_chr __VA_OPT__(,) __VA_ARGS__), CGS__FLOATING_FMT_LAST_GENERIC_ASSOC) \
@@ -2228,32 +2222,32 @@ typeof(cgs_nfmt((ty)0, fmt_chr))
 // @ Return:
 //  A CGS_ArrayFmt. It refers to the elements and strings, so it is valid only as long as they
 //  are. It can be passed wherever a type with a tostr is accepted.
-#define cgs_arrfmt(array, nb, ...) \
+#define cgs_arrfmt(array, nb, ...)       \
 CGS__IF_EMPTY(cgs__arrfmt_, __VA_ARGS__) \
-__VA_OPT__(cgs__arrfmt_2) \
+__VA_OPT__(cgs__arrfmt_2)                \
 (array, nb __VA_OPT__(,) __VA_ARGS__)
 
-#define cgs__arrfmt_(array_, nb_) \
-((CGS_ArrayFmt){ \
-    .array = (array_), \
-    .nb = (nb_), \
-    .elm_size = sizeof((array_)[0]), \
+#define cgs__arrfmt_(array_, nb_)                            \
+((CGS_ArrayFmt){                                             \
+    .array = (array_),                                       \
+    .nb = (nb_),                                             \
+    .elm_size = sizeof((array_)[0]),                         \
     .elm_tostr = cgs__get_tostr_p_func(typeof((array_)[0])), \
-    .open = cgs__strv_1("{"), \
-    .close = cgs__strv_1("}"), \
-    .separator = cgs__strv_1(", "), \
-    .trailing_separator = cgs__strv_1("") \
+    .open = cgs__strv_1("{"),                                \
+    .close = cgs__strv_1("}"),                               \
+    .separator = cgs__strv_1(", "),                          \
+    .trailing_separator = cgs__strv_1("")                    \
 })
 
 #define cgs__arrfmt_2(array_, nb_, open_, close_, seperator_, ...) \
-((CGS_ArrayFmt){ \
-    .array = (array_), \
-    .nb = (nb_), \
-    .elm_size = sizeof((array_)[0]), \
-    .elm_tostr = cgs__get_tostr_p_func(typeof((array_)[0])), \
-    .open = cgs__strv_1(open_), \
-    .close = cgs__strv_1(close_), \
-    .separator = cgs__strv_1(seperator_), \
+((CGS_ArrayFmt){                                                   \
+    .array = (array_),                                             \
+    .nb = (nb_),                                                   \
+    .elm_size = sizeof((array_)[0]),                               \
+    .elm_tostr = cgs__get_tostr_p_func(typeof((array_)[0])),       \
+    .open = cgs__strv_1(open_),                                    \
+    .close = cgs__strv_1(close_),                                  \
+    .separator = cgs__strv_1(seperator_),                          \
     .trailing_separator = cgs__strv_1(CGS__VA_OR("", __VA_ARGS__)) \
 })
 
@@ -2268,12 +2262,12 @@ __VA_OPT__(cgs__arrfmt_2) \
 //  An object with a registered tostr. It holds a pointer to a local copy of `obj`, so it is
 //  valid only until the end of the current scope.
 #define cgs_alignfmt(obj_, align_mode_, width_, ...) \
-((CGS_AlignFmt){ \
-    .obj = cgs__as_ptr(obj_), \
-    .tostr_p = cgs__get_tostr_p_func(typeof(obj_)), \
-    .align_mode = CGS__ALIGN_##align_mode_, \
-    .width = width_, \
-    .fill_char = CGS__VA_OR(' ', __VA_ARGS__) \
+((CGS_AlignFmt){                                     \
+    .obj = cgs__as_ptr(obj_),                        \
+    .tostr_p = cgs__get_tostr_p_func(typeof(obj_)),  \
+    .align_mode = CGS_ALIGN_##align_mode_,           \
+    .width = width_,                                 \
+    .fill_char = CGS__VA_OR(' ', __VA_ARGS__)        \
 })
 
 // @ API: cgs_repeatfmt

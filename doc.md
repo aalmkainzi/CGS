@@ -99,12 +99,14 @@ By default, these types are stringable:
 ```c
 #include "cgs.h"
 typedef struct { int x, y; } Point;
-CGS_Error point_tostr(CGS_Writer *dst, Point p, CGS_StrView spec) {
+CGS_Error point_tostr(CGS_Writer *dst, Point p, CGS_StrView spec)
+{
     return cgs_appendf(dst, "(%[], %[])", p.x, p.y);
 }
 #define CGS_ADD_TOSTR Point, point_tostr
 #include "cgs.h"
-int main() {
+int main()
+{
     cgs_printfln("%[]", (Point){1, 2}); // prints "(1, 2)"
 }
 ```

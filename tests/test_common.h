@@ -178,7 +178,7 @@ static CGS_Error tagged_tostr(CGS_Writer *dst, Tagged t, CGS_StrView spec)
     return (CGS_Error){CGS_OK};
 }
 
-#define ADD_TOSTR (Tagged, tagged_tostr)
+#define CGS_ADD_TOSTR Tagged, tagged_tostr
 #include "cgs.h"
 
 /* Temp: the spec selects the unit, so output changes with the spec. */
@@ -195,7 +195,7 @@ static CGS_Error temp_tostr(CGS_Writer *dst, Temp t, CGS_StrView spec)
     return (CGS_Error){CGS_OK};
 }
 
-#define ADD_TOSTR (Temp, temp_tostr)
+#define CGS_ADD_TOSTR Temp, temp_tostr
 #include "cgs.h"
 
 [[maybe_unused]]
@@ -222,7 +222,7 @@ static CGS_Error point_tostr(CGS_Writer *dst, Point p, [[maybe_unused]] CGS_StrV
     return (CGS_Error){CGS_OK};
 }
 
-#define ADD_TOSTR (Point, point_tostr)
+#define CGS_ADD_TOSTR Point, point_tostr
 #include "cgs.h"
 
 /* ── a malloc-backed allocator that counts calls and can be made to fail ──

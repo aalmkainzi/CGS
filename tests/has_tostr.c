@@ -14,7 +14,7 @@ static CGS_Error registered_here_tostr(CGS_Writer *dst, RegisteredHere r, CGS_St
     return cgs_appendf(dst, "R%[]", r.x);
 }
 
-#define ADD_TOSTR (RegisteredHere, registered_here_tostr)
+#define CGS_ADD_TOSTR RegisteredHere, registered_here_tostr
 #include "cgs.h"
 
 void test_has_tostr() {
@@ -61,7 +61,7 @@ void test_has_tostr() {
         ASSERT_TRUE(cgs_has_tostr(CGS_MutStrRef));
     }
 
-    TEST("cgs_has_tostr: user types registered with ADD_TOSTR");
+    TEST("cgs_has_tostr: user types registered with CGS_ADD_TOSTR");
     {
         ASSERT_TRUE(cgs_has_tostr(Point));
         ASSERT_TRUE(cgs_has_tostr(Tagged));
