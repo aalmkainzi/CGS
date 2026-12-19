@@ -214,27 +214,54 @@ void test_tostr_io() {
         fclose(f);
     }
 
-    /* ── cgs_write_tostr / cgs_writeln_tostr (stdout) ──────────────────── */
+    TEST_EMPTY_WRITE("cgs_append_tostr", cgs_append_tostr(&d, ""));
+    TEST_EMPTY_WRITE_TO_FAILED("cgs_append_tostr", cgs_append_tostr(&d, ""));
 
-    TEST("cgs_write_tostr: writes to stdout and returns the tostr result");
-    {
-        CGS_Error err = cgs_write_tostr("[cgs_write_tostr test]");
+    FOR_EACH_WRITER("cgs_append_tostr: every writer_t type", "42hello",
+        err = cgs_append_tostr(w, 42);
         ASSERT_EQ(err.ec, CGS_OK);
-        fflush(stdout);
-    }
+        err = cgs_append_tostr(w, "hello"));
 
-    TEST("cgs_write_tostr: returns the error of the tostr");
-    {
-        ErrObj o = {CGS_CALLBACK_EXIT};
-        CGS_Error err = cgs_write_tostr(o);
-        ASSERT_EQ(err.ec, CGS_CALLBACK_EXIT);
-        fflush(stdout);
-    }
-
-    TEST("cgs_writeln_tostr: writes to stdout with a newline");
-    {
-        Point p = {1, 1};
-        CGS_Error err = cgs_writeln_tostr(p);
+    FOR_EACH_WRITER("cgs_appendln_tostr: every writer_t type", "42\nhello\n",
+        err = cgs_appendln_tostr(w, 42);
         ASSERT_EQ(err.ec, CGS_OK);
+        err = cgs_appendln_tostr(w, "hello"));
+
+    FOR_EACH_ANYSTR("cgs_append_tostr, cgs_appendln_tostr: every anystr_t type", "hello",
+        char b[32] = "> ";
+        ASSERT_EQ(cgs_append_tostr(b, s).ec, CGS_OK);
+        ASSERT_EQ(cgs_appendln_tostr(b, s).ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(b, "> hellohello\n")));
+
+    TEST("cgs_write_tostr, cgs_writeln_tostr: what reaches stdout");
+    {
+        char out[64];
+        Point p = {1, 2};
+        int saved = capture_stdout_begin();
+        CGS_Error e1 = cgs_write_tostr(42);
+        CGS_Error e2 = cgs_writeln_tostr("hello");
+        CGS_Error e3 = cgs_writeln_tostr(p);
+        capture_stdout_end(saved, out, sizeof out);
+        ASSERT_EQ(e1.ec, CGS_OK);
+        ASSERT_EQ(e2.ec, CGS_OK);
+        ASSERT_EQ(e3.ec, CGS_OK);
+        ASSERT_TRUE(strcmp(out, "42hello\n(1, 2)\n") == 0);
     }
+
+    TEST("cgs_fwriteln_tostr, cgs_write_tostr, cgs_writeln_tostr: return the error of the tostr");
+    {
+        char out[64];
+        FILE *f = tmpfile();
+        ErrObj o = {CGS_BAD_RANGE};
+        ErrObj exit_o = {CGS_CALLBACK_EXIT};
+        ASSERT_EQ(cgs_fwriteln_tostr(f, o).ec, CGS_BAD_RANGE);
+        int saved = capture_stdout_begin();
+        CGS_Error e1 = cgs_write_tostr(exit_o);
+        CGS_Error e2 = cgs_writeln_tostr(o);
+        capture_stdout_end(saved, out, sizeof out);
+        ASSERT_EQ(e1.ec, CGS_CALLBACK_EXIT);
+        ASSERT_EQ(e2.ec, CGS_BAD_RANGE);
+        fclose(f);
+    }
+
 }

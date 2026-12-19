@@ -212,4 +212,20 @@ void test_skip_any() {
         cgs_skip_any(&walk, "xyz");
         ASSERT_TRUE(cgs_chars(walk) == src);
     }
+
+    FOR_EACH_ZSTR("cgs_skip_any: every zstr_t type", "-+a-b",
+        CGS_ZStrView r = cgs_skip_any(s, "+-");
+        ASSERT_TRUE(strcmp(cgs_chars(r), "a-b") == 0);
+        ASSERT_EQ(cgs_len(r), 3);
+        ASSERT_TRUE(cgs_chars(r) == cgs_chars(s) + 2));
+
+    FOR_EACH_ANYSTR("cgs_skip_any: every anystr_t type as charset", "+-",
+        CGS_StrView walk = cgs_strv("-+a-b");
+        CGS_ZStrView zwalk = cgs_zstrv("-+a-b");
+        ASSERT_TRUE(cgs_equal(cgs_skip_any("-+a-b", s), "a-b"));
+        ASSERT_TRUE(cgs_equal(cgs_skip_any(walk, s), "a-b"));
+        cgs_skip_any(&walk, s);
+        cgs_skip_any(&zwalk, s);
+        ASSERT_TRUE(cgs_equal(walk, "a-b"));
+        ASSERT_TRUE(cgs_equal(zwalk, "a-b")));
 }

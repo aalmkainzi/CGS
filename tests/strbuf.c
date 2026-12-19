@@ -17,13 +17,6 @@ void test_strbuf() {
         ASSERT_EQ(cgs_cap(&sb), 1);
     }
     
-    TEST("CGS_StrBuf: from array without null terminator");;;
-    {
-        char buf[5] = {'t', 'e', 's', 't', 'x'};
-        CGS_StrBuf sb = cgs_strbuf_init_from_buf(buf, 5);
-        ASSERT_TRUE(sb.len == 0);
-    }
-    
     TEST("CGS_StrBuf: from cstr with capacity exactly length + 1");;;
     {
         char buf[5] = {'t', 'e', 's', 't', '\0'};
@@ -32,27 +25,69 @@ void test_strbuf() {
         ASSERT_EQ(cgs_len(&sb), 4);
     }
     
-    TEST("CGS_StrBuf: from buf with exact capacity");;;
+    TEST("cgs_strbuf_init_from_cstr: array overload uses its size and keeps the contents");
     {
-        char buf[10] = {'h', 'e', 'l', 'l', 'o', '\0'};
-        CGS_StrBuf sb = cgs_strbuf_init_from_buf(buf, 10);
-        ASSERT_EQ(cgs_cap(&sb), 10);
+        char          mem[16]  = "hello";
+        unsigned char umem[20] = "hello";
+        CGS_StrBuf sb  = cgs_strbuf_init_from_cstr(mem);
+        CGS_StrBuf usb = cgs_strbuf_init_from_cstr(umem);
+        ASSERT_TRUE(sb.chars == mem && sb.len == 5 && sb.cap == 16);
+        ASSERT_TRUE((void *)usb.chars == (void *)umem && usb.len == 5 && usb.cap == 20);
+        ASSERT_STR_EQ(sb, "hello");
+        ASSERT_STR_EQ(usb, "hello");
     }
-    
-    TEST("CGS_StrBuf: append to full buffer from cstr");;;
+
+    TEST("cgs_strbuf_init_from_cstr: pointer and capacity overload");
     {
-        char buf[5] = {'f', 'u', 'l', 'l', '\0'};
-        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(buf, 5);
-        CGS_Error err = cgs_append(&sb, "x");
-        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
+        char          mem[16]  = "hello";
+        unsigned char umem[16] = "hello";
+        char          *p  = mem;
+        unsigned char *up = umem;
+        CGS_StrBuf sb  = cgs_strbuf_init_from_cstr(p, 10);
+        CGS_StrBuf usb = cgs_strbuf_init_from_cstr(up, 10);
+        ASSERT_TRUE(sb.chars == mem && sb.len == 5 && sb.cap == 10);
+        ASSERT_TRUE((void *)usb.chars == (void *)umem && usb.len == 5 && usb.cap == 10);
     }
-    
-    TEST("CGS_StrBuf: init from buf then set content");;;
+
+    TEST("cgs_strbuf_init_from_cstr: pointer overload uses the length + 1 as the capacity");
     {
-        char buf[20];
-        CGS_StrBuf sb = cgs_strbuf_init_from_buf(buf, 20);
-        CGS_Error err = cgs_copy(&sb, "test");
-        ASSERT_EQ(err.ec, CGS_OK);
-        ASSERT_TRUE(cgs_equal(&sb, "test"));
+        char          mem[16]  = "hello";
+        unsigned char umem[16] = "hello";
+        char          *p  = mem;
+        unsigned char *up = umem;
+        CGS_StrBuf sb  = cgs_strbuf_init_from_cstr(p);
+        CGS_StrBuf usb = cgs_strbuf_init_from_cstr(up);
+        ASSERT_TRUE(sb.chars == mem && sb.len == 5 && sb.cap == 6);
+        ASSERT_TRUE((void *)usb.chars == (void *)umem && usb.len == 5 && usb.cap == 6);
+        ASSERT_EQ(cgs_putc(&sb, 'x').ec, CGS_DST_TOO_SMALL);
+        ASSERT_STR_EQ(sb, "hello");
+    }
+
+    TEST("cgs_strbuf_init_from_buf: both overloads empty the buffer");
+    {
+        char          mem[8]   = "xxxxxxx";
+        unsigned char umem[8]  = "xxxxxxx";
+        char          mem2[8]  = "xxxxxxx";
+        unsigned char umem2[8] = "xxxxxxx";
+        char          *p  = mem2;
+        unsigned char *up = umem2;
+        CGS_StrBuf a = cgs_strbuf_init_from_buf(mem);
+        CGS_StrBuf b = cgs_strbuf_init_from_buf(umem);
+        CGS_StrBuf c = cgs_strbuf_init_from_buf(p, 4);
+        CGS_StrBuf d = cgs_strbuf_init_from_buf(up, 4);
+        ASSERT_TRUE(a.chars == mem && a.len == 0 && a.cap == 8);
+        ASSERT_TRUE((void *)b.chars == (void *)umem && b.len == 0 && b.cap == 8);
+        ASSERT_TRUE(c.chars == mem2 && c.len == 0 && c.cap == 4);
+        ASSERT_TRUE((void *)d.chars == (void *)umem2 && d.len == 0 && d.cap == 4);
+        ASSERT_TRUE(mem[0] == '\0' && umem[0] == '\0' && mem2[0] == '\0' && umem2[0] == '\0');
+    }
+
+    TEST("cgs_strbuf_init_from_buf: uninitialized memory, capacity 1");
+    {
+        char mem[1];
+        CGS_StrBuf sb = cgs_strbuf_init_from_buf(mem);
+        ASSERT_EQ(cgs_len(&sb), 0);
+        ASSERT_EQ(cgs_append(&sb, "x").ec, CGS_DST_TOO_SMALL);
+        ASSERT_EQ(mem[0], '\0');
     }
 }

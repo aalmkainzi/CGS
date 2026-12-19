@@ -4,6 +4,13 @@
 
 /* ── a custom writer that counts bytes and records the last chunk ── */
 
+static CGS_Error count_lines(CGS_Writer *dst, CGS_StrView data)
+{
+    unsigned int *lines = ((CGS_CustomWriter *)dst)->ctx;
+    *lines += cgs_count(data, "\n");
+    return (CGS_Error){CGS_OK};
+}
+
 void test_custom_writer(void)
 {
     /* ════════════════════════════════════════════════════════════
@@ -126,5 +133,13 @@ void test_custom_writer(void)
 
         CGS_Error e = cgs_putc(&cw, 'z');
         ASSERT_TRUE(e.ec == CGS_IO_ERROR);
+    }
+
+    TEST("CGS_CustomWriter: doc example");
+    {
+        unsigned int lines = 0;
+        CGS_CustomWriter writer = {.base = {.write = count_lines}, .ctx = &lines};
+        cgs_appendf(&writer, "id: %[]\n  email: %[]\n", 42, "a@b.c");
+        ASSERT_EQ(lines, 2);
     }
 }

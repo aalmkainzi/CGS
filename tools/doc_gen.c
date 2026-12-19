@@ -113,16 +113,16 @@ static CGS_Error write_api(CGS_Writer *dst, API api, CGS_StrView fmt_arg);
 static CGS_Error write_type(CGS_Writer *dst, Type type, CGS_StrView fmt_arg);
 static CGS_Error write_word(CGS_Writer *dst, Word word, CGS_StrView fmt_arg);
 
-#define ADD_TOSTR (Overload, write_function)
+#define CGS_ADD_TOSTR Overload, write_function
 #include "cgs.h"
 
-#define ADD_TOSTR (API, write_api)
+#define CGS_ADD_TOSTR API, write_api
 #include "cgs.h"
 
-#define ADD_TOSTR (Word, write_word)
+#define CGS_ADD_TOSTR Word, write_word
 #include "cgs.h"
 
-#define ADD_TOSTR (Type, write_type)
+#define CGS_ADD_TOSTR Type, write_type
 #include "cgs.h"
 
 static API *apis   = NULL;
@@ -242,7 +242,7 @@ static Overload parse_func(CGS_StrView *walk)
 
 static void free_apis(API *api)
 {
-    free_list(api, auto tmp_n = _n; free_list(tmp_n->overloads); free_list(tmp_n->examples, cgs_dstr_deinit(&_n->code);););
+    free_list(api, auto tmp_n = _n; free_list(tmp_n->overloads); free_list(tmp_n->names); free_list(tmp_n->examples, cgs_dstr_deinit(&_n->code);););
 }
 
 static void free_types(Type *type)
@@ -567,7 +567,7 @@ void parse_examples(Example **next_example, CGS_StrView *walk)
         if (next_boundary.err.ec == CGS_NOT_FOUND)
         {
             last_newline_of_example = walk->len - 1;
-            next_boundary           = (CGS_Result(unsigned)) {.val = walk->len}; // TODO `walk->len - 1` to not include `\n`?
+            next_boundary           = (CGS_Result(unsigned)) {.val = walk->len};
         }
         else
         {
@@ -583,6 +583,9 @@ void parse_examples(Example **next_example, CGS_StrView *walk)
         CGS_DStr trimmed_example_code = cgs_dstr_init();
         cgs_split_foreach(example_code, "\n", line)
         {
+            if (line.len == 0)
+                continue;
+
             CGS_StrView leading_spaces_view = cgs_spn(line, " ");
             if (first)
             {
@@ -591,7 +594,8 @@ void parse_examples(Example **next_example, CGS_StrView *walk)
             }
             if (leading_spaces_view.len < leading_spaces)
             {
-                cgs_fprintf(stderr, "non space character appears in leading spaces section of example");
+                __builtin_debugtrap();
+                cgs_fprintfln(stderr, "non space character appears in leading spaces section of example");
                 return;
             }
             cgs_advance(&line, leading_spaces);

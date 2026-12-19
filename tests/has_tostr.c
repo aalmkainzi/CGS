@@ -110,4 +110,10 @@ void test_has_tostr() {
         cgs_tostr(buf, r);
         ASSERT_TRUE(cgs_equal(buf, "R5"));
     }
+
+    TEST("cgs_has_tostr: signed char and unsigned char are integer types");
+    {
+        ASSERT_TRUE(cgs_has_tostr(signed char));
+        ASSERT_TRUE(cgs_has_tostr(unsigned char));
+    }
 }

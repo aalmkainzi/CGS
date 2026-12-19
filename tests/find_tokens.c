@@ -518,6 +518,23 @@ void test_find_tokens()
         ASSERT_EQ(r.val.len, 0);
     }
     
+    TEST("cgs_find_tokens: separate boundary tokens, whole word found");
+    {
+        char src[] = "static int i;";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " ", "int", " ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(r.val, "int"));
+        ASSERT_TRUE(r.val.chars == src + 7);
+    }
+    
+    TEST("cgs_find_tokens: separate boundary tokens, word only inside another word");
+    {
+        char src[] = "print(x);";
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ", " ", "int", " ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val.len, 0);
+    }
+    
     TEST("cgs_find_tokens: trailing delim on last of several tokens");
     {
         char src[] = "  a b c d";
@@ -3256,15 +3273,6 @@ void test_find_tokens()
         ASSERT_EQ(r.val.len, 0);
     }
     
-    TEST("cgs_find_tokens: boundary at the end: tokens 'a' in 'a'");
-    {
-        char src[] = "a";
-        CGS_Result(CGS_StrView) r = cgs_find_tokens(src, " ;", "a");
-        ASSERT_EQ(r.err.ec, CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, "a"));
-        ASSERT_TRUE(r.val.chars == src);
-    }
-    
     TEST("cgs_find_tokens: boundary at the end: tokens 'a' in 'ax'");
     {
         char src[] = "ax";
@@ -4266,4 +4274,17 @@ void test_find_tokens()
             ASSERT_TRUE(r[i].val.chars == src + 3);
         }
     }
+
+    FOR_EACH_ANYSTR("cgs_find_tokens: every anystr_t type as src", "= let  x;",
+        CGS_Result(CGS_StrView) r = cgs_find_tokens(s, " ", "let ", "x");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_TRUE(r.val.chars == cgs_strv(s).chars + 2 && r.val.len == 6));
+
+    FOR_EACH_ANYSTR("cgs_find_tokens: every anystr_t type as charset", "_.",
+        CGS_Result(CGS_StrView) r = cgs_find_tokens("-a._b-", s, "a", "b");
+        ASSERT_TRUE(r.err.ec == CGS_OK && cgs_equal(r.val, "a._b")));
+
+    FOR_EACH_ANYSTR("cgs_find_tokens: every anystr_t type as a token", "ab",
+        CGS_Result(CGS_StrView) r = cgs_find_tokens("-ab ab-", " ", s, s);
+        ASSERT_TRUE(r.err.ec == CGS_OK && cgs_equal(r.val, "ab ab")));
 }

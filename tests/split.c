@@ -16,30 +16,8 @@ void test_split() {
         char delim[] = ",";
         CGS_StrViewArray arr = cgs_split(str, delim);
         // Should return array with 0 or 1 empty element
-        ASSERT_TRUE(arr.len == 1 && arr.strs[0].chars == str);
-        free(arr.strs);
-    }
-    
-    TEST("Split: No delimiter present in source");;;
-    {
-        char str[] = "hello world";
-        char delim[] = ",";
-        CGS_StrViewArray arr = cgs_split(str, delim);
-        // Delimiter not found -> 1 element (the whole string)
-        ASSERT_TRUE(arr.len == 1);
-        ASSERT_TRUE(arr.strs[0].len == 11);
-        ASSERT_TRUE(memcmp(arr.strs[0].chars, "hello world", 11) == 0);
-        free(arr.strs);
-    }
-    
-    TEST("cgs_split: empty string with non-empty delimiter");;;
-    {
-        char str[] = "";
-        CGS_StrViewArray arr = cgs_split(str, ",");
-        // Most languages (Java, JS, Python) return [""]
-        ASSERT_TRUE(arr.len == 1);
-        ASSERT_TRUE(arr.strs[0].len == 0);
-        free(arr.strs);
+        ASSERT_TRUE(arr.len == 1 && arr.strs[0].chars == str && arr.strs[0].len == 0);
+        cgs_dealloc(cgs_get_default_allocator(), arr.strs, CGS_StrView, arr.cap);
     }
     
     TEST("cgs_split: empty delimiter (Explode behavior)");;;
@@ -50,38 +28,7 @@ void test_split() {
         ASSERT_TRUE(arr.len == 3);
         ASSERT_TRUE(arr.strs[0].len == 1 && arr.strs[0].chars[0] == 'a');
         ASSERT_TRUE(arr.strs[2].len == 1 && arr.strs[2].chars[0] == 'c');
-        free(arr.strs);
-    }
-    
-    TEST("cgs_split: consecutive delimiters (Empty fields)");;;
-    {
-        char str[] = "a,,b";
-        CGS_StrViewArray arr = cgs_split(str, ",");
-        // Result: ["a", "", "b"]
-        ASSERT_TRUE(arr.len == 3);
-        ASSERT_TRUE(arr.strs[1].len == 0);
-        free(arr.strs);
-    }
-    
-    TEST("cgs_split: leading and trailing delimiters");;;
-    {
-        char str[] = ",a,";
-        CGS_StrViewArray arr = cgs_split(str, ",");
-        // Result: ["", "a", ""]
-        ASSERT_TRUE(arr.len == 3);
-        ASSERT_TRUE(arr.strs[0].len == 0);
-        ASSERT_TRUE(arr.strs[2].len == 0);
-        free(arr.strs);
-    }
-    
-    TEST("cgs_split: delimiter not present");;;
-    {
-        char str[] = "hello";
-        CGS_StrViewArray arr = cgs_split(str, "|");
-        // Should return the original string as the only element
-        ASSERT_TRUE(arr.len == 1);
-        ASSERT_TRUE(cgs_equal(arr.strs[0], "hello"));
-        free(arr.strs);
+        cgs_dealloc(cgs_get_default_allocator(), arr.strs, CGS_StrView, arr.cap);
     }
     
     TEST("cgs_split: string is exactly the delimiter");;;
@@ -91,66 +38,8 @@ void test_split() {
         // Result: ["", ""]
         ASSERT_TRUE(arr.len == 2);
         ASSERT_TRUE(arr.strs[0].len == 0 && arr.strs[1].len == 0);
-        free(arr.strs);
+        cgs_dealloc(cgs_get_default_allocator(), arr.strs, CGS_StrView, arr.cap);
     }    
-    TEST("cgs_split: delimiter not in string");;;
-    {
-        char str[] = "no delimiters here";
-        char delim[] = ",";
-        CGS_StrViewArray arr = cgs_split(str, delim);
-        ASSERT_EQ(arr.len, 1);
-        free(arr.strs);
-    }
-    
-    TEST("cgs_split: consecutive delimiters");;;
-    {
-        char str[] = "a,,b,,c";
-        char delim[] = ",";
-        CGS_StrViewArray arr = cgs_split(str, delim);
-        // Should have 5 elements: "a", "", "b", "", "c"
-        ASSERT_EQ(arr.len, 5);
-        free(arr.strs);
-    }
-    
-    TEST("cgs_split: delimiter at start");;;
-    {
-        char str[] = ",test";
-        char delim[] = ",";
-        CGS_StrViewArray arr = cgs_split(str, delim);
-        // Should have 2 elements: "" and "test"
-        ASSERT_EQ(arr.len, 2);
-        free(arr.strs);
-    }
-    
-    TEST("cgs_split: delimiter at end");;;
-    {
-        char str[] = "test,";
-        char delim[] = ",";
-        CGS_StrViewArray arr = cgs_split(str, delim);
-        // Should have 2 elements: "test" and ""
-        ASSERT_EQ(arr.len, 2);
-        free(arr.strs);
-    }
-    
-    TEST("cgs_split: only delimiter");;;
-    {
-        char str[] = ",";
-        char delim[] = ",";
-        CGS_StrViewArray arr = cgs_split(str, delim);
-        // Should have 2 empty elements
-        ASSERT_EQ(arr.len, 2);
-        free(arr.strs);
-    }
-    
-    TEST("cgs_split: multi-character delimiter");;;
-    {
-        char str[] = "a::b::c";
-        char delim[] = "::";
-        CGS_StrViewArray arr = cgs_split(str, delim);
-        ASSERT_EQ(arr.len, 3);
-        free(arr.strs);
-    }
-    
     TEST("cgs_split: many splits");;;
     {
         CGS_DStr dstr = cgs_dstr_init(1000);
@@ -160,6 +49,92 @@ void test_split() {
         CGS_StrViewArray arr = cgs_split(&dstr, ",");
         ASSERT_EQ(arr.len, 101); // 100 "x" and 1 trailing empty
         cgs_dstr_deinit(&dstr);
-        free(arr.strs);
+        cgs_dealloc(cgs_get_default_allocator(), arr.strs, CGS_StrView, arr.cap);
+    }
+
+    TEST("cgs_split: failed allocation gives a NULL array of length 0");
+    {
+        TestAllocator ta = make_test_allocator(0);
+        CGS_StrViewArray arr = cgs_split("a,b,c", ",", &ta.base);
+        ASSERT_NULL(arr.strs);
+        ASSERT_EQ(arr.len, 0);
+        ASSERT_EQ(arr.cap, 0);
+        ASSERT_EQ(ta.live_blocks, 0);
+    }
+
+    TEST("cgs_split: releasing the array with cgs_dealloc frees all it allocated");
+    {
+        TestAllocator ta = make_test_allocator(-1);
+        CGS_StrViewArray arr = cgs_split("a,b,c,d,e", ",", &ta.base);
+        ASSERT_EQ(arr.len, 5);
+        ASSERT_TRUE(arr.cap >= arr.len);
+        ASSERT_EQ(ta.live_blocks, 1);
+        cgs_dealloc(&ta.base, arr.strs, CGS_StrView, arr.cap);
+        ASSERT_EQ(ta.live_blocks, 0);
+        ASSERT_EQ(ta.live_bytes, 0);
+    }
+
+    TEST("cgs_split: releasing the array leaves src untouched");
+    {
+        char src[] = "a,b";
+        CGS_StrViewArray arr = cgs_split(src, ",");
+        cgs_dealloc(cgs_get_default_allocator(), arr.strs, CGS_StrView, arr.cap);
+        ASSERT_TRUE(strcmp(src, "a,b") == 0);
+    }
+
+    FOR_EACH_ANYSTR("cgs_split: every anystr_t type as src, views into src", "a,bc,",
+        const char *begin = cgs_strv(s).chars;
+        CGS_StrViewArray arr = cgs_split(s, ",");
+        ASSERT_EQ(arr.len, 3);
+        if (arr.len == 3)
+        {
+            ASSERT_TRUE(arr.strs[0].chars == begin && arr.strs[0].len == 1);
+            ASSERT_TRUE(arr.strs[1].chars == begin + 2 && arr.strs[1].len == 2);
+            ASSERT_EQ(arr.strs[2].len, 0);
+        }
+        cgs_dealloc(cgs_get_default_allocator(), arr.strs, CGS_StrView, arr.cap));
+
+    FOR_EACH_ANYSTR("cgs_split: every anystr_t type as delim", "::",
+        CGS_StrViewArray arr = cgs_split("a::b:c", s);
+        ASSERT_EQ(arr.len, 2);
+        if (arr.len == 2)
+        {
+            ASSERT_TRUE(cgs_equal(arr.strs[0], "a"));
+            ASSERT_TRUE(cgs_equal(arr.strs[1], "b:c"));
+        }
+        cgs_dealloc(cgs_get_default_allocator(), arr.strs, CGS_StrView, arr.cap));
+
+    TEST("cgs_split: empty substrings are kept at the start, in the middle and at the end");
+    {
+        const char *expected[] = {"", "a", "", "b", ""};
+        CGS_StrViewArray arr = cgs_split(",a,,b,", ",");
+        ASSERT_EQ(arr.len, 5);
+        for (unsigned int i = 0; i < arr.len && i < 5; i++)
+            ASSERT_TRUE(cgs_equal(arr.strs[i], expected[i]));
+        cgs_dealloc(cgs_get_default_allocator(), arr.strs, CGS_StrView, arr.cap);
+    }
+
+    TEST("cgs_split: a delim that is not found gives the whole of src");
+    {
+        CGS_StrViewArray arr = cgs_split("a,b", ";");
+        ASSERT_EQ(arr.len, 1);
+        ASSERT_TRUE(arr.len == 1 && cgs_equal(arr.strs[0], "a,b"));
+        cgs_dealloc(cgs_get_default_allocator(), arr.strs, CGS_StrView, arr.cap);
+    }
+
+    TEST("cgs_split: does not look past the end of a view");
+    {
+        CGS_StrViewArray arr = cgs_split(cgs_strv("a,b,c", 0, 3), ",");
+        ASSERT_EQ(arr.len, 2);
+        ASSERT_TRUE(arr.len == 2 && cgs_equal(arr.strs[1], "b"));
+        cgs_dealloc(cgs_get_default_allocator(), arr.strs, CGS_StrView, arr.cap);
+    }
+
+    TEST("cgs_split: the array is allocated by the default allocator");
+    {
+        CGS_StrViewArray arr = cgs_split("a,b", ",");
+        ASSERT_NOT_NULL(arr.strs);
+        ASSERT_EQ(arr.len, 2);
+        cgs_dealloc(cgs_get_default_allocator(), arr.strs, CGS_StrView, arr.cap);
     }
 }

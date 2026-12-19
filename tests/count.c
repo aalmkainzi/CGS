@@ -59,37 +59,6 @@ void test_count() {
         ASSERT_TRUE(n == 1);
     }
     
-    TEST("cgs_count: empty needle");;;
-    {
-        char hay[] = "test";
-        char needle[] = "";
-        unsigned int count = cgs_count(hay, needle);
-        ASSERT_TRUE(count == cgs_len(hay) + 1);
-    }
-    
-    TEST("cgs_count: empty haystack");;;
-    {
-        char hay[] = "";
-        char needle[] = "x";
-        ASSERT_EQ(cgs_count(hay, needle), 0);
-    }
-    
-    TEST("cgs_count: overlapping occurrences");;;
-    {
-        char hay[] = "aaaa";
-        char needle[] = "aa";
-        unsigned int count = cgs_count(hay, needle);
-        // Could be 2 (non-overlapping) or 3 (overlapping)
-        ASSERT_TRUE(count == 2 || count == 3);
-    }
-    
-    TEST("cgs_count: needle equals haystack");;;
-    {
-        char hay[] = "exact";
-        char needle[] = "exact";
-        ASSERT_EQ(cgs_count(hay, needle), 1);
-    }
-    
     TEST("cgs_count: needle longer than haystack");;;
     {
         char hay[] = "ab";
@@ -103,4 +72,40 @@ void test_count() {
         char needle[] = "a";
         ASSERT_EQ(cgs_count(hay, needle), 10);
     }
+
+    FOR_EACH_ANYSTR("cgs_count: every anystr_t type as hay", "a--b-c",
+        ASSERT_EQ(cgs_count(s, "-"), 3);
+        ASSERT_EQ(cgs_count(s, "--"), 1);
+        ASSERT_EQ(cgs_count(s, '-'), 3);
+        ASSERT_EQ(cgs_count(s, ""), 7));
+
+    FOR_EACH_ANYSTR("cgs_count: every anystr_t type as needle", "ab",
+        ASSERT_EQ(cgs_count("abcabab", s), 3));
+
+    TEST("cgs_count: doc examples");
+    {
+        ASSERT_EQ(cgs_count("aaaa", "aa"), 2);
+        ASSERT_EQ(cgs_count("a,b,c", ','), 2);
+    }
+
+    TEST("cgs_count: char needle");
+    {
+        char c = 'l';
+        ASSERT_EQ(cgs_count("hello world", c), 3);
+        ASSERT_EQ(cgs_count("aaaa", 'a'), 4);
+        ASSERT_EQ(cgs_count("hello", 'x'), 0);
+        ASSERT_EQ(cgs_count("hello", 'L'), 0);
+        ASSERT_EQ(cgs_count("", 'x'), 0);
+        ASSERT_EQ(cgs_count("\xff" "a\xff", '\xff'), 2);
+    }
+
+    TEST("cgs_count: does not look past the end of a view");
+    {
+        CGS_StrView v = cgs_strv("a,b,c,d", 0, 4);
+        ASSERT_EQ(cgs_count(v, ","), 2);
+        ASSERT_EQ(cgs_count(v, ','), 2);
+        ASSERT_EQ(cgs_count(v, ",c"), 0);
+        ASSERT_EQ(cgs_count(v, ""), 5);
+    }
+
 }

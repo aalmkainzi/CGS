@@ -9,19 +9,7 @@
 // ============================================================================
 
 void test_len() {
-    TEST("cgs_len: empty string");;;
-    {
-        char buf[] = "";
-        ASSERT_EQ(cgs_len(buf), 0);
-    }
-    
-    TEST("cgs_len: single null terminator");;;
-    {
-        char buf[1] = {'\0'};
-        ASSERT_EQ(cgs_len(buf), 0);
-    }
-    
-    TEST("cgs_len: CGS_DStr with zero capacity");;;
+    TEST("cgs_len: CGS_DStr from cgs_dstr_init(0)");;;
     {
         CGS_DStr dstr = cgs_dstr_init(0);
         ASSERT_EQ(cgs_len(&dstr), 0);
@@ -37,5 +25,23 @@ void test_len() {
         }
         ASSERT_EQ(cgs_len(&dstr), 9999);
         cgs_dstr_deinit(&dstr);
+    }
+
+    FOR_EACH_ANYSTR("cgs_len: every anystr_t type", "hello",
+        ASSERT_EQ(cgs_len(s), 5));
+
+    FOR_EACH_ANYSTR("cgs_len: every anystr_t type, empty", "",
+        ASSERT_EQ(cgs_len(s), 0));
+
+    TEST("cgs_len: char array uses strlen, not its size");
+    {
+        char buf[32] = "abc";
+        ASSERT_EQ(cgs_len(buf), 3);
+    }
+
+    TEST("cgs_len: StrView uses its own length, not strlen");
+    {
+        CGS_StrView v = cgs_strv("hello world", 6, 8);
+        ASSERT_EQ(cgs_len(v), 2);
     }
 }

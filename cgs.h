@@ -150,21 +150,6 @@ macro(CGS_StrBuf          , strbuf    , arg)       \
 macro(const CGS_DStr*     , dstr_ptr  , arg)       \
 macro(const CGS_StrBuf*   , strbuf_ptr, arg)
 
-// HACK
-#define CGS__T_NULL_TERMINATED_STRINGS2(macro, arg) \
-macro(CGS_DStr*           , dstr_ptr  , arg)        \
-macro(CGS_StrBuf*         , strbuf_ptr, arg)        \
-macro(CGS_MutStrRef       , mutstr_ref, arg)        \
-macro(char*               , cstr      , arg)        \
-macro(unsigned char*      , ucstr     , arg)        \
-macro(const char*         , cstr      , arg)        \
-macro(const unsigned char*, ucstr     , arg)        \
-macro(CGS_ZStrView        , strv      , arg)        \
-macro(CGS_DStr            , dstr      , arg)        \
-macro(CGS_StrBuf          , strbuf    , arg)        \
-macro(const CGS_DStr*     , dstr_ptr  , arg)        \
-macro(const CGS_StrBuf*   , strbuf_ptr, arg)
-
 // @ Type: mutstr_t
 // @ Description:
 //  Refers to a mutable string type. Can be any of:
@@ -199,73 +184,72 @@ macro(CGS_StrView, strv, arg)               \
 // @ Type: writer_t
 // @ Description:
 //  Refers to an appendable type. Can be any of:
-//  - mutstr_t
+//  - char[] and unsigned char[] (using sizeof as the capacity)
+//  - CGS_StrBuf*
+//  - CGS_DStr*
+//  - CGS_MutStrRef
 //  - FILE*
 //  - unsigned int* (sums the number of chars to be written)
 //  - CGS_Writer*
 //  - CGS_ChainWriter*
 //  - CGS_CustomWriter*
-#define CGS__T_WRITABLE(macro, arg)                 \
-CGS__T_APPENDABLE_STRINGS(macro, arg)               \
-macro(FILE*               , file             , arg) \
-macro(unsigned int*       , uint_ptr         , arg) \
-macro(CGS_Writer*         , writer           , arg) \
-macro(CGS_ChainWriter*    , chain_writer     , arg) \
-macro(CGS_CustomWriter*   , custom_writer    , arg) \
-macro(CGS_FileWriter*     , file_writer      , arg) \
-macro(CGS_LenWriter*      , len_writer       , arg) \
-macro(CGS_LenPtrWriter*   , len_ptr_writer   , arg) \
-macro(CGS_DStrWriter*     , dstr_writer      , arg) \
-macro(CGS_StrBufWriter*   , strbuf_writer    , arg) \
-macro(CGS_CStrWriter*     , cstr_writer      , arg) \
-macro(CGS_MutStrRefWriter*, mutstr_ref_writer, arg)
+#define CGS__T_WRITER_TYPES(macro, arg) \
+    macro(CGS_Writer*            , arg) \
+    macro(CGS_DStrWriter*        , arg) \
+    macro(CGS_StrBufWriter*      , arg) \
+    macro(CGS_CStrWriter*        , arg) \
+    macro(CGS_MutStrRefWriter*   , arg) \
+    macro(CGS_FileWriter*        , arg) \
+    macro(CGS_LenWriter*         , arg) \
+    macro(CGS_LenPtrWriter*      , arg) \
+    macro(CGS_ChainWriter*       , arg) \
+    macro(CGS_CustomWriter*      , arg)
 
-/*
+// @ Type: stringable_t
+// @ Description:
+//  Refers to any type that has a registered tostr. A tostr is a function that writes the text
+//  form of an object to a writer. It has this signature:
+//  ```c++
+//  CGS_Error tostr(CGS_Writer *dst, T obj, CGS_StrView spec);
+//  ```
+//
+//  `spec` is the text in the parentheses of a format specifier such as `%[(spec)]`. If there is
+//  none, it is a view with NULL `chars` and length 0. The error the tostr returns is passed on to
+//  the caller, so it should return any error from writing to `dst`.
+//
+//  To make a type stringable, declare its tostr, define CGS_ADD_TOSTR as `T, my_type_tostr`,
+//  then include cgs.h, again if it was already included.
+//
+//  By default, these types are stringable:
+//  - anystr_t
+//  - All standard integer types
+//  - float and double
+//  - CGS_Error
+//  - cgs_nfmt_t
+//  - CGS_ArrayFmt
+//  - CGS_AlignFmt
+//  - CGS_RepeatFmt
+// @ Examples:
+//  1.
+//  #include "cgs.h"
+//
+//  typedef struct { int x, y; } Point;
+//
+//  CGS_Error point_tostr(CGS_Writer *dst, Point p, CGS_StrView spec) {
+//      return cgs_appendf(dst, "(%[], %[])", p.x, p.y);
+//  }
+//
+//  #define CGS_ADD_TOSTR Point, point_tostr
+//  #include "cgs.h"
+//
+//  int main() {
+//      cgs_printfln("%[]", (Point){1, 2}); // prints "(1, 2)"
+//  }
 
-typedef struct CGS_FileWriter
-{
-CGS_Writer base;
-FILE *file;
-} CGS_FileWriter;
-
-typedef struct CGS_LenWriter
-{
-CGS_Writer base;
-unsigned int len;
-} CGS_LenWriter;
-
-typedef struct CGS_LenPtrWriter
-{
-CGS_Writer base;
-unsigned int *len;
-} CGS_LenPtrWriter;
-
-typedef struct CGS_DStrWriter
-{
-CGS_Writer base;
-CGS_DStr *dstr;
-} CGS_DStrWriter;
-
-typedef struct CGS_StrBufWriter
-{
-CGS_Writer base;
-CGS_StrBuf *strbuf;
-} CGS_StrBufWriter;
-
-typedef struct CGS_CStrWriter
-{
-CGS_Writer base;
-CGS_Buffer buf;
-} CGS_CStrWriter;
-
-typedef struct CGS_MutStrRefWriter
-
-*/
-
-#define cgs__strv_type_erasure(anystr) \
-_Generic(anystr, \
+#define cgs__strv_type_erasure(anystr)                                   \
+_Generic(anystr,                                                         \
     CGS_ZStrView: cgs__strv_zstrv1(cgs__coerce((anystr), CGS_ZStrView)), \
-    default: anystr \
+    default: anystr                                                      \
 )
 
 typedef struct CGS__INCOMPAT {char c;} CGS__INCOMPAT; // used in generic association to not match with anything
@@ -392,8 +376,11 @@ cgs__allocator_invoke_realloc((allocator), (ptr), _Alignof(max_align_t), 1, (old
 // @ Type: CGS_DStr
 // @ Description:
 //  A dynamic string that grows as needed. It holds a pointer to the CGS_Allocator used for its
-//  allocations. While its capacity is 0, its `chars` is NULL. Otherwise, it is always
-//  null-terminated.
+//  allocations, and it is always null-terminated.
+//
+//  If creating it fails, its `chars` is NULL and its length and capacity are 0. It can still be
+//  modified or released, but it must not be read while its `chars` is NULL. A modification that
+//  leaves it empty may leave its `chars` NULL.
 typedef struct CGS_DStr
 {
     char *chars;
@@ -415,7 +402,8 @@ typedef struct CGS_StrBuf
 
 // @ Type: CGS_StrView
 // @ Description:
-//  A view into part of another string. Not guaranteed to be null-terminated.
+//  A view into part of another string. Not guaranteed to be null-terminated. It must not
+//  partially overlap a mutable string passed to the same function.
 typedef struct CGS_StrView
 {
     const char *chars;
@@ -461,6 +449,13 @@ typedef struct CGS_MutStrRef
         CGS_StrBuf *strbuf;
     } str;
 } CGS_MutStrRef;
+
+typedef struct CGS__FixedMutStrRef
+{
+    char *chars;
+    unsigned int *len;
+    unsigned int cap;
+} CGS__FixedMutStrRef;
 
 #define CGS__ERROR_NAMES(X) \
     X(OK)                   \
@@ -564,7 +559,7 @@ typedef struct CGS_MutStrRefWriter
 {
     CGS_Writer base;
     void *any;
-    unsigned int cap_opt;
+    unsigned int cap_opt; // this is so CGS_CStrWriter can point to CGS_MutStrRefWriter
 } CGS_MutStrRefWriter;
 
 // @ Type: CGS_ChainWriter
@@ -610,13 +605,6 @@ typedef struct CGS_CustomWriter
     CGS_Writer base;
     void *ctx;
 } CGS_CustomWriter;
-
-typedef struct CGS__FixedMutStrRef
-{
-    char *chars;
-    unsigned int *len;
-    unsigned int cap;
-} CGS__FixedMutStrRef;
 
 typedef struct CGS_ArrayFmt
 {
@@ -840,7 +828,7 @@ cgs__equal(cgs__strv_1(anystr1), cgs__strv_1(anystr2))
 // @ Description:
 //  Alias for cgs_dstr_init_from.
 // @ Return:
-//  The newly allocated CGS_DStr.
+//  Same as cgs_dstr_init_from.
 #define cgs_dup(anystr_src, ...) \
 cgs_dstr_init_from((anystr_src), __VA_ARGS__)
 
@@ -1036,8 +1024,7 @@ cgs__trim(cgs__fmutstr_ref(mutstr))
 // @ Synopsis:
 //  CGS_Error cgs_clear(mutstr_t dst);
 // @ Description:
-//  Sets the length of `dst` to zero and, if its capacity is at least 1, writes `'\0'` to its first
-//  byte.
+//  Sets the length of `dst` to zero and, if its capacity is not 0, its first byte to '\0'.
 // @ Return:
 //  Always CGS_OK.
 #define cgs_clear(mutstr) \
@@ -1174,8 +1161,10 @@ _Generic(mutstr_dst, \
 //  Splits `src` at every occurrence of `delim`. Empty substrings are kept. The array is
 //  allocated with `allocator`.
 // @ Return:
-//  A CGS_StrViewArray of views into `src`. The views are valid only as long as `src` is. If
-//  allocation fails, the array is NULL and its length is 0.
+//  A CGS_StrViewArray of views into `src`. The views are valid only as long as `src` is. Release
+//  the array with cgs_dealloc(allocator, arr.strs, CGS_StrView, arr.cap) when done. This only
+//  frees the array of views, not `src`. If allocation fails, its `strs` is NULL and its length
+//  and capacity are 0.
 #define cgs_split(anystr, anystr_delim, ...) \
 cgs__strv_split(cgs__strv_1(anystr), cgs__strv_1(anystr_delim), CGS__VA_OR(cgs_get_default_allocator(), __VA_ARGS__))
 
@@ -1209,12 +1198,24 @@ for (CGS_StrView cgs__base = cgs__strv_1(base); _b; _b = false) \
 for (CGS_StrView name = {}; _b; _b = false) \
 for (CGS__SplitForeachIter cgs__iter = cgs__split_foreach_begin(&cgs__base, &name, cgs__strv_1(delim)); !cgs__iter.done; cgs__split_foreach_next(&cgs__iter))
 
+// @ API: cgs_join
+// @ Synopsis:
+//  CGS_Error cgs_join(mutstr_t dst, CGS_StrViewArray arr, anystr_t delim);
+// @ Description:
+//  Clears `dst`, then writes the strings in `arr` to it in order, with `delim` between each pair.
+//  No `delim` is written before the first string or after the last. If `arr` is empty, `dst` is
+//  left empty. The strings in `arr` and `delim` must not overlap `dst`.
+// @ Return:
+//  - If a fixed-capacity `dst` is too small, CGS_DST_TOO_SMALL is returned.
+//  - If `dst` is a CGS_DStr and reallocating it fails, CGS_ALLOC_ERROR is returned.
+//  - Otherwise, CGS_OK is returned.
+// @ Examples:
+//  1.
+//  CGS_DStr s = cgs_dstr_init();
+//  cgs_join(&s, cgs_strv_arr("a", "b", "c"), ", ");
+//  assert(cgs_equal(&s, "a, b, c"));
 #define cgs_join(mutstr_dst, strv_arr, anystr_delim) \
-_Generic(mutstr_dst, \
-    CGS_MutStrRef : cgs__strv_arr_join(cgs__coerce((mutstr_dst), CGS_MutStrRef), strv_arr, cgs__strv_1(anystr_delim)), \
-    CGS_DStr*     : cgs__strv_arr_join_into_dstr(cgs__coerce((mutstr_dst), CGS_DStr*), strv_arr, cgs__strv_1(anystr_delim)), \
-    default       : cgs__strv_arr_join_into_fmutstr_ref(cgs__fmutstr_ref_zero_len(cgs__coerce_not(mutstr_dst, CGS_MutStrRef, CGS_StrBuf*)), strv_arr, cgs__strv_1(anystr_delim)) \
-)
+cgs__join(cgs_writer_ptr(cgs__clear_and_return(cgs_mutstr_ref(mutstr_dst))), strv_arr, cgs__strv_1(anystr_delim))
 
 // @ API: cgs_next_token
 // @ Synopsis:
@@ -1229,7 +1230,10 @@ _Generic(mutstr_dst, \
 //  - `.err.ec`: CGS_OK if such a sequence is found, otherwise CGS_NOT_FOUND.
 //  - `.val`: On CGS_OK, a CGS_StrView of that sequence.
 #define cgs_next_token(strv_ptr, delim_set) \
-cgs__next_token(strv_ptr, cgs__strv_1(delim_set))
+_Generic(strv_ptr,                          \
+    CGS_StrView* : cgs__next_token,         \
+    CGS_ZStrView*: cgs__zstrv_next_token    \
+)(strv_ptr, cgs__strv_1(delim_set))
 
 // @ API: cgs_skip
 // @ Synopsis:
@@ -1300,7 +1304,7 @@ _Generic(anystr_src, \
 )
 
 #define cgs__advance_macro_zstr(T, name, arg) \
-T: cgs__advance_z(cgs__zstrv_1(cgs__coerce(CGS__ARG1 arg, T)), CGS__ARG2 arg),
+T: cgs__zstrv_advance(cgs__zstrv_1(cgs__coerce(CGS__ARG1 arg, T)), CGS__ARG2 arg),
 
 // TODO if the zstrv walk approach worked, let's replace this with it.
 
@@ -1330,12 +1334,12 @@ T: cgs__advance_z(cgs__zstrv_1(cgs__coerce(CGS__ARG1 arg, T)), CGS__ARG2 arg),
 //  assert(cgs_equal(s, "command"));
 //  2.
 //  assert(cgs_equal(cgs_advance("> command", 2), "command"));
-#define cgs_advance(src, by)                                                  \
-_Generic(src,                                                                 \
-    CGS__T_NULL_TERMINATED_STRINGS2(cgs__advance_macro_zstr, (src, by))       \
-    CGS_StrView   : cgs__advance(cgs__coerce(src, CGS_StrView), by),          \
-    CGS_ZStrView* : cgs__advance_walk_z(cgs__coerce(src, CGS_ZStrView*), by), \
-    CGS_StrView*  : cgs__advance_walk(cgs__coerce(src, CGS_StrView*), by)     \
+#define cgs_advance(src, by)                                                                                                              \
+_Generic(src,                                                                                                                             \
+    CGS_StrView*  : cgs__advance_walk(cgs__coerce((src), CGS_StrView*), by),                                                              \
+    CGS_ZStrView* : cgs__zstrv_advance_walk(cgs__coerce((src), CGS_ZStrView*), by),                                                       \
+    CGS_StrView   : cgs__advance(cgs__coerce((src), CGS_StrView), by),                                                                    \
+    default       : cgs__zstrv_advance(cgs__zstrv_1(cgs__coerce_not3((src), CGS_StrView, CGS_ZStrView*, CGS_StrView*, CGS_ZStrView)), by) \
 )
 
 // @ API: cgs_starts_with_tokens
@@ -1382,9 +1386,7 @@ cgs__starts_with_tokens(cgs__strv_1(anystr_src), cgs__strv_1(delim_set), cgs_str
 //  Finds the first occurrence of the sequence `tokens` in `src`, using the matching rules of
 //  cgs_starts_with_tokens. Characters from `delim_charset` may appear between the tokens.
 //
-//  A match may begin or end in the middle of a word. To require a boundary, start the first
-//  token and/or end the last token with a delim. A leading delim matches a delim or the start of
-//  `src`, and a trailing one matches a delim or the end of `src`.
+//  A delim at the start of the first token or the end of the last requires a boundary.
 // @ Return:
 //  - `.err.ec`: CGS_OK if a match is found, otherwise CGS_NOT_FOUND.
 //  - `.val`:
@@ -1428,100 +1430,87 @@ cgs__fmutstr_ref_delete_range(cgs__fmutstr_ref(mutstr_dst), begin, end)
 // @ API: cgs_fread_until, cgs_append_fread_until, cgs_fread_line, cgs_append_fread_line, cgs_read_until, cgs_append_read_until, cgs_read_line, cgs_append_read_line
 // @ Synopsis:
 //  1. CGS_Error cgs_fread_until(mutstr_t dst, FILE *stream, int delim);
-//  2. CGS_Error cgs_append_fread_until(mutstr_t dst, FILE *stream, int delim);
+//  2. CGS_Error cgs_append_fread_until(writer_t dst, FILE *stream, int delim);
 //  3. CGS_Error cgs_fread_line(mutstr_t dst, FILE *stream);
-//  4. CGS_Error cgs_append_fread_line(mutstr_t dst, FILE *stream);
+//  4. CGS_Error cgs_append_fread_line(writer_t dst, FILE *stream);
 //  5. CGS_Error cgs_read_until(mutstr_t dst, int delim);
-//  6. CGS_Error cgs_append_read_until(mutstr_t dst, int delim);
+//  6. CGS_Error cgs_append_read_until(writer_t dst, int delim);
 //  7. CGS_Error cgs_read_line(mutstr_t dst);
-//  8. CGS_Error cgs_append_read_line(mutstr_t dst);
+//  8. CGS_Error cgs_append_read_line(writer_t dst);
 // @ Description:
 //  1. Clears `dst`. Reads from `stream` into `dst`, up to and including the first occurrence of
 //     `delim`. `delim` is a byte value in [0, 255], or EOF to read to the end of the stream. If
-//     `dst` has a fixed capacity that is too small, reading stops when it is full, and the rest
-//     stays in the stream.
+//     writing to `dst` fails, for example because it has a fixed capacity and is full, reading
+//     stops, and the rest of the stream, including the character that failed to be written,
+//     stays in it.
 //  2. Same as (1), but appends to `dst` without clearing it.
-//  3. Same as (1), but `delim` is `'\n'`.
-//  4. Same as (2), but `delim` is `'\n'`.
+//  3. Same as (1), but `delim` is '\n'.
+//  4. Same as (2), but `delim` is '\n'.
 //  5. Same as (1), but reads from stdin.
 //  6. Same as (2), but reads from stdin.
 //  7. Same as (3), but reads from stdin.
 //  8. Same as (4), but reads from stdin.
 // @ Return:
 //  - If `delim` is not EOF and the stream ends before it is found, CGS_NOT_FOUND is returned.
-//  - If a fixed-capacity `dst` is too small, CGS_DST_TOO_SMALL is returned.
 //  - If reading from the stream fails, CGS_IO_ERROR is returned.
+//  - If a fixed-capacity `dst` is too small, CGS_DST_TOO_SMALL is returned.
 //  - If `dst` is a CGS_DStr and reallocating it fails, CGS_ALLOC_ERROR is returned.
+//  - If writing to any other writer fails, that error is returned.
 //  - Otherwise, CGS_OK is returned.
 #define cgs_fread_until(mutstr_dst, stream, delim) \
-_Generic(mutstr_dst, \
-    CGS_MutStrRef : cgs__mutstr_ref_fread_until(cgs__coerce((mutstr_dst), CGS_MutStrRef), stream, delim), \
-    CGS_DStr*     : cgs__dstr_fread_until(cgs__coerce((mutstr_dst), CGS_DStr*), stream, delim), \
-    default       : cgs__fmutstr_ref_fread_until(cgs__fmutstr_ref_zero_len(cgs__coerce_not(mutstr_dst, CGS_MutStrRef, CGS_StrBuf*)), stream, delim) \
-)
+cgs_append_fread_until(cgs__clear_and_return(cgs_mutstr_ref(mutstr_dst)), (stream), (delim))
 
 #define cgs_append_fread_until(mutstr_dst, stream, delim) \
-_Generic(mutstr_dst, \
-    CGS_MutStrRef : cgs__mutstr_ref_append_fread_until(cgs__coerce((mutstr_dst), CGS_MutStrRef), stream, delim), \
-    CGS_DStr*     : cgs__dstr_append_fread_until(cgs__coerce((mutstr_dst), CGS_DStr*), stream, delim), \
-    default       : cgs__fmutstr_ref_append_fread_until(cgs__fmutstr_ref(cgs__coerce_not(mutstr_dst, CGS_MutStrRef, CGS_StrBuf*)), stream, delim) \
-)
+cgs__append_fread_until(cgs_writer_ptr(mutstr_dst), stream, delim)
 
 #define cgs_fread_line(mutstr_dst, stream) \
-cgs_fread_until(mutstr_dst, stream, '\n')
+cgs_fread_until((mutstr_dst), (stream), '\n')
 
 #define cgs_append_fread_line(mutstr_dst, stream) \
-cgs_append_fread_until(mutstr_dst, stream, '\n')
+cgs_append_fread_until((mutstr_dst), (stream), '\n')
 
 #define cgs_read_line(mutstr_dst) \
-cgs_fread_line(mutstr_dst, stdin)
+cgs_fread_line((mutstr_dst), stdin)
 
 #define cgs_append_read_line(mutstr_dst) \
-cgs_append_fread_line(mutstr_dst, stdin)
+cgs_append_fread_line((mutstr_dst), stdin)
 
 #define cgs_read_until(mutstr_dst, delim) \
-cgs_fread_until(mutstr_dst, stdin, delim)
+cgs_fread_until((mutstr_dst), stdin, delim)
 
 #define cgs_append_read_until(mutstr_dst, delim) \
-cgs_append_fread_until(mutstr_dst, stdin, delim)
+cgs_append_fread_until((mutstr_dst), stdin, delim)
 
-#define cgs__writer_impl(writer)  \
-_Generic((typeof(writer)*)0,  \
-    CGS_Writer*      : (writer),  \
-    CGS_FileWriter*  : (writer),  \
-    CGS_LenWriter*   : (writer),  \
-    CGS_DStrWriter*  : (writer),  \
-    CGS_CStrWriter*  : (writer),  \
-    CGS_ChainWriter* : (writer),  \
-    CGS_CustomWriter*: (writer),  \
-    cgs__convert_to_writer_generic_associations(writer, CGS__EXPAND1) \
+#define cgs__writer_impl_writer_types_fallthrough(writer_ty, writer) \
+writer_ty: writer,
+
+#define cgs__writer_impl(writer)                                             \
+_Generic((typeof(writer)*)0,                                                 \
+    CGS__T_WRITER_TYPES(cgs__writer_impl_writer_types_fallthrough, (writer)) \
+    cgs__convert_to_writer_generic_associations(writer, CGS__EXPAND1)        \
 )
 
 // @ API: cgs_writer
 // @ Synopsis:
 //  1. CGS_<T>Writer cgs_writer(writer_t writer);
-//  2. CGS_<T>Writer cgs_writer(writer_t a, writer_t b);
+//  2. CGS_ChainWriter cgs_writer(writer_t a, writer_t b);
 // @ Description:
-//  1. Creates the writer object for the type of `writer`, which can be any writer_t except
-//     CGS_Writer*.
+//  1. Creates the writer object for `writer`, which can be any writer_t except a pointer to a
+//     writer object. A writer object itself can also be passed, and is returned unchanged.
 //  2. Creates a CGS_ChainWriter object that writes to both `a` and `b`.
 // @ Return:
-//  The writer object for the passed type or types, returned by value. A pointer to it is a
-//  valid writer_t.
+//  The writer object, returned by value. A pointer to it is a valid writer_t.
 #define cgs_writer(writer, ...) \
 __VA_OPT__( cgs__chain_writer(writer, __VA_ARGS__) ) \
 CGS__IF_EMPTY(cgs__writer_impl(writer), __VA_ARGS__)
 
+#define cgs__writer_ptr_impl_writer_types_fallthrough(writer_ty, writer) \
+writer_ty*: writer,
+
 #define cgs__writer_ptr_impl(writer) \
-(CGS_Writer*)                      \
-_Generic((typeof(writer)*)0,   \
-    CGS_Writer**      : (writer),  \
-    CGS_FileWriter**  : (writer),  \
-    CGS_LenWriter**   : (writer),  \
-    CGS_DStrWriter**  : (writer),  \
-    CGS_CStrWriter**  : (writer),  \
-    CGS_ChainWriter** : (writer),  \
-    CGS_CustomWriter**: (writer),  \
+(CGS_Writer*)                        \
+_Generic((typeof(writer)*)0,         \
+    CGS__T_WRITER_TYPES(cgs__writer_ptr_impl_writer_types_fallthrough, (writer)) \
     cgs__convert_to_writer_generic_associations(writer, cgs__local_ref) \
 )
 
@@ -1545,23 +1534,23 @@ CGS__IF_EMPTY( \
     __VA_ARGS__ \
 )
 
-#define cgs__convert_to_writer_generic_associations(writer, macro)                                                                                                                                                     \
-    CGS_DStr**                                  : macro((CGS_DStrWriter){.base = {.write = cgs__DStrWriter_write}, .dstr = cgs__coerce((writer), CGS_DStr*)}),                                                         \
-    CGS_StrBuf**                                : macro((CGS_StrBufWriter){.base = {.write = cgs__StrBufWriter_write}, .strbuf = cgs__coerce((writer), CGS_StrBuf*)}),                                                 \
-    CGS_MutStrRef*                              : macro(cgs__mutstr_ref_to_writer(cgs__coerce((writer), CGS_MutStrRef))),                                                                                              \
-    char(*)[sizeof(typeof(writer))]         : macro((CGS_CStrWriter){.base = {.write = cgs__CStrWriter_write}, .buf = {.cap = sizeof(typeof(writer)), .ptr = (char*) cgs__coerce((writer), char*)}}),          \
-    unsigned char(*)[sizeof(typeof(writer))]: macro((CGS_CStrWriter){.base = {.write = cgs__CStrWriter_write}, .buf = {.cap = sizeof(typeof(writer)), .ptr = (char*) cgs__coerce((writer), unsigned char*)}}), \
-    FILE**                                      : macro((CGS_FileWriter){.base = {.write = cgs__FileWriter_write}, .file = cgs__coerce((writer), FILE*)}),                                                             \
-    unsigned int**                              : macro((CGS_LenPtrWriter){.base = {.write = cgs__LenPtrWriter_write}, .len = cgs__coerce((writer), unsigned int*)})                                                   \
+#define cgs__convert_to_writer_generic_associations(writer, macro)                                                                                                                                              \
+    CGS_DStr**                               : macro((CGS_DStrWriter){.base = {.write = cgs__DStrWriter_write}, .dstr = cgs__coerce((writer), CGS_DStr*)}),                                                     \
+    CGS_StrBuf**                             : macro((CGS_StrBufWriter){.base = {.write = cgs__StrBufWriter_write}, .strbuf = cgs__coerce((writer), CGS_StrBuf*)}),                                             \
+    CGS_MutStrRef*                           : macro(cgs__mutstr_ref_to_writer(cgs__coerce((writer), CGS_MutStrRef))),                                                                                          \
+    char(*)[sizeof(typeof(writer))]          : macro((CGS_CStrWriter){.base = {.write = cgs__CStrWriter_write}, .buf = {.cap = sizeof(typeof(writer)), .ptr = (char*) cgs__coerce((writer), char*)}}),          \
+    unsigned char(*)[sizeof(typeof(writer))] : macro((CGS_CStrWriter){.base = {.write = cgs__CStrWriter_write}, .buf = {.cap = sizeof(typeof(writer)), .ptr = (char*) cgs__coerce((writer), unsigned char*)}}), \
+    FILE**                                   : macro((CGS_FileWriter){.base = {.write = cgs__FileWriter_write}, .file = cgs__coerce((writer), FILE*)}),                                                         \
+    unsigned int**                           : macro((CGS_LenPtrWriter){.base = {.write = cgs__LenPtrWriter_write}, .len = cgs__coerce((writer), unsigned int*)})                                               \
 
 #define cgs__local_ref(...) \
 (&(typeof(__VA_ARGS__)[]){__VA_ARGS__}[0])
 
 #define cgs_len_writer() \
-(CGS_LenWriter){.base = {.write = cgs__LenWriter_write}}
+((CGS_LenWriter){.base = {.write = cgs__LenWriter_write}})
 
 #define cgs__chain_writer(writer_1, writer_2) \
-(CGS_ChainWriter){.base = {.write = cgs__ChainWriter_write}, .a = cgs__writer_ptr_impl(writer_1), .b = cgs__writer_ptr_impl(writer_2)}
+((CGS_ChainWriter){.base = {.write = cgs__ChainWriter_write}, .a = cgs__writer_ptr_impl(writer_1), .b = cgs__writer_ptr_impl(writer_2)})
 
 // @ API: cgs_strv_arr_from
 // @ Synopsis:
@@ -1711,10 +1700,10 @@ _Generic((typeof(mutstr)*){},                                                   
 //  CGS_MutStrRef cgs_appender(mutstr_t dst, CGS_AppenderState *state);
 // @ Description:
 //  Creates an initially empty string over the unused space at the end of `dst`. Writes to it go
-//  directly into the buffer of `dst`, but the length of `dst` is only updated once you call
-//  cgs_commit_appender(dst, appender). The appender keeps its bookkeeping in `state`, a
-//  CGS_AppenderState provided by the caller. If `dst` is a CGS_DStr*, writing to the appender can
-//  reallocate it. Don't modify `dst` directly between creating the appender and committing it.
+//  directly into the buffer of `dst`. If `dst` has a `len` member, it is only updated once you
+//  call cgs_commit_appender(dst, appender). The appender keeps its bookkeeping in `state`, a
+//  CGS_AppenderState provided by the caller. If `dst` is a CGS_DStr*, writing to the appender
+//  can reallocate it. Don't modify `dst` directly between creating the appender and committing it.
 // @ Return:
 //  A CGS_MutStrRef that writes into the tail of `dst`. It is valid only as long as both `dst` and
 //  `state` are.
@@ -1810,18 +1799,18 @@ _Generic(zstr, \
 // @ Synopsis:
 //  CGS_DStr cgs_dstr_init(unsigned int initial_cap = 0, CGS_Allocator *allocator = cgs_get_default_allocator());
 // @ Description:
-//  Creates an empty CGS_DStr with room for at least `initial_cap` characters. `allocator` is used
-//  for its allocations.
+//  Creates an empty CGS_DStr with a capacity of `initial_cap`, or 1 if `initial_cap` is 0. The
+//  capacity includes the null terminator. `allocator` is used for its allocations.
 // @ Return:
 //  The constructed CGS_DStr. Release it with cgs_dstr_deinit(&dstr) when done.
-//  - If `initial_cap` is 0, nothing is allocated and its `chars` is NULL.
+//  - On success, its `chars` is never NULL.
 //  - If allocation fails, its `chars` is NULL and its length is 0.
 #define cgs_dstr_init(...) \
 __VA_OPT__(CGS__MACRO_OVERLOAD(cgs__dstr_init, __VA_ARGS__)) \
 CGS__IF_EMPTY(cgs__dstr_init_0() __VA_OPT__(,) __VA_ARGS__)
 
 #define cgs__dstr_init_0() \
-cgs__dstr_init(0, cgs_get_default_allocator())
+cgs__dstr_init(1, cgs_get_default_allocator())
 
 #define cgs__dstr_init_1(cap) \
 cgs__dstr_init((cap), cgs_get_default_allocator())
@@ -1833,7 +1822,8 @@ cgs__dstr_init((cap), (allocator))
 // @ Synopsis:
 //  CGS_DStr cgs_dstr_init_from(anystr_t src, CGS_Allocator *allocator = cgs_get_default_allocator());
 // @ Description:
-//  Creates a dynamic string holding a copy of `src`. `allocator` is used for its allocations.
+//  Creates a dynamic string holding a copy of `src`, with a capacity of the length of `src` + 1.
+//  `allocator` is used for its allocations.
 // @ Return:
 //  The constructed CGS_DStr. Release it with cgs_dstr_deinit(&dstr) when done.
 //  - On success, its `chars` is never NULL, even if `src` is empty.
@@ -1856,8 +1846,7 @@ cgs__dstr_deinit(dstr)
 // @ Synopsis:
 //  CGS_Error cgs_dstr_shrink_to_fit(CGS_DStr *dstr);
 // @ Description:
-//  Reduces the capacity of `dstr` to the minimum needed for its current contents. This may
-//  reallocate, invalidating any view into it.
+//  Reallocates `dstr` so that its capacity is its length + 1. Any views into it become invalid.
 // @ Return:
 //  - If reallocation fails, CGS_ALLOC_ERROR is returned.
 //  - Otherwise, CGS_OK is returned.
@@ -1919,7 +1908,7 @@ do \
 +1
 
 #define cgs__as_ptr(a) \
-(void*)&(typeof(((void)0,a))[]){(a),}[0]
+(void*)&(typeof(((void)0,a))[]){(a)}[0]
 
 #define cgs__as_ptr_elm(a) \
 cgs__as_ptr(a),
@@ -2027,27 +2016,28 @@ cgs__fmt_helper(cgs__appendln_fmt_, cgs_writer_ptr(cgs__clear_and_return(cgs__mu
 //  2. Same as (1), but `allocator` is used for the CGS_DStr's allocations.
 // @ Return:
 //  The constructed CGS_DStr. Release it with cgs_dstr_deinit(&dstr) when done.
-//  - If the result is empty, nothing is allocated and its `chars` is NULL.
-//  - If an error occurs, including an allocation failure, it holds what was formatted before
-//    the error.
+//  - On success, its `chars` is never NULL, even if the result is empty.
+//  - If the initial allocation fails, its `chars` is NULL and its length is 0.
+//  - If a later error occurs, including a failed reallocation, it holds what was formatted
+//    before the error.
 #define cgs_asprintf(allocator_or_fmt, ...)                                                                                                               \
 cgs__fmt_helper(                                                                                                                                          \
     _Generic(allocator_or_fmt, CGS_Allocator*: cgs__asprintf_with_allocator, default: cgs__asprintf),                                                     \
     cgs_writer_ptr(cgs__local_ref(                                                                                                                        \
         cgs_dstr_init(0, _Generic(allocator_or_fmt, CGS_Allocator*: cgs__coerce((allocator_or_fmt), CGS_Allocator*), default: cgs_get_default_allocator())) \
     )),                                                                                                                                                   \
-    _Generic(allocator_or_fmt, CGS_Allocator*: (CGS__asprintf_FMT_ARG(allocator_or_fmt, __VA_ARGS__)), default: cgs__coerce_cstr(allocator_or_fmt)),      \
+    _Generic(allocator_or_fmt, CGS_Allocator*: (CGS__asprintf_fmt_arg(allocator_or_fmt, __VA_ARGS__)), default: cgs__coerce_not(allocator_or_fmt, CGS_Allocator*, CGS_StrView)),      \
     __VA_ARGS__                                                                                                                                           \
 )
 
 // if allocator:
 //  if __VA_ARGS__ empty: error
 //  if __VA_ARGS__ not empty: use ARG1 as fmt
-#define CGS__asprintf_FMT_ARG(allocator, ...) \
+#define CGS__asprintf_fmt_arg(allocator, ...) \
 __VA_OPT__(CGS__ARG1(__VA_ARGS__)) \
 CGS__IF_EMPTY( \
     (cgs__static_assertx(_Generic(allocator, CGS_Allocator*: 0, default: 1), "Missing `const char *fmt` argument"), \
-    cgs__coerce_cstr(allocator)), \
+    cgs__coerce_not(allocator, CGS_Allocator*, CGS_StrView)), \
     __VA_ARGS__ \
 )
 
@@ -2520,8 +2510,8 @@ _Generic((ty){}, \
 //  6. Same as (4), but writes to stdout.
 //  7. Same as (5), but writes to stdout.
 // @ Return:
-//  The CGS_Error returned by the tostr of `src`. Whether errors from writing to the destination
-//  show up in it depends on that tostr propagating them.
+//  The error returned by the tostr of `src`. It includes errors from writing to the destination
+//  only if the tostr propagates them.
 #define cgs_tostr(dst, src) \
 cgs__get_tostr_func(typeof(src))(cgs_writer_ptr(cgs__clear_and_return(cgs_mutstr_ref(dst))), (src), (CGS_StrView){})
 
@@ -2553,17 +2543,17 @@ cgs__get_tostr_p_func(typeof(*(srcp)))(cgs_writer_ptr(dst), (srcp), (CGS_StrView
 // @ Return:
 //  The length that would have been written.
 #define cgs_tostr_len(src) \
-cgs__invoke_tostr_len((CGS_Error(*)(CGS_Writer*,const void*, CGS_StrView)) cgs__get_tostr_p_func(typeof(src)), &(typeof(src)[]){src}[0])
+cgs__invoke_tostr_len((CGS_Error(*)(CGS_Writer*,const void*, CGS_StrView)) cgs__get_tostr_p_func(typeof(src)), cgs__as_ptr(src))
 
 #define cgs_tostr_p_len(srcp) \
 cgs__invoke_tostr_len((CGS_Error(*)(CGS_Writer*,const void*, CGS_StrView)) cgs__get_tostr_p_func(typeof(*(srcp))), (srcp))
 
 #define CGS__DECL_TOSTR_FUNC(n) \
-typedef typeof(CGS__MCALL(CGS__ARG1, ADD_TOSTR)) cgs__tostr_type_##n; \
+typedef typeof(CGS__ARG1(CGS_ADD_TOSTR)) cgs__tostr_type_##n; \
 static inline CGS_Error cgs__tostr_func_##n (CGS_Writer *dst, cgs__tostr_type_##n obj, CGS_StrView fmt_arg) \
 { \
-    _Static_assert(cgs__has_type(CGS__MCALL(CGS__ARG2, ADD_TOSTR), typeof(CGS_Error(*)(CGS_Writer*, cgs__tostr_type_##n, CGS_StrView))), "tostr functions must have signature `CGS_Error(CGS_Writer *dst, T src, CGS_StrView fmt_arg)`"); \
-    return CGS__MCALL(CGS__ARG2, ADD_TOSTR) (dst, obj, fmt_arg); \
+    _Static_assert(cgs__has_type(CGS__ARG2(CGS_ADD_TOSTR), typeof(CGS_Error(*)(CGS_Writer*, cgs__tostr_type_##n, CGS_StrView))), "tostr functions must have signature `CGS_Error(CGS_Writer *dst, T src, CGS_StrView fmt_arg)`"); \
+    return CGS__ARG2(CGS_ADD_TOSTR) (dst, obj, fmt_arg); \
 } \
 static inline CGS_Error cgs__tostr_p_func_##n (CGS_Writer *dst, const void *obj, CGS_StrView fmt_arg) \
 { \
@@ -2653,12 +2643,15 @@ CGS_API char *cgs__strbuf_as_cstr(CGS_StrBuf str);
 CGS_API char *cgs__strbuf_ptr_as_cstr(const CGS_StrBuf *str);
 CGS_API char *cgs__mutstr_ref_as_cstr(CGS_MutStrRef str);
 
+CGS_API unsigned int cgs__cstr_cap(const char *s);
+CGS_API unsigned int cgs__ucstr_cap(const unsigned char *s);
 CGS_API unsigned int cgs__strv_cap(CGS_StrView sv);
 CGS_API unsigned int cgs__dstr_cap(CGS_DStr str);
 CGS_API unsigned int cgs__dstr_ptr_cap(const CGS_DStr *str);
 CGS_API unsigned int cgs__strbuf_cap(CGS_StrBuf str);
 CGS_API unsigned int cgs__strbuf_ptr_cap(const CGS_StrBuf *str);
 CGS_API unsigned int cgs__mutstr_ref_cap(CGS_MutStrRef str);
+
 CGS_API unsigned int cgs__mutstr_ref_len(CGS_MutStrRef str);
 
 CGS__NODISCARD("discarding a new DStr may cause a memory leak")
@@ -2670,13 +2663,13 @@ CGS_API CGS_Error cgs__dstr_append(CGS_DStr *dstr, CGS_StrView src);
 CGS_API CGS_Error cgs__dstr_prepend_strv(CGS_DStr *dstr, CGS_StrView src);
 CGS_API CGS_Error cgs__dstr_insert(CGS_DStr *dstr, CGS_StrView src, unsigned int idx);
 CGS_API CGS_Error cgs__dstr_fread_until(CGS_DStr *dstr, FILE *stream, int delim);
-CGS_API CGS_Error cgs__dstr_append_fread_until(CGS_DStr *dstr, FILE *stream, int delim);
 CGS_API CGS_Error cgs__dstr_shrink_to_fit(CGS_DStr *dstr);
 CGS_API CGS_Error cgs__dstr_ensure_cap(CGS_DStr *dstr, unsigned int at_least);
 
 CGS_API CGS_Error cgs__strv_arr_join(CGS_MutStrRef dst, CGS_StrViewArray strs, CGS_StrView delim);
 
 CGS_API CGS_Result(CGS_StrView) cgs__next_token(CGS_StrView *base, CGS_StrView delim_set);
+CGS_API CGS_Result(CGS_StrView) cgs__zstrv_next_token(CGS_ZStrView *base, CGS_StrView delim_set);
 
 CGS__NODISCARD("discarding the skipped view")
 CGS_API CGS_StrView  cgs__skip(CGS_StrView src, char delim);
@@ -2694,10 +2687,10 @@ CGS_API void         cgs__zstrv_skip_any_walk(CGS_ZStrView *src, CGS_StrView del
 CGS_API CGS_Result(unsigned)    cgs__starts_with_tokens(CGS_StrView src, CGS_StrView delim_set, CGS_StrViewArray tokens);
 CGS_API CGS_Result(CGS_StrView) cgs__find_tokens       (CGS_StrView src, CGS_StrView delim_set, CGS_StrViewArray tokens);
 
-CGS_API CGS_StrView  cgs__advance       (CGS_StrView src, unsigned int by);
-CGS_API CGS_ZStrView cgs__advance_z     (CGS_ZStrView src, unsigned int by);
-CGS_API void         cgs__advance_walk  (CGS_StrView *src, unsigned int by);
-CGS_API void         cgs__advance_walk_z(CGS_ZStrView *src, unsigned int by);
+CGS_API CGS_StrView  cgs__advance           (CGS_StrView src, unsigned int by);
+CGS_API CGS_ZStrView cgs__zstrv_advance     (CGS_ZStrView src, unsigned int by);
+CGS_API void         cgs__advance_walk      (CGS_StrView *src, unsigned int by);
+CGS_API void         cgs__zstrv_advance_walk(CGS_ZStrView *src, unsigned int by);
 
 CGS_API CGS_Error            cgs__mutstr_ref_putc(CGS_MutStrRef dst, char c);
 CGS_API CGS_Error            cgs__mutstr_ref_copy(CGS_MutStrRef dst, CGS_StrView src);
@@ -2718,20 +2711,20 @@ CGS_API CGS_Result(unsigned) cgs__fmutstr_ref_replace(CGS__FixedMutStrRef str, C
 CGS_API CGS_Error            cgs__fmutstr_ref_replace_first(CGS__FixedMutStrRef str, CGS_StrView target, CGS_StrView replacement);
 CGS_API CGS_Error            cgs__fmutstr_ref_replace_range(CGS__FixedMutStrRef str, unsigned int begin, unsigned int end, CGS_StrView replacement);
 CGS_API CGS_Error            cgs__fmutstr_ref_clear(CGS__FixedMutStrRef str);
-CGS_API CGS_Error            cgs__strv_arr_join_into_fmutstr_ref(CGS__FixedMutStrRef dst, CGS_StrViewArray strs, CGS_StrView delim);
 
 CGS_API CGS_Error            cgs__dstr_putc(CGS_DStr *dst, char c);
 CGS_API CGS_Error            cgs__dstr_copy(CGS_DStr *dstr, CGS_StrView src);
 CGS_API CGS_Result(unsigned) cgs__dstr_replace(CGS_DStr *dstr, CGS_StrView target, CGS_StrView replacement);
 CGS_API CGS_Error            cgs__dstr_replace_first(CGS_DStr *dstr, CGS_StrView target, CGS_StrView replacement);
 CGS_API CGS_Error            cgs__dstr_replace_range(CGS_DStr *dstr, unsigned int begin, unsigned int end, CGS_StrView replacement);
-CGS_API CGS_Error            cgs__strv_arr_join_into_dstr(CGS_DStr *dstr, CGS_StrViewArray strs, CGS_StrView delim);
 
 CGS__NODISCARD("str_split returns a heap allocated array")
 CGS_API CGS_StrViewArray      cgs__strv_split(CGS_StrView str, CGS_StrView delim, CGS_Allocator* allocator);
 CGS_API CGS_Error             cgs__strv_split_iter(CGS_StrView str, CGS_StrView delim, bool(*cb)(CGS_StrView found, void *ctx), void *ctx);
 CGS_API CGS__SplitForeachIter cgs__split_foreach_begin(CGS_StrView *base, CGS_StrView *view, CGS_StrView delim);
 CGS_API void                  cgs__split_foreach_next(CGS__SplitForeachIter *iter);
+
+CGS_API CGS_Error cgs__join(CGS_Writer *dst, CGS_StrViewArray arr, CGS_StrView delim);
 
 CGS_API CGS_StrViewArray cgs__strv_arr_from(const CGS_StrView *carr, unsigned int nb);
 
@@ -2749,11 +2742,7 @@ CGS_API CGS_Error cgs__map_chars(CGS__FixedMutStrRef str, bool(*map)(char *c,voi
 CGS_API CGS_Error cgs__tolower(CGS__FixedMutStrRef str);
 CGS_API CGS_Error cgs__toupper(CGS__FixedMutStrRef str);
 
-CGS_API CGS_Error cgs__mutstr_ref_fread_until(CGS_MutStrRef dst, FILE *stream, int delim);
-CGS_API CGS_Error cgs__mutstr_ref_append_fread_until(CGS_MutStrRef dst, FILE *stream, int delim);
-
-CGS_API CGS_Error cgs__fmutstr_ref_fread_until(CGS__FixedMutStrRef dst, FILE *stream, int delim);
-CGS_API CGS_Error cgs__fmutstr_ref_append_fread_until(CGS__FixedMutStrRef dst, FILE *stream, int delim);
+CGS_API CGS_Error cgs__append_fread_until(CGS_Writer *dst, FILE *stream, int delim);
 
 CGS_API unsigned int cgs__fprint_strv(FILE *stream, CGS_StrView str);
 CGS_API unsigned int cgs__fprintln_strv(FILE *stream, CGS_StrView str);
@@ -2830,13 +2819,13 @@ CGS_API CGS_Error cgs__alignfmt_tostr_p  (CGS_Writer *dst, const void *obj, CGS_
 CGS_API CGS_Error cgs__repeatfmt_tostr_p (CGS_Writer *dst, const void *obj, CGS_StrView fmt_arg);
 
 // writer callbacks
-CGS_API CGS_Error cgs__DStrWriter_write  (CGS_Writer *dst, CGS_StrView str);
-CGS_API CGS_Error cgs__StrBufWriter_write(CGS_Writer *dst, CGS_StrView str);
-CGS_API CGS_Error cgs__CStrWriter_write  (CGS_Writer *dst, CGS_StrView str);
-CGS_API CGS_Error cgs__FileWriter_write  (CGS_Writer *dst, CGS_StrView str);
-CGS_API CGS_Error cgs__LenWriter_write   (CGS_Writer *dst, CGS_StrView str);
-CGS_API CGS_Error cgs__LenPtrWriter_write(CGS_Writer *dst, CGS_StrView str);
-CGS_API CGS_Error cgs__ChainWriter_write (CGS_Writer *dst, CGS_StrView str);
+CGS_API CGS_Error cgs__DStrWriter_write          (CGS_Writer *dst, CGS_StrView str);
+CGS_API CGS_Error cgs__StrBufWriter_write        (CGS_Writer *dst, CGS_StrView str);
+CGS_API CGS_Error cgs__CStrWriter_write          (CGS_Writer *dst, CGS_StrView str);
+CGS_API CGS_Error cgs__FileWriter_write          (CGS_Writer *dst, CGS_StrView str);
+CGS_API CGS_Error cgs__LenWriter_write           (CGS_Writer *dst, CGS_StrView str);
+CGS_API CGS_Error cgs__LenPtrWriter_write        (CGS_Writer *dst, CGS_StrView str);
+CGS_API CGS_Error cgs__ChainWriter_write         (CGS_Writer *dst, CGS_StrView str);
 
 #define CGS__X(ty, extra)                                                                                                 \
     CGS_API CGS_Error cgs__Integer_d_Fmt_##ty##_tostr(CGS_Writer *dst, CGS__Integer_d_Fmt_##ty obj, CGS_StrView fmt_arg); \
@@ -2891,21 +2880,6 @@ static inline unsigned int cgs__return_as_u32(size_t a)
     return (unsigned int)a;
 }
 
-static inline unsigned int cgs__cstr_cap(const char *s)
-{
-    return (unsigned int)strlen(s);
-}
-
-static inline unsigned int cgs__ucstr_cap(const unsigned char *s)
-{
-    return (unsigned int)strlen((const char *)s);
-}
-
-static inline unsigned int cgs__strv_len(CGS_StrView sv)
-{
-    return sv.len;
-}
-
 static inline CGS_Error cgs__invoke_writer(CGS_Writer *dst, CGS_StrView str)
 {
     return dst->write(dst, str);
@@ -2941,9 +2915,9 @@ cgs__invoke_appendln_tostr(CGS_Writer *writer, const void *obj, CGS_Error (*tost
 
 #endif // CGS__H_INCLUDED
 
-#ifdef ADD_TOSTR
+#ifdef CGS_ADD_TOSTR
 
-_Static_assert(cgs__has_type(cgs__get_tostr_func_with_default(CGS__ARG1 ADD_TOSTR), cgs__tostr_fail), "Type already has a tostr");
+_Static_assert(cgs__has_type(cgs__get_tostr_func_with_default(CGS__ARG1(CGS_ADD_TOSTR)), cgs__tostr_fail), "Type already has a tostr");
 
     #if !defined(CGS__TOSTR1)
         #define CGS__TOSTR1
@@ -3045,6 +3019,6 @@ CGS__DECL_TOSTR_FUNC(32)
         #error "Maximum number of tostr functions is 32"
     #endif
 
-    #undef ADD_TOSTR
+    #undef CGS_ADD_TOSTR
 
 #endif

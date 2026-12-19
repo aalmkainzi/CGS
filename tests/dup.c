@@ -11,7 +11,7 @@ void test_dup() {
         ASSERT_NOT_NULL(s.chars);
         ASSERT_TRUE(cgs_equal(&s, "hello"));
         ASSERT_EQ(cgs_len(&s), 5);
-        ASSERT_TRUE(cgs_cap(&s) >= 6);
+        ASSERT_EQ(cgs_cap(&s), 6);
         ASSERT_TRUE(s.chars[5] == '\0');
         cgs_dstr_deinit(&s);
     }
@@ -167,5 +167,15 @@ void test_dup() {
         cgs_dstr_deinit(&s);
         ASSERT_EQ(ta.live_blocks, 0);
         ASSERT_TRUE(ta.live_bytes == 0);
+    }
+
+    TEST("cgs_dup: failed allocation gives NULL chars and length 0");
+    {
+        TestAllocator ta = make_test_allocator(0);
+        CGS_DStr s = cgs_dup("hello", &ta.base);
+        ASSERT_NULL(s.chars);
+        ASSERT_EQ(s.len, 0);
+        ASSERT_EQ(s.cap, 0);
+        cgs_dstr_deinit(&s);
     }
 }

@@ -251,4 +251,10 @@ void test_skip() {
         cgs_skip(&walk, ' ');
         ASSERT_TRUE(cgs_equal(walk, "a b"));
     }
+
+    FOR_EACH_ZSTR("cgs_skip: every zstr_t type", "--a-b",
+        CGS_ZStrView r = cgs_skip(s, '-');
+        ASSERT_TRUE(strcmp(cgs_chars(r), "a-b") == 0);
+        ASSERT_EQ(cgs_len(r), 3);
+        ASSERT_TRUE(cgs_chars(r) == cgs_chars(s) + 2));
 }

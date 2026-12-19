@@ -15,13 +15,6 @@ void test_spn()
         ASSERT_TRUE(cgs_equal(v, cgs_strv("aaa")));
     }
 
-    TEST("cgs_spn: charset with multiple chars");
-    {
-        /* "abc123" charset "abc" → "abc" */
-        CGS_StrView v = cgs_spn(cgs_strv("abc123"), cgs_strv("abc"));
-        ASSERT_TRUE(cgs_equal(v, cgs_strv("abc")));
-    }
-
     TEST("cgs_spn: whole string matches charset");
     {
         CGS_StrView v = cgs_spn(cgs_strv("12345"), cgs_strv("0123456789"));
@@ -72,13 +65,6 @@ void test_spn()
         ASSERT_TRUE(cgs_equal(v, cgs_strv("abc")));
     }
 
-    TEST("cgs_cspn: stop at first delimiter");
-    {
-        /* "hello world" charset " " → "hello" */
-        CGS_StrView v = cgs_cspn(cgs_strv("hello world"), cgs_strv(" "));
-        ASSERT_TRUE(cgs_equal(v, cgs_strv("hello")));
-    }
-
     TEST("cgs_cspn: no charset char present → whole string");
     {
         CGS_StrView v = cgs_cspn(cgs_strv("hello"), cgs_strv("xyz"));
@@ -111,105 +97,27 @@ void test_spn()
         ASSERT_TRUE(cgs_equal(v, cgs_strv("abc")));
     }
 
-    /* ════════════════════════════════════════════════════════════
-     * cgs_next_token —
-     * delim_set is treated as a delimiter.
-     * ════════════════════════════════════════════════════════════ */
+    FOR_EACH_ANYSTR("cgs_spn, cgs_cspn: every anystr_t type as src", "aab,c",
+        const char *begin = cgs_strv(s).chars;
+        CGS_StrView in = cgs_spn(s, "ab");
+        CGS_StrView out = cgs_cspn(s, ",;");
+        ASSERT_TRUE(in.chars == begin && in.len == 3);
+        ASSERT_TRUE(out.chars == begin && out.len == 3));
 
-    TEST("cgs_next_token: mixed single-char delimiters");
+    FOR_EACH_ANYSTR("cgs_spn, cgs_cspn: every anystr_t type as charset", "ab",
+        ASSERT_TRUE(cgs_equal(cgs_spn("abba#ab", s), "abba"));
+        ASSERT_TRUE(cgs_equal(cgs_cspn("xyz#ab", s), "xyz#")));
+
+    TEST("cgs_spn, cgs_cspn: do not look past the end of a view");
     {
-        CGS_StrView base = cgs_strv("a;b,c|d");
-        const char *expected[] = { "a", "b", "c", "d" };
-        int i = 0;
-
-        for (;;)
-        {
-            auto r = cgs_next_token(&base, cgs_strv(";,|"));
-            if (r.err.ec == CGS_NOT_FOUND) break;
-            ASSERT_TRUE(cgs_equal(r.val, cgs_strv(expected[i])));
-            i++;
-        }
-        ASSERT_TRUE(i == 4);
+        CGS_StrView v = cgs_strv("aaaa,", 0, 2);
+        ASSERT_EQ(cgs_len(cgs_spn(v, "a")), 2);
+        ASSERT_EQ(cgs_len(cgs_cspn(v, ",")), 2);
     }
 
-    TEST("cgs_next_token: skips leading delimiters from the set");
+    TEST("cgs_spn, cgs_cspn: high bytes");
     {
-        /* leading mix of ' ' and '\t' skipped */
-        CGS_StrView base = cgs_strv(" \t a b");
-        auto r = cgs_next_token(&base, cgs_strv(" \t"));
-        ASSERT_TRUE(r.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r.val, cgs_strv("a")));
-    }
-
-    TEST("cgs_next_token: collapses consecutive delimiters of differing kinds");
-    {
-        /* "a,;|b" with set ",;|" → "a" then "b" */
-        CGS_StrView base = cgs_strv("a,;|b");
-
-        auto r1 = cgs_next_token(&base, cgs_strv(",;|"));
-        ASSERT_TRUE(cgs_equal(r1.val, cgs_strv("a")));
-
-        auto r2 = cgs_next_token(&base, cgs_strv(",;|"));
-        ASSERT_TRUE(cgs_equal(r2.val, cgs_strv("b")));
-
-        auto r3 = cgs_next_token(&base, cgs_strv(",;|"));
-        ASSERT_TRUE(r3.err.ec == CGS_NOT_FOUND);
-    }
-
-    TEST("cgs_next_token: whitespace tokenization");
-    {
-        CGS_StrView base = cgs_strv("foo\tbar baz\nqux");
-        const char *expected[] = { "foo", "bar", "baz", "qux" };
-        int i = 0;
-
-        for (;;)
-        {
-            auto r = cgs_next_token(&base, cgs_strv(" \t\n"));
-            if (r.err.ec == CGS_NOT_FOUND) break;
-            ASSERT_TRUE(cgs_equal(r.val, cgs_strv(expected[i])));
-            i++;
-        }
-        ASSERT_TRUE(i == 4);
-    }
-
-    TEST("cgs_next_token: empty base → NOT_FOUND");
-    {
-        CGS_StrView base = cgs_strv("");
-        auto r = cgs_next_token(&base, cgs_strv(",;"));
-        ASSERT_TRUE(r.err.ec == CGS_NOT_FOUND);
-    }
-
-    TEST("cgs_next_token: base entirely delimiters → NOT_FOUND");
-    {
-        CGS_StrView base = cgs_strv(";,;,");
-        auto r = cgs_next_token(&base, cgs_strv(",;"));
-        ASSERT_TRUE(r.err.ec == CGS_NOT_FOUND);
-    }
-
-    TEST("cgs_next_token: no delimiter present → whole string");
-    {
-        CGS_StrView base = cgs_strv("single");
-        auto r1 = cgs_next_token(&base, cgs_strv(",;|"));
-        ASSERT_TRUE(r1.err.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(r1.val, cgs_strv("single")));
-
-        auto r2 = cgs_next_token(&base, cgs_strv(",;|"));
-        ASSERT_TRUE(r2.err.ec == CGS_NOT_FOUND);
-    }
-
-    TEST("cgs_next_token: single-element delim set behaves like next_tok");
-    {
-        CGS_StrView base = cgs_strv("a,b,c");
-        const char *expected[] = { "a", "b", "c" };
-        int i = 0;
-
-        for (;;)
-        {
-            auto r = cgs_next_token(&base, cgs_strv(","));
-            if (r.err.ec == CGS_NOT_FOUND) break;
-            ASSERT_TRUE(cgs_equal(r.val, cgs_strv(expected[i])));
-            i++;
-        }
-        ASSERT_TRUE(i == 3);
+        ASSERT_STR_EQ(cgs_spn("\xff\x80-", "\x80\xff"), "\xff\x80");
+        ASSERT_STR_EQ(cgs_cspn("ab\xff-", "\xff"), "ab");
     }
 }

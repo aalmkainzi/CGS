@@ -46,10 +46,39 @@ void test_upper_lower_case() {
         cgs_dstr_deinit(&dstr);
     }
     
-    TEST("cgs_tolower: on read-only buffer (should fail)");;;
+    FOR_EACH_MUTSTR("cgs_tolower: every mutstr_t type", "AbC xYz 1!_@[`{",
+        ASSERT_EQ(cgs_tolower(dst).ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(dst, "abc xyz 1!_@[`{")));
+
+    FOR_EACH_MUTSTR("cgs_toupper: every mutstr_t type", "AbC xYz 1!_@[`{",
+        ASSERT_EQ(cgs_toupper(dst).ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(dst, "ABC XYZ 1!_@[`{")));
+
+    TEST("cgs_tolower, cgs_toupper: the whole alphabet");
     {
-        char buf[] = "TEST";
-        cgs_tolower(buf);
-        ASSERT_TRUE(cgs_equal(buf, "test"));
+        char lower[] = "abcdefghijklmnopqrstuvwxyz";
+        char upper[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        cgs_toupper(lower);
+        cgs_tolower(upper);
+        ASSERT_STR_EQ(lower, "ABCDEFGHIJKLMNOPQRSTUVWXYZ");
+        ASSERT_STR_EQ(upper, "abcdefghijklmnopqrstuvwxyz");
+    }
+
+    TEST("cgs_tolower, cgs_toupper: high bytes are unchanged in the C locale");
+    {
+        char buf[] = "\xe9\xc9\xff";
+        ASSERT_EQ(cgs_tolower(buf).ec, CGS_OK);
+        ASSERT_EQ(cgs_toupper(buf).ec, CGS_OK);
+        ASSERT_STR_EQ(buf, "\xe9\xc9\xff");
+    }
+
+    TEST("cgs_tolower, cgs_toupper: return CGS_OK even if the allocator fails");
+    {
+        TestAllocator ta = make_test_allocator(-1);
+        CGS_DStr d = cgs_dstr_init(0, &ta.base);
+        ta.fail_after = 0;
+        ASSERT_EQ(cgs_tolower(&d).ec, CGS_OK);
+        ASSERT_EQ(cgs_toupper(&d).ec, CGS_OK);
+        cgs_dstr_deinit(&d);
     }
 }

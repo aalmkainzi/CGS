@@ -1,5 +1,5 @@
 CC     := cc
-CFLAGS := -std=c23 -ggdb -I.. -D'cgs_assert(x, ...)='
+CFLAGS := -std=c23 -ggdb3 -I.. -D'cgs_assert(x, ...)=' -Wfatal-errors
 SAN    := -fsanitize=address,undefined
 
 BUILD  := build

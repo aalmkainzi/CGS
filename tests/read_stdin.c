@@ -237,6 +237,122 @@ void test_read_stdin() {
         cgs_dstr_deinit(&s);
     }
 
+    TEST("cgs_read_until, cgs_read_line and the append variants: delim missing returns CGS_NOT_FOUND");
+    {
+        char buf[32] = "old";
+        ASSERT_TRUE(REDIRECT_STDIN("ab"));
+        ASSERT_EQ(cgs_read_until(buf, ';').ec, CGS_NOT_FOUND);
+        ASSERT_STR_EQ(buf, "ab");
+        ASSERT_TRUE(REDIRECT_STDIN("cd"));
+        ASSERT_EQ(cgs_append_read_until(buf, ';').ec, CGS_NOT_FOUND);
+        ASSERT_STR_EQ(buf, "abcd");
+        ASSERT_TRUE(REDIRECT_STDIN("ef"));
+        ASSERT_EQ(cgs_append_read_line(buf).ec, CGS_NOT_FOUND);
+        ASSERT_STR_EQ(buf, "abcdef");
+        ASSERT_TRUE(REDIRECT_STDIN("gh"));
+        ASSERT_EQ(cgs_read_line(buf).ec, CGS_NOT_FOUND);
+        ASSERT_STR_EQ(buf, "gh");
+    }
+
+    TEST("cgs_read_until, cgs_read_line and the append variants: too small, the rest stays in stdin");
+    {
+        char a[4] = "";
+        char b[4] = "x";
+        char c[4] = "";
+        char d[4] = "y";
+        char rest[16] = "";
+        ASSERT_TRUE(REDIRECT_STDIN("0123456789;\n"));
+        ASSERT_EQ(cgs_read_until(a, ';').ec, CGS_DST_TOO_SMALL);
+        ASSERT_EQ(cgs_append_read_until(b, ';').ec, CGS_DST_TOO_SMALL);
+        ASSERT_EQ(cgs_read_line(c).ec, CGS_DST_TOO_SMALL);
+        ASSERT_EQ(cgs_append_read_line(d).ec, CGS_DST_TOO_SMALL);
+        ASSERT_STR_EQ(a, "012");
+        ASSERT_STR_EQ(b, "x34");
+        ASSERT_STR_EQ(c, "567");
+        ASSERT_STR_EQ(d, "y89");
+        ASSERT_EQ(cgs_read_line(rest).ec, CGS_OK);
+        ASSERT_STR_EQ(rest, ";\n");
+    }
+
+    TEST("cgs_read_until, cgs_read_line and the append variants: DStr that cannot grow returns CGS_ALLOC_ERROR, nothing leaves stdin");
+    {
+        TestAllocator ta = make_test_allocator(-1);
+        CGS_DStr d = cgs_dstr_init(0, &ta.base);
+        ta.fail_after = 0;
+        char rest[16] = "";
+        ASSERT_TRUE(REDIRECT_STDIN("ab;\n"));
+        ASSERT_EQ(cgs_read_until(&d, ';').ec, CGS_ALLOC_ERROR);
+        ASSERT_EQ(cgs_append_read_until(&d, ';').ec, CGS_ALLOC_ERROR);
+        ASSERT_EQ(cgs_read_line(&d).ec, CGS_ALLOC_ERROR);
+        ASSERT_EQ(cgs_append_read_line(&d).ec, CGS_ALLOC_ERROR);
+        ASSERT_EQ(cgs_read_until(rest, EOF).ec, CGS_OK);
+        ASSERT_STR_EQ(rest, "ab;\n");
+        cgs_dstr_deinit(&d);
+    }
+
+    FOR_EACH_WRITER("cgs_append_read_until, cgs_append_read_line: every writer_t type", "ab;cd\nef",
+        ASSERT_TRUE(REDIRECT_STDIN("ab;cd\nef"));
+        ASSERT_EQ(cgs_append_read_until(w, ';').ec, CGS_OK);
+        ASSERT_EQ(cgs_append_read_line(w).ec, CGS_OK);
+        err = cgs_append_read_until(w, EOF));
+
+    FOR_EACH_WRITER("cgs_append_read_until, cgs_append_read_line: delim missing, every writer_t type", "abcd",
+        ASSERT_TRUE(REDIRECT_STDIN("ab"));
+        ASSERT_EQ(cgs_append_read_until(w, ';').ec, CGS_NOT_FOUND);
+        ASSERT_TRUE(REDIRECT_STDIN("cd"));
+        ASSERT_EQ(cgs_append_read_line(w).ec, CGS_NOT_FOUND));
+
+    TEST("cgs_append_read_until, cgs_append_read_line: a failing writer's error is returned, the rest stays in stdin");
+    {
+        LimitCtx a = {.max = 2};
+        LimitCtx b = {.max = 3};
+        CGS_CustomWriter wa = {.base = {.write = limited_write}, .ctx = &a};
+        CGS_CustomWriter wb = {.base = {.write = limited_write}, .ctx = &b};
+        char rest[16] = "";
+        ASSERT_TRUE(REDIRECT_STDIN("abcdef;\n"));
+        ASSERT_EQ(cgs_append_read_until(&wa, ';').ec, CGS_ENCODING_ERROR);
+        ASSERT_STR_EQ(a.buf, "ab");
+        ASSERT_EQ(a.failures, 1);
+        ASSERT_EQ(cgs_append_read_line(&wb).ec, CGS_ENCODING_ERROR);
+        ASSERT_STR_EQ(b.buf, "cde");
+        ASSERT_EQ(b.failures, 1);
+        ASSERT_EQ(cgs_read_until(rest, EOF).ec, CGS_OK);
+        ASSERT_STR_EQ(rest, "f;\n");
+    }
+
+    TEST("cgs_append_read_until, cgs_append_read_line: FILE* dst that can't be written returns CGS_IO_ERROR, nothing leaves stdin");
+    {
+        FILE *out = open_read_only_file("cgs_test_read_stdin_ro.tmp");
+        ASSERT_NOT_NULL(out);
+        if (out)
+        {
+            char rest[16] = "";
+            ASSERT_TRUE(REDIRECT_STDIN("ab;\n"));
+            ASSERT_EQ(cgs_append_read_until(out, ';').ec, CGS_IO_ERROR);
+            clearerr(out);
+            ASSERT_EQ(cgs_append_read_line(out).ec, CGS_IO_ERROR);
+            ASSERT_EQ(cgs_read_until(rest, EOF).ec, CGS_OK);
+            ASSERT_STR_EQ(rest, "ab;\n");
+            fclose(out);
+        }
+        remove("cgs_test_read_stdin_ro.tmp");
+    }
+
+    TEST("cgs_read_until, cgs_read_line and the append variants: stdin that can't be read returns CGS_IO_ERROR");
+    {
+        char buf[16] = "old";
+        ASSERT_NOT_NULL(freopen(STDIN_FILE, "w", stdin));
+        ASSERT_EQ(cgs_append_read_until(buf, ';').ec, CGS_IO_ERROR);
+        clearerr(stdin);
+        ASSERT_EQ(cgs_append_read_line(buf).ec, CGS_IO_ERROR);
+        ASSERT_STR_EQ(buf, "old");
+        clearerr(stdin);
+        ASSERT_EQ(cgs_read_until(buf, ';').ec, CGS_IO_ERROR);
+        clearerr(stdin);
+        ASSERT_EQ(cgs_read_line(buf).ec, CGS_IO_ERROR);
+        ASSERT_EQ(cgs_len(buf), 0);
+    }
+
     freopen(NULL_DEVICE, "rb", stdin);
     remove(STDIN_FILE);
 }

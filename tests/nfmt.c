@@ -210,4 +210,148 @@ void test_nfmt() {
         cgs_append_tostr(&n, cgs_nfmt(4096, 'o'));
         ASSERT_EQ(n, 5); /* 4096 is 10000 in octal */
     }
+
+    TEST("cgs_nfmt: floating point fixed-point (f/F)");;;
+    {
+        CGS_DStr dstr = cgs_dstr_init(30);
+        // Test precision and rounding
+        cgs_tostr_many(&dstr, cgs_nfmt(3.14159f, 'f', 2), " ", cgs_nfmt(-0.555f, 'f', 1));
+        ASSERT_TRUE(cgs_equal(&dstr, "3.14 -0.6"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_nfmt: scientific notation (e/E)");;;
+    {
+        CGS_DStr dstr = cgs_dstr_init(30);
+        cgs_tostr_many(&dstr, cgs_nfmt(1000.0, 'e', 2));
+        ASSERT_TRUE(cgs_equal(&dstr, "1.00e+03"));
+        
+        cgs_clear(&dstr);
+        cgs_tostr_many(&dstr, cgs_nfmt(0.001, 'E', 1));
+        ASSERT_TRUE(cgs_equal(&dstr, "1.0E-03"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_nfmt: general format (g/G)");;;
+    {
+        CGS_DStr dstr = cgs_dstr_init(30);
+        // 'g' chooses between fixed and scientific based on magnitude
+        cgs_tostr_many(&dstr, cgs_nfmt(123.456, 'g', 4));
+        ASSERT_TRUE(cgs_equal(&dstr, "123.5")); // 4 significant digits
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_nfmt: hex-float (a/A)");;;
+    {
+        CGS_DStr dstr = cgs_dstr_init(30);
+        cgs_tostr(&dstr, cgs_nfmt(1.0, 'a'));
+        // Usually 0x1.0p+0 or similar depending on implementation
+        ASSERT_TRUE(cgs_equal(&dstr, "0x1p+0")); 
+        
+        cgs_clear(&dstr);
+        cgs_tostr(&dstr, cgs_nfmt(15.5, 'A'));
+        ASSERT_TRUE(cgs_equal(&dstr, "0X1.FP+3"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_nfmt: high precision and rounding");;;
+    {
+        CGS_DStr dstr = cgs_dstr_init(50);
+        // Test very small float with high precision
+        double val = 0.0000123456;
+        cgs_tostr_many(&dstr, cgs_nfmt(val, 'f', 8));
+        ASSERT_TRUE(cgs_equal(&dstr, "0.00001235"));
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_nfmt: unsigned integer limits (binary)");;;
+    {
+        CGS_DStr dstr = cgs_dstr_init(128);
+        
+        // uint8_t max (255)
+        unsigned char u8_max = 255;
+        cgs_tostr(&dstr, cgs_nfmt(u8_max, 'b'));
+        ASSERT_TRUE(cgs_equal(&dstr, "11111111"));
+        
+        cgs_clear(&dstr);
+        // uint64_t max (18,446,744,073,709,551,615)
+        unsigned long long u64_max = 0xFFFFFFFFFFFFFFFFULL;
+        cgs_tostr(&dstr, cgs_nfmt(u64_max, 'b'));
+        ASSERT_TRUE(cgs_equal(&dstr, "1111111111111111111111111111111111111111111111111111111111111111"));
+        
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_nfmt: unsigned integer limits (octal)");;;
+    {
+        CGS_DStr dstr = cgs_dstr_init(64);
+        
+        // uint16_t max (65535)
+        unsigned short u16_max = 65535;
+        cgs_tostr(&dstr, cgs_nfmt(u16_max, 'o'));
+        ASSERT_TRUE(cgs_equal(&dstr, "177777"));
+        
+        cgs_clear(&dstr);
+        // uint32_t max (4294967295)
+        unsigned int u32_max = 4294967295U;
+        cgs_tostr(&dstr, cgs_nfmt(u32_max, 'o'));
+        ASSERT_TRUE(cgs_equal(&dstr, "37777777777"));
+        
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_nfmt: signed negative integers (binary/octal)");;;
+    {
+        // Note: Standard C behavior for %o and %x is to treat the bits as unsigned.
+        // These tests assume your library follows that convention.
+        CGS_DStr dstr = cgs_dstr_init(128);
+        
+        // int8_t -1 (Two's complement: 11111111)
+        signed char s8_neg = -1;
+        cgs_tostr(&dstr, cgs_nfmt(s8_neg, 'b'));
+        ASSERT_TRUE(cgs_equal(&dstr, "11111111"));
+        
+        cgs_clear(&dstr);
+        // int16_t -1 in octal (Two's complement: 177777)
+        short s16_neg = -1;
+        cgs_tostr(&dstr, cgs_nfmt(s16_neg, 'o'));
+        ASSERT_TRUE(cgs_equal(&dstr, "177777"));
+        
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_nfmt: signed integer limits (decimal vs others)");;;
+    {
+        CGS_DStr dstr = cgs_dstr_init(128);
+        
+        // 64-bit Signed Minimum: -9,223,372,036,854,775,808
+        long long s64_min = -9223372036854775807LL - 1LL;
+        
+        // Decimal should show the minus sign
+        cgs_tostr(&dstr, cgs_nfmt(s64_min, 'd'));
+        ASSERT_TRUE(cgs_equal(&dstr, "-9223372036854775808"));
+        
+        cgs_clear(&dstr);
+        // Binary for signed min (usually 1 followed by 63 zeros)
+        cgs_tostr(&dstr, cgs_nfmt(s64_min, 'b'));
+        ASSERT_TRUE(cgs_equal(&dstr, "1000000000000000000000000000000000000000000000000000000000000000"));
+        
+        cgs_dstr_deinit(&dstr);
+    }
+
+    TEST("cgs_nfmt: type genericity check");;;
+    {
+        CGS_DStr dstr = cgs_dstr_init(100);
+        
+        unsigned char  v1 = 10;
+        unsigned short v2 = 20;
+        unsigned int   v3 = 30;
+        
+        // Testing that the macro/generic correctly handles different sizes in one call
+        cgs_tostr_many(&dstr, cgs_nfmt(v1, 'b'), " ", cgs_nfmt(v2, 'o'), " ", cgs_nfmt(v3, 'x'));
+        // 10=1010(b), 20=24(o), 30=1e(x)
+        ASSERT_TRUE(cgs_equal(&dstr, "1010 24 1e"));
+        
+        cgs_dstr_deinit(&dstr);
+    }
 }

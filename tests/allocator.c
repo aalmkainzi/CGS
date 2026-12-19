@@ -1,4 +1,5 @@
 #include "test_common.h"
+#include <threads.h>
 
 // ============================================================================
 // cgs_get_default_allocator, cgs_alloc, cgs_dealloc, cgs_realloc,
@@ -6,6 +7,11 @@
 // ============================================================================
 
 typedef struct Big { double d[4]; } Big;
+
+static int get_default_allocator_in_thread(void *out) {
+    *(CGS_Allocator **)out = cgs_get_default_allocator();
+    return 0;
+}
 
 void test_allocator() {
     TEST("cgs_get_default_allocator: is not NULL");
@@ -18,6 +24,17 @@ void test_allocator() {
         CGS_Allocator *a = cgs_get_default_allocator();
         CGS_Allocator *b = cgs_get_default_allocator();
         ASSERT_TRUE(a == b);
+    }
+
+    TEST("cgs_get_default_allocator: each thread has its own default allocator");
+    {
+        CGS_Allocator *here = cgs_get_default_allocator();
+        CGS_Allocator *there = NULL;
+        thrd_t t;
+        ASSERT_TRUE(thrd_create(&t, get_default_allocator_in_thread, &there) == thrd_success);
+        ASSERT_TRUE(thrd_join(t, NULL) == thrd_success);
+        ASSERT_NOT_NULL(there);
+        ASSERT_TRUE(there != here);
     }
 
     TEST("cgs_get_default_allocator: has all three callbacks");
@@ -175,10 +192,6 @@ void test_allocator() {
         ASSERT_TRUE(ta.live_bytes == 0);
     }
 
-    /* cgs_realloc_bytes is documented as (allocator, p, old_n, new_n), but the
-     * current cgs.h macro does not accept that call (compile error: too few
-     * arguments). Build with -DCGS_TEST_REALLOC_BYTES to enable these tests. */
-#ifdef CGS_TEST_REALLOC_BYTES
     TEST("cgs_realloc_bytes: passes old_n, new_n and alignof(max_align_t)");
     {
         TestAllocator ta = make_test_allocator(-1);
@@ -205,13 +218,12 @@ void test_allocator() {
         ASSERT_TRUE(strcmp(r.ptr, "xyz") == 0);
         cgs_dealloc_bytes(a, r.ptr, 4096);
     }
-#endif
 
     TEST("custom allocator: a DStr uses it for all of its memory");
     {
         TestAllocator ta = make_test_allocator(-1);
         CGS_DStr s = cgs_dstr_init(0, &ta.base);
-        ASSERT_EQ(ta.allocs + ta.reallocs, 0);
+        ASSERT_EQ(ta.live_blocks, 1);
         cgs_append(&s, "hello");
         for (int i = 0; i < 100; i++) cgs_append(&s, " world");
         ASSERT_TRUE(ta.allocs + ta.reallocs >= 1);
@@ -228,7 +240,7 @@ void test_allocator() {
         TestAllocator ta = make_test_allocator(-1);
         CGS_DStr s = cgs_dstr_init(64, &ta.base);
         ASSERT_NOT_NULL(s.chars);
-        ASSERT_TRUE(cgs_cap(&s) >= 64);
+        ASSERT_EQ(cgs_cap(&s), 64);
         ASSERT_EQ(ta.live_blocks, 1);
         cgs_dstr_deinit(&s);
         ASSERT_EQ(ta.live_blocks, 0);
@@ -274,7 +286,8 @@ void test_allocator() {
         ASSERT_EQ(ta.live_blocks, 1);
         ASSERT_TRUE(cgs_equal(arr.strs[2], "c"));
         /* the array is released through the allocator it came from */
-        ta.base.dealloc(&ta.base, arr.strs, ta.live_bytes);
+        cgs_dealloc(&ta.base, arr.strs, CGS_StrView, arr.cap);
         ASSERT_EQ(ta.live_blocks, 0);
+        ASSERT_EQ(ta.live_bytes, 0);
     }
 }

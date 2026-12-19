@@ -504,13 +504,6 @@ void test_fmt() {
         ASSERT_TRUE(cgs_equal(buf, "1+2"));
     }
 
-    TEST("cgs_sprintf: errors are the same as cgs_fmt");
-    {
-        char buf[32];
-        CGS_Error err = cgs_sprintf(buf, "%[3]", 1);
-        ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
-    }
-
     TEST("cgs_sprintfln: clears dst and adds a newline");
     {
         CGS_DStr s = cgs_dstr_init_from("old");
@@ -643,17 +636,6 @@ void test_fmt() {
         fclose(f);
     }
 
-    TEST("cgs_fprintf: format errors are returned");
-    {
-        FILE *f = tmpfile();
-        char out[64];
-        CGS_Error err = cgs_fprintf(f, "ok%[1]", 1);
-        ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
-        read_back(f, out, sizeof out);
-        ASSERT_TRUE(strcmp(out, "ok") == 0);
-        fclose(f);
-    }
-
     TEST("cgs_fprintfln: writes output and a newline");
     {
         FILE *f = tmpfile();
@@ -667,24 +649,186 @@ void test_fmt() {
         fclose(f);
     }
 
-    /* ── cgs_printf / cgs_printfln (stdout) ────────────────────────────── */
+    /* ── more argument types and allocation failures ───────────────────── */
 
-    TEST("cgs_printf: writes to stdout and returns CGS_OK");
+    TEST("cgs_fmt: %[] substituted with float arg");
     {
-        CGS_Error err = cgs_printf("[cgs_printf %[]]", 1);
-        ASSERT_EQ(err.ec, CGS_OK);
-        fflush(stdout);
+        CGS_DStr dst = cgs_dstr_init();
+        CGS_Error err = cgs_fmt(&dst, "pi is %[]", 3.14f);
+        ASSERT_TRUE(err.ec == CGS_OK);
+        ASSERT_TRUE(cgs_equal(dst, cgs_strv("pi is 3.14")));
+        cgs_dstr_deinit(&dst);
     }
 
-    TEST("cgs_printf: format errors are returned");
+    TEST("cgs_fmt: DStr that cannot grow returns CGS_ALLOC_ERROR");
     {
-        CGS_Error err = cgs_printf("%[4]", 1);
-        ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
+        TestAllocator ta = make_test_allocator(-1);
+        CGS_DStr s = cgs_dstr_init(0, &ta.base);
+        ta.fail_after = 0;
+        CGS_Error err = cgs_fmt(&s, "plain text");
+        ASSERT_EQ(err.ec, CGS_ALLOC_ERROR);
+        cgs_dstr_deinit(&s);
     }
 
-    TEST("cgs_printfln: writes to stdout with a newline and returns CGS_OK");
+    TEST("cgs_appendf: DStr that cannot grow returns CGS_ALLOC_ERROR");
     {
-        CGS_Error err = cgs_printfln("[cgs_printfln %[]]", "test");
+        TestAllocator ta = make_test_allocator(-1);
+        CGS_DStr s = cgs_dstr_init(0, &ta.base);
+        ta.fail_after = 0;
+        CGS_Error err = cgs_appendf(&s, "plain text");
+        ASSERT_EQ(err.ec, CGS_ALLOC_ERROR);
+        cgs_dstr_deinit(&s);
+    }
+
+    TEST_EMPTY_WRITE("cgs_fmt", cgs_fmt(&d, ""));
+    TEST_EMPTY_WRITE_TO_FAILED("cgs_fmt", cgs_fmt(&d, ""));
+    TEST_EMPTY_WRITE("cgs_fmt (arg)", cgs_fmt(&d, "%[]", ""));
+    TEST_EMPTY_WRITE_TO_FAILED("cgs_fmt (arg)", cgs_fmt(&d, "%[]", ""));
+    TEST_EMPTY_WRITE("cgs_sprintf", cgs_sprintf(&d, ""));
+    TEST_EMPTY_WRITE_TO_FAILED("cgs_sprintf", cgs_sprintf(&d, ""));
+    TEST_EMPTY_WRITE("cgs_appendf", cgs_appendf(&d, ""));
+    TEST_EMPTY_WRITE_TO_FAILED("cgs_appendf", cgs_appendf(&d, ""));
+    TEST_EMPTY_WRITE("cgs_appendf (arg)", cgs_appendf(&d, "%[]", ""));
+    TEST_EMPTY_WRITE_TO_FAILED("cgs_appendf (arg)", cgs_appendf(&d, "%[]", ""));
+
+    FOR_EACH_GROWABLE("cgs_fmt, cgs_sprintf, cgs_sprintfln: every mutstr_t type, clear dst", "old",
+        ASSERT_EQ(cgs_fmt(dst, "%[]+%[]", 1, "b").ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(dst, "1+b"));
+        ASSERT_EQ(cgs_sprintf(dst, "%[]-%[]", 2, "c").ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(dst, "2-c"));
+        ASSERT_EQ(cgs_sprintfln(dst, "%[]", 3).ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(dst, "3\n")));
+
+    FOR_EACH_GROWABLE("cgs_appendf, cgs_appendfln: every mutstr_t type, keep dst", "old",
+        ASSERT_EQ(cgs_appendf(dst, "%[]+%[]", 1, "b").ec, CGS_OK);
+        ASSERT_EQ(cgs_appendfln(dst, "%[]", 3).ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(dst, "old1+b3\n")));
+
+    FOR_EACH_WRITER("cgs_appendf: every writer_t type", "1+b%",
+        err = cgs_appendf(w, "%[]+%[]%%", 1, "b"));
+
+    FOR_EACH_WRITER("cgs_appendfln: every writer_t type", "1+b\n\n",
+        err = cgs_appendfln(w, "%[]+%[]", 1, "b");
         ASSERT_EQ(err.ec, CGS_OK);
+        err = cgs_appendfln(w, ""));
+
+    FOR_EACH_ZSTR("cgs_fmt family: every zstr_t type as fmt", "%[]!",
+        char b[32] = "old";
+        char out[32];
+        FILE *f = tmpfile();
+        ASSERT_EQ(cgs_fmt(b, s, 1).ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(b, "1!"));
+        ASSERT_EQ(cgs_sprintf(b, s, 2).ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(b, "2!"));
+        ASSERT_EQ(cgs_sprintfln(b, s, 3).ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(b, "3!\n"));
+        ASSERT_EQ(cgs_appendf(b, s, 4).ec, CGS_OK);
+        ASSERT_EQ(cgs_appendfln(b, s, 5).ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(b, "3!\n4!5!\n"));
+        ASSERT_EQ(cgs_fprintf(f, s, 6).ec, CGS_OK);
+        ASSERT_EQ(cgs_fprintfln(f, s, 7).ec, CGS_OK);
+        read_back(f, out, sizeof out);
+        ASSERT_TRUE(strcmp(out, "6!7!\n") == 0);
+        fclose(f));
+
+    FOR_EACH_ANYSTR("cgs_fmt: every anystr_t type as an argument", "hello",
+        char b[32] = "";
+        ASSERT_EQ(cgs_fmt(b, "[%[]|%[0]]", s).ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(b, "[hello|hello]")));
+
+    TEST("cgs_printf, cgs_printfln: what reaches stdout");
+    {
+        char out[64];
+        int saved = capture_stdout_begin();
+        CGS_Error e1 = cgs_printf("%[]+%[]", 1, "b");
+        CGS_Error e2 = cgs_printfln("=%[]", 2);
+        CGS_Error e3 = cgs_printfln("");
+        capture_stdout_end(saved, out, sizeof out);
+        ASSERT_EQ(e1.ec, CGS_OK);
+        ASSERT_EQ(e2.ec, CGS_OK);
+        ASSERT_EQ(e3.ec, CGS_OK);
+        ASSERT_TRUE(strcmp(out, "1+b=2\n\n") == 0);
+    }
+
+    TEST("cgs_printf, cgs_fprintf: text before an error was written");
+    {
+        char out[64];
+        FILE *f = tmpfile();
+        int saved = capture_stdout_begin();
+        CGS_Error e1 = cgs_printf("a%[]b%[]c", 1);
+        capture_stdout_end(saved, out, sizeof out);
+        ASSERT_EQ(e1.ec, CGS_NOT_ENOUGH_ARGS);
+        ASSERT_TRUE(strcmp(out, "a1b") == 0);
+        ASSERT_EQ(cgs_fprintf(f, "a%[]b%[]c", 1).ec, CGS_NOT_ENOUGH_ARGS);
+        read_back(f, out, sizeof out);
+        ASSERT_TRUE(strcmp(out, "a1b") == 0);
+        fclose(f);
+    }
+
+    TEST("cgs_fmt family: each function returns each format error");
+    {
+        char b[64] = "";
+        char out[256];
+        FILE *f = tmpfile();
+        int saved = capture_stdout_begin();
+#define CHECK_FORMAT_ERRORS(fn, ...) \
+        ASSERT_EQ(fn(__VA_ARGS__ __VA_OPT__(,) "%[", 1).ec, CGS_BAD_FORMAT); \
+        ASSERT_EQ(fn(__VA_ARGS__ __VA_OPT__(,) "%[3]", 1).ec, CGS_INDEX_OUT_OF_BOUNDS); \
+        ASSERT_EQ(fn(__VA_ARGS__ __VA_OPT__(,) "%[]%[]", 1).ec, CGS_NOT_ENOUGH_ARGS); \
+        ASSERT_EQ(fn(__VA_ARGS__ __VA_OPT__(,) "%[]", 1, 2).ec, CGS_TOO_MANY_ARGS)
+        CHECK_FORMAT_ERRORS(cgs_fmt, b);
+        CHECK_FORMAT_ERRORS(cgs_sprintf, b);
+        CHECK_FORMAT_ERRORS(cgs_sprintfln, b);
+        CHECK_FORMAT_ERRORS(cgs_appendf, b);
+        CHECK_FORMAT_ERRORS(cgs_appendfln, b);
+        CHECK_FORMAT_ERRORS(cgs_fprintf, f);
+        CHECK_FORMAT_ERRORS(cgs_fprintfln, f);
+        CHECK_FORMAT_ERRORS(cgs_printf);
+        CHECK_FORMAT_ERRORS(cgs_printfln);
+#undef CHECK_FORMAT_ERRORS
+        capture_stdout_end(saved, out, sizeof out);
+        fclose(f);
+    }
+
+    TEST("cgs_fprintf, cgs_fprintfln, cgs_appendf: writing to a read-only stream returns CGS_IO_ERROR");
+    {
+        FILE *f = open_read_only_file("cgs_test_fmt_ro.tmp");
+        ASSERT_NOT_NULL(f);
+        if (f)
+        {
+            setvbuf(f, NULL, _IONBF, 0);
+            ASSERT_EQ(cgs_fprintf(f, "a%[]", 1).ec, CGS_IO_ERROR);
+            clearerr(f);
+            ASSERT_EQ(cgs_fprintfln(f, "a%[]", 1).ec, CGS_IO_ERROR);
+            clearerr(f);
+            ASSERT_EQ(cgs_appendf(f, "a%[]", 1).ec, CGS_IO_ERROR);
+            fclose(f);
+        }
+        remove("cgs_test_fmt_ro.tmp");
+    }
+
+    TEST("cgs_fmt family: too small fills dst to its capacity");
+    {
+        GUARDED_STRBUF(sb, mem, 6, "ab");
+        ASSERT_EQ(cgs_appendf(&sb, "%[]", "0123456789").ec, CGS_DST_TOO_SMALL);
+        ASSERT_STR_EQ(&sb, "ab012");
+        ASSERT_TRUE(guard_ok(mem, 6));
+        ASSERT_EQ(cgs_appendfln(&sb, "").ec, CGS_DST_TOO_SMALL);
+        ASSERT_STR_EQ(&sb, "ab012");
+        ASSERT_EQ(cgs_sprintf(&sb, "x%[]", "0123456789").ec, CGS_DST_TOO_SMALL);
+        ASSERT_STR_EQ(&sb, "x0123");
+        ASSERT_TRUE(guard_ok(mem, 6));
+    }
+
+    TEST("cgs_fmt, cgs_sprintfln: char pointers have a capacity of their length + 1");
+    {
+        char          buf[16]  = "hello";
+        unsigned char ubuf[16] = "hello";
+        char          *p  = buf;
+        unsigned char *up = ubuf;
+        ASSERT_EQ(cgs_fmt(p, "%[]", 1234567).ec, CGS_DST_TOO_SMALL);
+        ASSERT_EQ(cgs_sprintfln(up, "%[]", 1234).ec, CGS_OK);
+        ASSERT_STR_EQ(buf, "12345");
+        ASSERT_STR_EQ(ubuf, "1234\n");
     }
 }

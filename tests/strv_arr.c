@@ -159,4 +159,11 @@ void test_strv_arr() {
         ASSERT_TRUE(cgs_equal(a.strs[0], b.strs[0]));
         ASSERT_TRUE(cgs_equal(a.strs[1], b.strs[1]));
     }
+
+    FOR_EACH_ANYSTR("cgs_strv_arr: every anystr_t type", "hello",
+        CGS_StrViewArray arr = cgs_strv_arr(s, "x", s);
+        ASSERT_EQ(arr.len, 3);
+        ASSERT_TRUE(cgs_equal(arr.strs[0], "hello"));
+        ASSERT_TRUE(cgs_equal(arr.strs[2], "hello"));
+        ASSERT_TRUE(arr.strs[0].chars == cgs_strv(s).chars));
 }

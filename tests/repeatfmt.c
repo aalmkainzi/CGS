@@ -205,4 +205,9 @@ void test_repeatfmt(void)
         cgs_append_tostr_many(&sb, "laughs: ", cgs_repeatfmt(s, 3));
         ASSERT_STR_EQ(cgs_chars(&sb), "laughs: hahaha");
     }
+
+    FOR_EACH_ANYSTR("cgs_repeatfmt: every anystr_t type", "ab",
+        char buf[16] = "";
+        cgs_tostr(buf, cgs_repeatfmt(s, 3));
+        ASSERT_TRUE(cgs_equal(buf, "ababab")));
 }

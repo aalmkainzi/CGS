@@ -196,4 +196,59 @@ void test_arrfmt() {
     {
         ASSERT_TRUE(cgs_has_tostr(CGS_ArrayFmt));
     }
+
+    /* ── alignfmt inside arrfmt ───────────────────────────────── */
+
+    TEST("cgs_arrfmt: array of aligned ints via alignfmt");
+    {
+        char buf[64];
+        /* each int aligned right in width 4 with '0':
+         * 1 → "0001", 20 → "0020", 300 → "0300"
+         * arrfmt default: "{0001, 0020, 0300}" */
+        /* arrfmt takes T* and size_t, elements must have tostr.
+         * CGS_AlignFmt has tostr, so make an array of them. */
+        int n1 = 1, n2 = 20, n3 = 300;
+        CGS_AlignFmt elems[3] = {
+            cgs_alignfmt(n1, RIGHT, 4, '0'),
+            cgs_alignfmt(n2, RIGHT, 4, '0'),
+            cgs_alignfmt(n3, RIGHT, 4, '0'),
+        };
+        CGS_ArrayFmt af = cgs_arrfmt(elems, 3);
+        cgs_fmt(buf, "%[]", af);
+        ASSERT_TRUE(cgs_equal (buf, "{0001, 0020, 0300}"));
+    }
+
+    TEST("cgs_arrfmt: array of center-aligned strings");
+    {
+        char buf[64];
+        char *a = "a", *bb = "bb", *ccc = "ccc";
+        CGS_AlignFmt elems[3] = {
+            cgs_alignfmt(a,   CENTER, 5, '-'),
+            cgs_alignfmt(bb,  CENTER, 5, '-'),
+            cgs_alignfmt(ccc, CENTER, 5, '-'),
+        };
+        /* "a"   width=5 → 2 left 2 right → "--a--"
+         * "bb"  width=5 → 1 left 2 right → "-bb--" (odd extra right)
+         * "ccc" width=5 → 1 left 1 right → "-ccc-" */
+        CGS_ArrayFmt af = cgs_arrfmt(elems, 3, "[", "]", ", ", "");
+        cgs_fmt(buf, "%[]", af);
+        ASSERT_TRUE(cgs_equal (buf, "[--a--, -bb--, -ccc-]"));
+    }
+
+    TEST("cgs_arrfmt: no elements");
+    {
+        char buf[16] = "";
+        int arr[] = {1, 2};
+        cgs_tostr(buf, cgs_arrfmt(arr, 0));
+        ASSERT_STR_EQ(buf, "{}");
+        cgs_tostr(buf, cgs_arrfmt(arr, 0, "<", ">", "-"));
+        ASSERT_STR_EQ(buf, "<>");
+    }
+
+    FOR_EACH_ANYSTR("cgs_arrfmt: every anystr_t type as open, close and separators", "|",
+        char buf[16] = "";
+        int arr[2] = {1};
+        arr[1] = 2;
+        cgs_tostr(buf, cgs_arrfmt(arr, 2, s, s, s, s));
+        ASSERT_TRUE(cgs_equal(buf, "|1|2||")));
 }

@@ -16,18 +16,6 @@ void test_find() {
         ASSERT_EQ(r.val, 6);
     }
     
-    TEST("cgs_find: match at start and end");;;
-    {
-        char hay[] = "bracket";
-        auto start = cgs_find(hay, "b");
-        auto end = cgs_find(hay, "t");
-        
-        ASSERT_TRUE(start.err.ec == CGS_OK);
-        ASSERT_EQ(start.val, 0);
-        ASSERT_TRUE(end.err.ec == CGS_OK);
-        ASSERT_EQ(end.val, 6);
-    }
-    
     TEST("cgs_find: needle at very start");;;
     {
         char hay[] = "abcdefghij";
@@ -127,299 +115,78 @@ void test_find() {
         auto r = cgs_find(hay, "world");
         ASSERT_TRUE(r.err.ec == CGS_NOT_FOUND);
     }
-    
-    /* --- cgs_trim_view --- */
-    
-    TEST("cgs_trim_view: no whitespace");;;
+
+    TEST("cgs_find: null checks");;;
     {
-        char s[] = "hello";
-        CGS_StrView v = cgs_trim_view(s);
-        ASSERT_TRUE(v.len == 5 && v.chars == &s[0]);
-    }
-    
-    TEST("cgs_trim_view: leading spaces");;;
-    {
-        char s[] = "   hello";
-        CGS_StrView v = cgs_trim_view(s);
-        ASSERT_TRUE(v.len == 5 && v.chars == &s[3]);
-    }
-    
-    TEST("cgs_trim_view: trailing spaces");;;
-    {
-        char s[] = "hello   ";
-        CGS_StrView v = cgs_trim_view(s);
-        ASSERT_TRUE(v.len == 5 && v.chars == &s[0]);
-    }
-    
-    TEST("cgs_trim_view: leading and trailing spaces");;;
-    {
-        char s[] = "  hello  ";
-        CGS_StrView v = cgs_trim_view(s);
-        ASSERT_TRUE(v.len == 5 && v.chars == &s[2]);
-    }
-    
-    TEST("cgs_trim_view: interior whitespace is preserved");;;
-    {
-        char s[] = "  hello world  ";
-        CGS_StrView v = cgs_trim_view(s);
-        ASSERT_TRUE(v.len == 11 && v.chars == &s[2]);
-    }
-    
-    TEST("cgs_trim_view: only spaces");;;
-    {
-        char s[] = "     ";
-        CGS_StrView v = cgs_trim_view(s);
-        ASSERT_TRUE(v.len == 0);
-    }
-    
-    TEST("cgs_trim_view: empty string");;;
-    {
-        char s[] = "";
-        CGS_StrView v = cgs_trim_view(s);
-        ASSERT_TRUE(v.len == 0);
-    }
-    
-    TEST("cgs_trim_view: empty string");;;
-    {
-        char s[] = " \t\n";
-        CGS_StrView v = cgs_trim_view(s);
-        ASSERT_TRUE(v.len == 0);
-    }
-    
-    TEST("cgs_trim_view: single non-whitespace character");;;
-    {
-        char s[] = "x";
-        CGS_StrView v = cgs_trim_view(s);
-        ASSERT_TRUE(v.len == 1 && v.chars == &s[0]);
-    }
-    
-    TEST("cgs_trim_view: single space");;;
-    {
-        char s[] = " ";
-        CGS_StrView v = cgs_trim_view(s);
-        ASSERT_TRUE(v.len == 0 && v.chars == s + 1);
-    }
-    
-    TEST("cgs_trim_view: leading tab");;;
-    {
-        char s[] = "\thello";
-        CGS_StrView v = cgs_trim_view(s);
-        ASSERT_TRUE(v.len == 5 && v.chars == &s[1]);
-    }
-    
-    TEST("cgs_trim_view: trailing newline");;;
-    {
-        char s[] = "hello\n";
-        CGS_StrView v = cgs_trim_view(s);
-        ASSERT_TRUE(v.len == 5 && v.chars == &s[0]);
-    }
-    
-    TEST("cgs_trim_view: mixed whitespace characters on both sides");;;
-    {
-        char s[] = " \t\n hello \r\n";
-        CGS_StrView v = cgs_trim_view(s);
-        ASSERT_TRUE(v.len == 5 && v.chars == &s[4]);
-    }
-    
-    TEST("cgs_trim_view: accepts CGS_StrView");;;
-    {
-        CGS_StrView src = cgs_strv("  hi  ");
-        CGS_StrView v = cgs_trim_view(src);
-        ASSERT_TRUE(v.len == 2);
-    }
-    
-    TEST("cgs_trim_view: accepts CGS_DStr");;;
-    {
-        CGS_DStr d = cgs_dstr_init_from("  hi  ");
-        CGS_StrView v = cgs_trim_view(d);
-        ASSERT_TRUE(v.len == 2);
-        cgs_dstr_deinit(&d);
-    }
-    
-    TEST("cgs_trim_view: result points into original buffer, not a copy");;;
-    {
-        char s[] = "  abc  ";
-        CGS_StrView v = cgs_trim_view(s);
-        ASSERT_TRUE(v.chars == &s[2]);
-    }
-    
-    TEST("cgs_trim_view: only spaces");;;
-    {
-        char s[] = "   ";
-        CGS_StrView v = cgs_trim_view(s);
-        ASSERT_TRUE(v.len == 0 && v.chars == s + 3);
-    }
-    
-    /* --- cgs_trim --- */
-    
-    TEST("cgs_trim: no whitespace");;;
-    {
-        char s[64] = "hello";
-        char *p = s;
-        CGS_Error e = cgs_trim(s);
-        ASSERT_TRUE(e.ec == CGS_OK);
-        ASSERT_TRUE(strcmp(s, "hello") == 0 && cgs_chars(s) == p);
-    }
-    
-    TEST("cgs_trim: leading spaces");;;
-    {
-        char s[64] = "   hello";
-        char *p = s;
-        CGS_Error e = cgs_trim(s);
-        ASSERT_TRUE(e.ec == CGS_OK);
-        ASSERT_TRUE(strcmp(s, "hello") == 0);
-        ASSERT_TRUE(cgs_chars(s) == p);
-    }
-    
-    TEST("cgs_trim: trailing spaces");;;
-    {
-        char s[64] = "hello   ";
-        char *p = s;
-        CGS_Error e = cgs_trim(s);
-        ASSERT_TRUE(e.ec == CGS_OK);
-        ASSERT_TRUE(strcmp(s, "hello") == 0 && cgs_chars(s) == p);
-    }
-    
-    TEST("cgs_trim: leading and trailing spaces");;;
-    {
-        char s[64] = "  hello  ";
-        char *p = s;
-        CGS_Error e = cgs_trim(s);
-        ASSERT_TRUE(e.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(s, "hello"));
-        ASSERT_TRUE( cgs_chars(s) == p);
-    }
-    
-    TEST("cgs_trim: all whitespace");;;
-    {
-        // A string of 4 spaces. Length is 4.
-        // Buffer is exactly large enough for 4 chars + null (5 bytes).
-        char s[5] = "    "; 
+        CGS_DStr dstr = cgs_dstr_init();
+        ASSERT_TRUE(dstr.chars != NULL);
+        auto r = cgs_find(dstr, "");
+        ASSERT_TRUE(r.err.ec == CGS_OK);
+        ASSERT_EQ(r.val, 0);
+        ASSERT_TRUE(cgs_find(dstr, "something").err.ec == CGS_NOT_FOUND);
+        ASSERT_TRUE(cgs_equal(dstr, ""));
+        ASSERT_TRUE(cgs_starts_with(dstr, ""));
+        ASSERT_TRUE(cgs_ends_with(dstr, ""));
         
-        // Logic execution:
-        // 1. begin will become 4 (it hits the end of the string).
-        // 2. end will stay 4 (the loop 'end > begin' will never execute).
-        // 3. len = 4 - 4 = 0.
-        // 4. memmove(s, s + 4, 4);  <-- BUG HERE
+        ASSERT_FALSE(cgs_starts_with(dstr, "something"));
         
-        // This memmove will try to read 4 bytes starting from index 4.
-        // Index 4 is '\0', but indices 5, 6, and 7 are OUTSIDE the array 's[5]'.
-        
-        CGS_Error e = cgs_trim(s);
-        
-        ASSERT_TRUE(e.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(s, ""));
-        ASSERT_TRUE(cgs_len(s) == 0);
+        CGS_StrBuf sb = {0};
+        CGS_Error err = cgs_copy(&sb, "hello");
+        ASSERT_TRUE(err.ec == CGS_DST_TOO_SMALL);
+        cgs_dstr_deinit(&dstr);
     }
-    
-    TEST("cgs_trim: interior whitespace is preserved");;;
+
+    FOR_EACH_ANYSTR("cgs_find: every anystr_t type as hay", "a-b-c",
+        CGS_Result(unsigned) str = cgs_find(s, "b-");
+        CGS_Result(unsigned) chr = cgs_find(s, '-');
+        CGS_Result(unsigned) none = cgs_find(s, "x");
+        ASSERT_TRUE(str.err.ec == CGS_OK && str.val == 2);
+        ASSERT_TRUE(chr.err.ec == CGS_OK && chr.val == 1);
+        ASSERT_EQ(none.err.ec, CGS_NOT_FOUND));
+
+    FOR_EACH_ANYSTR("cgs_find: every anystr_t type as needle", "lo",
+        CGS_Result(unsigned) r = cgs_find("hello", s);
+        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 3));
+
+    TEST("cgs_find: char needle, first of several occurrences");
     {
-        char s[64] = "  hello world  ";
-        char *p = s;
-        CGS_Error e = cgs_trim(s);
-        ASSERT_TRUE(e.ec == CGS_OK);
-        ASSERT_TRUE(strcmp(s, "hello world") == 0 && cgs_chars(s) == p);
+        CGS_Result(unsigned) r = cgs_find("a,b,c", ',');
+        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 1);
     }
-    
-    TEST("cgs_trim: only spaces");;;
+
+    TEST("cgs_find: char needle at the start and at the end");
     {
-        char s[64] = "     ";
-        char *p = s;
-        CGS_Error e = cgs_trim(s);
-        ASSERT_TRUE(e.ec == CGS_OK);
-        ASSERT_TRUE(strcmp(s, "") == 0 && cgs_chars(s) == p);
+        CGS_Result(unsigned) start = cgs_find("hello", 'h');
+        CGS_Result(unsigned) end   = cgs_find("hello", 'o');
+        ASSERT_TRUE(start.err.ec == CGS_OK && start.val == 0);
+        ASSERT_TRUE(end.err.ec == CGS_OK && end.val == 4);
     }
-    
-    TEST("cgs_trim: empty string");;;
+
+    TEST("cgs_find: char needle not found");
     {
-        char s[64] = "";
-        char *p = s;
-        CGS_Error e = cgs_trim(s);
-        ASSERT_TRUE(e.ec == CGS_OK);
-        ASSERT_TRUE(strcmp(s, "") == 0 && cgs_chars(s) == p);
+        ASSERT_EQ(cgs_find("hello", 'x').err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(cgs_find("hello", 'H').err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(cgs_find("", 'x').err.ec, CGS_NOT_FOUND);
     }
-    
-    TEST("cgs_trim: single non-whitespace character");;;
+
+    TEST("cgs_find: char needle from a variable, and a high byte");
     {
-        char s[64] = "x";
-        char *p = s;
-        CGS_Error e = cgs_trim(s);
-        ASSERT_TRUE(e.ec == CGS_OK);
-        ASSERT_TRUE(strcmp(s, "x") == 0 && cgs_chars(s) == p);
+        char c = '\xff';
+        CGS_Result(unsigned) r = cgs_find("ab\xff", c);
+        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 2);
     }
-    
-    TEST("cgs_trim: single space");;;
+
+    TEST("cgs_find: needle past the end of a view is not found");
     {
-        char s[64] = " ";
-        char *p = s;
-        CGS_Error e = cgs_trim(s);
-        ASSERT_TRUE(e.ec == CGS_OK);
-        ASSERT_TRUE(strcmp(s, "") == 0 && cgs_chars(s) == p);
+        CGS_StrView v = cgs_strv("hello world", 0, 7);
+        ASSERT_EQ(cgs_find(v, "world").err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(cgs_find(v, 'd').err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(cgs_find(v, 'w').err.ec, CGS_OK);
     }
-    
-    TEST("cgs_trim: leading tab");;;
+
+    TEST("cgs_find: index is relative to the start of a view");
     {
-        char s[64] = "\thello";
-        char *p = s;
-        CGS_Error e = cgs_trim(s);
-        ASSERT_TRUE(e.ec == CGS_OK);
-        ASSERT_TRUE(strcmp(s, "hello") == 0 && cgs_chars(s) == p);
-    }
-    
-    TEST("cgs_trim: trailing newline");;;
-    {
-        char s[64] = "hello\n";
-        char *p = s;
-        CGS_Error e = cgs_trim(s);
-        ASSERT_TRUE(e.ec == CGS_OK);
-        ASSERT_TRUE(strcmp(s, "hello") == 0 && cgs_chars(s) == p);
-    }
-    
-    TEST("cgs_trim: mixed whitespace on both sides");;;
-    {
-        char s[64] = " \t\n hello \r\n";
-        char *p = s;
-        CGS_Error e = cgs_trim(s);
-        ASSERT_TRUE(e.ec == CGS_OK);
-        ASSERT_TRUE(strcmp(s, "hello") == 0 && cgs_chars(s) == p);
-    }
-    
-    TEST("cgs_trim: CGS_DStr*");;;
-    {
-        CGS_DStr d = cgs_dstr_init_from("  hello  ");
-        char *p = cgs_chars(d);
-        CGS_Error e = cgs_trim(&d);
-        ASSERT_TRUE(e.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(d, "hello") && cgs_chars(d) == p);
-        cgs_dstr_deinit(&d);
-    }
-    
-    TEST("cgs_trim: CGS_StrBuf*");;;
-    {
-        char buf[64] = "  hello  ";
-        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(buf, sizeof(buf));
-        char *p = cgs_chars(sb);
-        CGS_Error e = cgs_trim(&sb);
-        ASSERT_TRUE(e.ec == CGS_OK);
-        ASSERT_TRUE(cgs_equal(sb, "hello") && cgs_chars(sb) == p);
-    }
-    
-    TEST("cgs_trim: CGS_MutStrRef");;;
-    {
-        char buf[64] = "  hello  ";
-        CGS_MutStrRef ref = cgs_mutstr_ref(buf);
-        char *p = buf;
-        CGS_Error e = cgs_trim(ref);
-        ASSERT_TRUE(e.ec == CGS_OK);
-        ASSERT_TRUE(strcmp(buf, "hello") == 0 && buf == p);
-    }
-    
-    TEST("cgs_trim: length decreases correctly after trim");;;
-    {
-        char s[64] = "  hi  ";
-        char *p = s;
-        CGS_Error e = cgs_trim(s);
-        ASSERT_TRUE(e.ec == CGS_OK);
-        ASSERT_TRUE(cgs_len(s) == 2 && cgs_chars(s) == p);
+        CGS_Result(unsigned) r = cgs_find(cgs_strv("hello world", 6), "r");
+        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 2);
     }
 }

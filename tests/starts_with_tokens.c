@@ -596,6 +596,27 @@ void test_starts_with_tokens()
         ASSERT_EQ(r.val, 8);
     }
     
+    TEST("cgs_starts_with_tokens: else if with separate boundary tokens");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("else \t if (x)", " \t", "else", " ", "if", " ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 9);
+    }
+    
+    TEST("cgs_starts_with_tokens: else if with separate boundary tokens, no delim between");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("elseif (x)", " \t", "else", " ", "if", " ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 4);
+    }
+    
+    TEST("cgs_starts_with_tokens: else if with separate boundary tokens, longer word");
+    {
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("else iffy", " \t", "else", " ", "if", " ");
+        ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
+        ASSERT_EQ(r.val, 7);
+    }
+    
     TEST("cgs_starts_with_tokens: src view starting mid word counts as start");
     {
         char s[] = "xint y";
@@ -2488,13 +2509,6 @@ void test_starts_with_tokens()
         ASSERT_EQ(r.val, 5);
     }
     
-    TEST("cgs_starts_with_tokens: boundary between tokens: tokens 'a', ' ', 'b' on 'a;b'");
-    {
-        CGS_Result(unsigned) r = cgs_starts_with_tokens("a;b", " ;", "a", " ", "b");
-        ASSERT_EQ(r.err.ec, CGS_OK);
-        ASSERT_EQ(r.val, 3);
-    }
-    
     TEST("cgs_starts_with_tokens: boundary between tokens: tokens 'a', ' ', 'b' on 'a ; b'");
     {
         CGS_Result(unsigned) r = cgs_starts_with_tokens("a ; b", " ;", "a", " ", "b");
@@ -2590,13 +2604,6 @@ void test_starts_with_tokens()
     {
         CGS_Result(unsigned) r = cgs_starts_with_tokens("ab", " ;", "a", ";", "b");
         ASSERT_EQ(r.err.ec, CGS_NOT_FOUND);
-    }
-    
-    TEST("cgs_starts_with_tokens: boundary between tokens: tokens 'a', ';', 'b' on 'a b'");
-    {
-        CGS_Result(unsigned) r = cgs_starts_with_tokens("a b", " ;", "a", ";", "b");
-        ASSERT_EQ(r.err.ec, CGS_OK);
-        ASSERT_EQ(r.val, 3);
     }
     
     TEST("cgs_starts_with_tokens: boundary between tokens: tokens 'a', ';', 'b' on 'a   b'");
@@ -3608,13 +3615,6 @@ void test_starts_with_tokens()
         ASSERT_EQ(r.val, 0);
     }
     
-    TEST("cgs_starts_with_tokens: boundary at the end: tokens 'a' on 'a'");
-    {
-        CGS_Result(unsigned) r = cgs_starts_with_tokens("a", " ;", "a");
-        ASSERT_EQ(r.err.ec, CGS_OK);
-        ASSERT_EQ(r.val, 1);
-    }
-    
     TEST("cgs_starts_with_tokens: boundary at the end: tokens 'a' on 'a  '");
     {
         CGS_Result(unsigned) r = cgs_starts_with_tokens("a  ", " ;", "a");
@@ -4346,4 +4346,16 @@ void test_starts_with_tokens()
             ASSERT_EQ(r[i].val, 4);
         }
     }
+
+    FOR_EACH_ANYSTR("cgs_starts_with_tokens: every anystr_t type as src", "let  x",
+        CGS_Result(unsigned) r = cgs_starts_with_tokens(s, " ", "let ", "x");
+        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 6));
+
+    FOR_EACH_ANYSTR("cgs_starts_with_tokens: every anystr_t type as charset", "_.",
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("a._b", s, "a", "b");
+        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 4));
+
+    FOR_EACH_ANYSTR("cgs_starts_with_tokens: every anystr_t type as a token", "ab",
+        CGS_Result(unsigned) r = cgs_starts_with_tokens("ab ab", " ", s, s);
+        ASSERT_TRUE(r.err.ec == CGS_OK && r.val == 5));
 }

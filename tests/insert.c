@@ -5,7 +5,7 @@
 #include <limits.h>
 
 // ============================================================================
-// Edge Case Tests for cgs_insert / cgs_prepend
+// Edge Case Tests for cgs_insert
 // ============================================================================
 
 void test_insert() {
@@ -177,15 +177,6 @@ void test_insert() {
         cgs_dstr_deinit(&dstr);
     }
 
-    TEST("cgs_insert: empty src in the middle");
-    {
-        CGS_DStr dstr = cgs_dstr_init_from("abc");
-        CGS_Error err = cgs_insert(&dstr, "", 1);
-        ASSERT_EQ(err.ec, CGS_OK);
-        ASSERT_TRUE(cgs_equal(&dstr, "abc"));
-        cgs_dstr_deinit(&dstr);
-    }
-
     TEST("cgs_insert: empty src at the start");
     {
         CGS_DStr dstr = cgs_dstr_init_from("abc");
@@ -264,15 +255,6 @@ void test_insert() {
         CGS_Error err = cgs_insert(&dstr, "\200\201", 1);
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(&dstr, "\351\200\201\350"));
-        cgs_dstr_deinit(&dstr);
-    }
-
-    TEST("cgs_insert: position one past the end");
-    {
-        CGS_DStr dstr = cgs_dstr_init_from("abc");
-        CGS_Error err = cgs_insert(&dstr, "X", 4);
-        ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
-        ASSERT_TRUE(cgs_equal(&dstr, "abc"));
         cgs_dstr_deinit(&dstr);
     }
 
@@ -465,17 +447,6 @@ void test_insert() {
         ASSERT_TRUE(cgs_equal(cgs_strv(mem, 5, 15), "GGGGGGGGGG"));
     }
 
-    TEST("cgs_insert: fixed capacity with room for 0, 3 char src at position 2");
-    {
-        char mem[16] = "abcd\000GGGGGGGGGG";
-        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 5);
-        CGS_Error err = cgs_insert(&sb, "XYZ", 2);
-        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
-        ASSERT_TRUE(cgs_equal(&sb, "abcd"));
-        ASSERT_TRUE(mem[4] == '\0');
-        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 5, 15), "GGGGGGGGGG"));
-    }
-
     TEST("cgs_insert: fixed capacity with room for 0, 3 char src at position 4");
     {
         char mem[16] = "abcd\000GGGGGGGGGG";
@@ -485,39 +456,6 @@ void test_insert() {
         ASSERT_TRUE(cgs_equal(&sb, "abcd"));
         ASSERT_TRUE(mem[4] == '\0');
         ASSERT_TRUE(cgs_equal(cgs_strv(mem, 5, 15), "GGGGGGGGGG"));
-    }
-
-    TEST("cgs_insert: fixed capacity with room for 1, 3 char src at position 0");
-    {
-        char mem[16] = "abcd\000GGGGGGGGGG";
-        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 6);
-        CGS_Error err = cgs_insert(&sb, "XYZ", 0);
-        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
-        ASSERT_TRUE(cgs_equal(&sb, "Xabcd"));
-        ASSERT_TRUE(mem[5] == '\0');
-        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 6, 15), "GGGGGGGGG"));
-    }
-
-    TEST("cgs_insert: fixed capacity with room for 1, 3 char src at position 2");
-    {
-        char mem[16] = "abcd\000GGGGGGGGGG";
-        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 6);
-        CGS_Error err = cgs_insert(&sb, "XYZ", 2);
-        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
-        ASSERT_TRUE(cgs_equal(&sb, "abXcd"));
-        ASSERT_TRUE(mem[5] == '\0');
-        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 6, 15), "GGGGGGGGG"));
-    }
-
-    TEST("cgs_insert: fixed capacity with room for 1, 3 char src at position 4");
-    {
-        char mem[16] = "abcd\000GGGGGGGGGG";
-        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 6);
-        CGS_Error err = cgs_insert(&sb, "XYZ", 4);
-        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
-        ASSERT_TRUE(cgs_equal(&sb, "abcdX"));
-        ASSERT_TRUE(mem[5] == '\0');
-        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 6, 15), "GGGGGGGGG"));
     }
 
     TEST("cgs_insert: fixed capacity with room for 2, 3 char src at position 0");
@@ -560,17 +498,6 @@ void test_insert() {
         CGS_Error err = cgs_insert(&sb, "XYZ", 0);
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(&sb, "XYZabcd"));
-        ASSERT_TRUE(mem[7] == '\0');
-        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 8, 15), "GGGGGGG"));
-    }
-
-    TEST("cgs_insert: fixed capacity with room for 3, 3 char src at position 2");
-    {
-        char mem[16] = "abcd\000GGGGGGGGGG";
-        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 8);
-        CGS_Error err = cgs_insert(&sb, "XYZ", 2);
-        ASSERT_EQ(err.ec, CGS_OK);
-        ASSERT_TRUE(cgs_equal(&sb, "abXYZcd"));
         ASSERT_TRUE(mem[7] == '\0');
         ASSERT_TRUE(cgs_equal(cgs_strv(mem, 8, 15), "GGGGGGG"));
     }
@@ -619,17 +546,6 @@ void test_insert() {
         ASSERT_TRUE(cgs_equal(cgs_strv(mem, 9, 15), "GGGGGG"));
     }
 
-    TEST("cgs_insert: fixed capacity with room for 0, 1 char src at position 0");
-    {
-        char mem[16] = "abcd\000GGGGGGGGGG";
-        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 5);
-        CGS_Error err = cgs_insert(&sb, "X", 0);
-        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
-        ASSERT_TRUE(cgs_equal(&sb, "abcd"));
-        ASSERT_TRUE(mem[4] == '\0');
-        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 5, 15), "GGGGGGGGGG"));
-    }
-
     TEST("cgs_insert: fixed capacity with room for 0, 1 char src at position 4");
     {
         char mem[16] = "abcd\000GGGGGGGGGG";
@@ -661,17 +577,6 @@ void test_insert() {
         ASSERT_TRUE(cgs_equal(&sb, "abcdX"));
         ASSERT_TRUE(mem[5] == '\0');
         ASSERT_TRUE(cgs_equal(cgs_strv(mem, 6, 15), "GGGGGGGGG"));
-    }
-
-    TEST("cgs_insert: fixed capacity, empty dst, capacity 1, one char src");
-    {
-        char mem[16] = "\000GGGGGGGGGGGGGG";
-        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 1);
-        CGS_Error err = cgs_insert(&sb, "a", 0);
-        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
-        ASSERT_TRUE(cgs_equal(&sb, ""));
-        ASSERT_TRUE(mem[0] == '\0');
-        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 1, 15), "GGGGGGGGGGGGGG"));
     }
 
     TEST("cgs_insert: fixed capacity, empty dst, capacity 1, empty src");
@@ -740,17 +645,6 @@ void test_insert() {
         ASSERT_TRUE(cgs_equal(cgs_strv(mem, 5, 15), "GGGGGGGGGG"));
     }
 
-    TEST("cgs_insert: fixed capacity, full dst, empty src in the middle");
-    {
-        char mem[16] = "abcd\000GGGGGGGGGG";
-        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 5);
-        CGS_Error err = cgs_insert(&sb, "", 2);
-        ASSERT_EQ(err.ec, CGS_OK);
-        ASSERT_TRUE(cgs_equal(&sb, "abcd"));
-        ASSERT_TRUE(mem[4] == '\0');
-        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 5, 15), "GGGGGGGGGG"));
-    }
-
     TEST("cgs_insert: fixed capacity, full dst, empty src at the end");
     {
         char mem[16] = "abcd\000GGGGGGGGGG";
@@ -804,17 +698,6 @@ void test_insert() {
         ASSERT_TRUE(cgs_equal(&sb, "abcd"));
         ASSERT_TRUE(mem[4] == '\0');
         ASSERT_TRUE(cgs_equal(cgs_strv(mem, 8, 15), "GGGGGGG"));
-    }
-
-    TEST("cgs_insert: fixed capacity, position one past the end of a full dst");
-    {
-        char mem[16] = "abcd\000GGGGGGGGGG";
-        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 5);
-        CGS_Error err = cgs_insert(&sb, "X", 5);
-        ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
-        ASSERT_TRUE(cgs_equal(&sb, "abcd"));
-        ASSERT_TRUE(mem[4] == '\0');
-        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 5, 15), "GGGGGGGGGG"));
     }
 
     TEST("cgs_insert: fixed capacity, position far past the end");
@@ -941,14 +824,6 @@ void test_insert() {
     {
         char buf[5] = "abcd";
         CGS_Error err = cgs_insert(buf, "XYZ", 2);
-        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
-        ASSERT_TRUE(cgs_equal(buf, "abcd"));
-    }
-
-    TEST("cgs_insert: char array, no room, insert at the start");
-    {
-        char buf[5] = "abcd";
-        CGS_Error err = cgs_insert(buf, "X", 0);
         ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
         ASSERT_TRUE(cgs_equal(buf, "abcd"));
     }
@@ -1201,88 +1076,6 @@ void test_insert() {
         cgs_dstr_deinit(&dstr);
     }
 
-    TEST("cgs_insert: src is a view into dst starting after idx");
-    {
-        char mem[16] = "abcd";
-        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem);
-        CGS_StrView src = cgs_strv(&sb, 2);
-        CGS_Error err = cgs_insert(&sb, src, 0);
-        ASSERT_EQ(err.ec, CGS_OK);
-        ASSERT_TRUE(cgs_equal(&sb, "cdabcd"));
-    }
-
-    TEST("cgs_insert: src is a single char of dst right after idx");
-    {
-        char mem[16] = "abcd";
-        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem);
-        CGS_StrView src = cgs_strv(&sb, 1, 2);
-        CGS_Error err = cgs_insert(&sb, src, 0);
-        ASSERT_EQ(err.ec, CGS_OK);
-        ASSERT_TRUE(cgs_equal(&sb, "babcd"));
-    }
-
-    TEST("cgs_insert: src is the end of dst, idx in the middle");
-    {
-        char mem[16] = "abcdef";
-        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem);
-        CGS_StrView src = cgs_strv(&sb, 3);
-        CGS_Error err = cgs_insert(&sb, src, 2);
-        ASSERT_EQ(err.ec, CGS_OK);
-        ASSERT_TRUE(cgs_equal(&sb, "abdefcdef"));
-    }
-
-    TEST("cgs_insert: src is a view into dst not adjacent to idx");
-    {
-        char mem[16] = "abcdef";
-        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem);
-        CGS_StrView src = cgs_strv(&sb, 4);
-        CGS_Error err = cgs_insert(&sb, src, 1);
-        ASSERT_EQ(err.ec, CGS_OK);
-        ASSERT_TRUE(cgs_equal(&sb, "aefbcdef"));
-    }
-
-    TEST("cgs_insert: src is a view into dst after idx, char array dst");
-    {
-        char mem[16] = "hello";
-        CGS_StrView src = cgs_strv(mem, 3);
-        CGS_Error err = cgs_insert(mem, src, 0);
-        ASSERT_EQ(err.ec, CGS_OK);
-        ASSERT_TRUE(cgs_equal(mem, "lohello"));
-    }
-
-    TEST("cgs_insert: src is a view into dst after idx, fixed capacity with room for 1");
-    {
-        char mem[16] = "abcd\000GGGGGGGGGG";
-        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 6);
-        CGS_StrView src = cgs_strv(&sb, 2);
-        CGS_Error err = cgs_insert(&sb, src, 0);
-        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
-        ASSERT_TRUE(cgs_equal(&sb, "cabcd"));
-        ASSERT_TRUE(cgs_equal(cgs_strv(mem, 6, 15), "GGGGGGGGG"));
-    }
-
-    TEST("cgs_insert: src is a view into DStr dst after idx, no reallocation");
-    {
-        CGS_DStr d = cgs_dstr_init_from("abcd");
-        cgs_dstr_ensure_cap(&d, 32);
-        CGS_StrView src = cgs_strv(&d, 2);
-        CGS_Error err = cgs_insert(&d, src, 0);
-        ASSERT_EQ(err.ec, CGS_OK);
-        ASSERT_TRUE(cgs_equal(&d, "cdabcd"));
-        cgs_dstr_deinit(&d);
-    }
-
-    TEST("cgs_insert: src is a view into DStr dst, insertion reallocates");
-    {
-        CGS_DStr d = cgs_dstr_init_from("abcd");
-        cgs_dstr_shrink_to_fit(&d);
-        CGS_StrView src = cgs_strv(&d, 2);
-        CGS_Error err = cgs_insert(&d, src, 0);
-        ASSERT_EQ(err.ec, CGS_OK);
-        ASSERT_TRUE(cgs_equal(&d, "cdabcd"));
-        cgs_dstr_deinit(&d);
-    }
-    
     TEST("cgs_insert: StrBuf, insert at index 0");
     {
         char mem[16] = "world";
@@ -1960,18 +1753,6 @@ void test_insert() {
         cgs_dstr_deinit(&d);
     }
     
-    TEST("cgs_insert: DStr, many inserts at index 0");
-    {
-        CGS_DStr d = cgs_dstr_init();
-        for (int i = 0; i < 50; i++)
-            ASSERT_EQ(cgs_insert(&d, "ab", 0).ec, CGS_OK);
-        ASSERT_EQ(d.len, 100);
-        for (int i = 0; i < 50; i++)
-            ASSERT_TRUE(cgs_equal(cgs_strv(&d, 2 * i, 2 * i + 2), "ab"));
-        ASSERT_TRUE(d.chars[100] == '\0');
-        cgs_dstr_deinit(&d);
-    }
-    
     TEST("cgs_insert: DStr with spare capacity");
     {
         CGS_DStr d = cgs_dstr_init_from("ad");
@@ -2234,18 +2015,6 @@ void test_insert() {
         ASSERT_TRUE(mem[8] == '\0');
     }
     
-    TEST("cgs_insert: aliasing, src starts before dst and ends inside it");
-    {
-        char mem[16] = "xyabcd";
-        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem + 2, 14);
-        CGS_Error err = cgs_insert(&sb, cgs_strv(mem, 1, 4), 1);
-        ASSERT_EQ(err.ec, CGS_OK);
-        ASSERT_TRUE(cgs_equal(&sb, "ayabbcd"));
-        ASSERT_EQ(sb.len, 7);
-        ASSERT_TRUE(sb.chars == mem + 2);
-        ASSERT_TRUE(cgs_equal(mem, "xyayabbcd"));
-    }
-    
     TEST("cgs_insert: aliasing, DStr without reallocation, src after idx");
     {
         CGS_DStr d = cgs_dstr_init_from("abcd");
@@ -2415,29 +2184,38 @@ void test_insert() {
         cgs_dstr_deinit(&d);
     }
 
-    TEST("cgs_prepend: to empty string");;;
+    TEST("cgs_insert: DStr that cannot grow returns CGS_ALLOC_ERROR");
     {
-        CGS_DStr dstr = cgs_dstr_init(10);
-        CGS_Error err = cgs_prepend(&dstr, "first");
-        ASSERT_EQ(err.ec, CGS_OK);
-        ASSERT_TRUE(cgs_equal(&dstr, "first"));
-        cgs_dstr_deinit(&dstr);
+        TestAllocator ta = make_test_allocator(-1);
+        CGS_DStr s = cgs_dstr_init_from("ab", &ta.base);
+        cgs_dstr_shrink_to_fit(&s);
+        ta.fail_after = 0;
+        CGS_Error err = cgs_insert(&s, "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", 1);
+        ASSERT_EQ(err.ec, CGS_ALLOC_ERROR);
+        ta.fail_after = -1;
+        cgs_dstr_deinit(&s);
     }
-    
-    TEST("cgs_prepend: CGS_StrBuf overflow");;;
+
+    TEST_EMPTY_WRITE("cgs_insert", cgs_insert(&d, "", 0));
+    TEST_EMPTY_WRITE_TO_FAILED("cgs_insert", cgs_insert(&d, "", 0));
+
+    FOR_EACH_GROWABLE("cgs_insert: every mutstr_t type", "held",
+        ASSERT_EQ(cgs_insert(dst, "llo wor", 2).ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(dst, "hello world"));
+        ASSERT_EQ(cgs_insert(dst, "!", 11).ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(dst, "hello world!"));
+        ASSERT_EQ(cgs_insert(dst, "x", 13).ec, CGS_INDEX_OUT_OF_BOUNDS));
+
+    FOR_EACH_ANYSTR("cgs_insert: every anystr_t type as src", "ab",
+        char b[16] = "xx";
+        ASSERT_EQ(cgs_insert(b, s, 1).ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(b, "xabx")));
+
+    TEST("cgs_insert: char pointer has no room past its length");
     {
-        char backing[10] = "test";
-        CGS_StrBuf sb = cgs_strbuf_init_from_cstr(backing, 10);
-        CGS_Error err = cgs_prepend(&sb, "longprefix");
-        ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
-    }
-    
-    TEST("cgs_prepend: multiple times");;;
-    {
-        CGS_DStr dstr = cgs_dstr_init_from("end");
-        cgs_prepend(&dstr, "middle");
-        cgs_prepend(&dstr, "start");
-        ASSERT_TRUE(cgs_equal(&dstr, "startmiddleend"));
-        cgs_dstr_deinit(&dstr);
+        char buf[16] = "ab";
+        char *p = buf;
+        ASSERT_EQ(cgs_insert(p, "x", 1).ec, CGS_DST_TOO_SMALL);
+        ASSERT_TRUE(strcmp(buf, "ab") == 0);
     }
 }

@@ -231,4 +231,10 @@ void test_advance() {
             cgs_advance(&z, 1);
         ASSERT_TRUE(cgs_equal(z, "flag"));
     }
+
+    FOR_EACH_ZSTR("cgs_advance: every zstr_t type", "hello",
+        CGS_ZStrView r = cgs_advance(s, 2);
+        ASSERT_TRUE(strcmp(cgs_chars(r), "llo") == 0);
+        ASSERT_EQ(cgs_len(r), 3);
+        ASSERT_TRUE(cgs_chars(r) == cgs_chars(s) + 2));
 }

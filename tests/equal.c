@@ -22,21 +22,6 @@ void test_equal() {
         ASSERT_FALSE(cgs_equal(b, a));
     }
     
-    TEST("cgs_equal: same pointer");;;
-    {
-        char a[] = "test";
-        ASSERT_TRUE(cgs_equal(a, a));
-    }
-    
-    TEST("cgs_equal: different types with same content");;;
-    {
-        char cstr[] = "hello";
-        CGS_DStr dstr = cgs_dstr_init_from(cstr);
-        ASSERT_TRUE(cgs_equal(cstr, &dstr));
-        ASSERT_TRUE(cgs_equal(&dstr, cstr));
-        cgs_dstr_deinit(&dstr);
-    }
-    
     TEST("cgs_equal: strings differing only in last char");;;
     {
         char a[] = "test1";
@@ -63,5 +48,58 @@ void test_equal() {
         ASSERT_TRUE(cgs_equal(&a, &b));
         cgs_dstr_deinit(&a);
         cgs_dstr_deinit(&b);
+    }
+
+    FOR_EACH_ANYSTR("cgs_equal: every anystr_t type on either side", "hello",
+        ASSERT_TRUE(cgs_equal(s, "hello"));
+        ASSERT_TRUE(cgs_equal("hello", s));
+        ASSERT_TRUE(cgs_equal(s, s));
+        ASSERT_FALSE(cgs_equal(s, "hellO"));
+        ASSERT_FALSE(cgs_equal("hello!", s)));
+
+    TEST("cgs_equal: one is a prefix of the other");
+    {
+        ASSERT_FALSE(cgs_equal("hello", "hello world"));
+        ASSERT_FALSE(cgs_equal("hello world", "hello"));
+    }
+
+    TEST("cgs_equal: differing only in the first char");
+    {
+        ASSERT_FALSE(cgs_equal("hello", "jello"));
+    }
+
+    TEST("cgs_equal: case-sensitive");
+    {
+        ASSERT_FALSE(cgs_equal("hello", "Hello"));
+    }
+
+    TEST("cgs_equal: high bytes");
+    {
+        unsigned char u[] = {0xff, 0x80, 0};
+        ASSERT_TRUE(cgs_equal(u, "\xff\x80"));
+        ASSERT_FALSE(cgs_equal(u, "\xff\x81"));
+    }
+
+    TEST("cgs_equal: views are compared up to their length, past null bytes");
+    {
+        char a[] = {'a', '\0', 'b'};
+        char b[] = {'a', '\0', 'b'};
+        char c[] = {'a', '\0', 'c'};
+        CGS_StrView va = {.chars = a, .len = 3};
+        CGS_StrView vb = {.chars = b, .len = 3};
+        CGS_StrView vc = {.chars = c, .len = 3};
+        ASSERT_TRUE(cgs_equal(va, vb));
+        ASSERT_FALSE(cgs_equal(va, vc));
+        ASSERT_FALSE(cgs_equal(va, "a"));
+    }
+
+    TEST("cgs_equal: a DStr from cgs_dstr_init() equals an empty string");
+    {
+        CGS_DStr d = cgs_dstr_init();
+        ASSERT_TRUE(cgs_equal(d, ""));
+        ASSERT_TRUE(cgs_equal("", &d));
+        ASSERT_TRUE(cgs_equal(d, d));
+        ASSERT_FALSE(cgs_equal(d, "x"));
+        cgs_dstr_deinit(&d);
     }
 }

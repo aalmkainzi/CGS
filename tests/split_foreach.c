@@ -1380,4 +1380,15 @@ void test_split_foreach()
         ASSERT_TRUE(cgs_equal(cells[0], "a") && cgs_equal(cells[1], "b"));
         ASSERT_TRUE(cgs_equal(cells[2], "c") && cgs_equal(cells[3], "d"));
     }
+
+    FOR_EACH_ANYSTR("cgs_split_foreach: every anystr_t type as base", "a,b,,c",
+        unsigned int n = 0;
+        unsigned int chars = 0;
+        cgs_split_foreach(s, ",", part)
+        {
+            n++;
+            chars += part.len;
+        }
+        ASSERT_EQ(n, 4);
+        ASSERT_EQ(chars, 3));
 }

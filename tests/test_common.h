@@ -6,6 +6,14 @@
 #include <stdlib.h>
 #include <stddef.h>
 #include <stdint.h>
+#ifdef _WIN32
+#include <io.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#else
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 #include "cgs.h"
 
 // test_number counts TEST()s; test_counter and passed_count count assertions
@@ -47,11 +55,13 @@ do { \
 
 #define ASSERT_EQ(a, b) \
 do { \
+    auto actual_   = (a); \
+    auto expected_ = (b); \
     test_counter++; \
-    if ((a) == (b)) { \
+    if (actual_ == expected_) { \
         passed_count++; \
     } else { \
-        TEST_FAIL_("Expected %d, got %d", (int)(b), (int)(a)); \
+        TEST_FAIL_("Expected %d, got %d", (int)expected_, (int)actual_); \
     } \
 } while(0)
 
@@ -320,4 +330,264 @@ static size_t read_back(FILE *f, char *buf, size_t cap)
     size_t n = fread(buf, 1, cap - 1, f);
     buf[n]   = '\0';
     return n;
+}
+
+/* Runs an empty write on a new DStr `d`, whose allocator then fails: there is room for
+ * the null terminator, so it must succeed. `expr` must evaluate to a CGS_Error. */
+#define TEST_EMPTY_WRITE(name, expr) \
+do { \
+    TEST(name ": empty write to a new DStr needs no allocation"); \
+    TestAllocator ta = make_test_allocator(-1); \
+    CGS_DStr d = cgs_dstr_init(0, &ta.base); \
+    ta.fail_after = 0; \
+    CGS_Error err = (expr); \
+    ASSERT_EQ(err.ec, CGS_OK); \
+    ASSERT_NOT_NULL(d.chars); \
+    ASSERT_TRUE(d.chars && d.chars[0] == '\0'); \
+    ASSERT_EQ(cgs_len(&d), 0); \
+    ASSERT_EQ(cgs_cap(&d), 1); \
+    ta.fail_after = -1; \
+    cgs_dstr_deinit(&d); \
+    ASSERT_EQ(ta.live_blocks, 0); \
+} while(0)
+
+/* Runs an empty write on a DStr `d` whose creation failed. Nothing is written, so
+ * nothing needs capacity: it succeeds without allocating, and `chars` stays NULL.
+ * `expr` must evaluate to a CGS_Error. */
+#define TEST_EMPTY_WRITE_TO_FAILED(name, expr) \
+do { \
+    TEST(name ": empty write to a DStr whose creation failed leaves it empty"); \
+    TestAllocator ta = make_test_allocator(0); /* every allocation fails */ \
+    CGS_DStr d = cgs_dstr_init(0, &ta.base); \
+    ASSERT_NULL(d.chars); /* creation failed */ \
+    ta.fail_after = -1; \
+    CGS_Error err = (expr); \
+    ASSERT_EQ(err.ec, CGS_OK); \
+    ASSERT_EQ(d.len, 0); \
+    /* it may or may not have allocated a null terminator */ \
+    ASSERT_TRUE(d.chars == NULL || d.chars[0] == '\0'); \
+    cgs_dstr_deinit(&d); \
+    ASSERT_EQ(ta.live_blocks, 0); \
+} while(0)
+
+/* a stream that every write to fails */
+[[maybe_unused]]
+static FILE *open_read_only_file(const char *name)
+{
+    FILE *w = fopen(name, "w");
+    if (w) { fputs("existing", w); fclose(w); }
+    return fopen(name, "r");
+}
+
+/* a stream that every read from fails */
+[[maybe_unused]]
+static FILE *open_write_only_file(const char *name)
+{
+    return fopen(name, "w");
+}
+
+/* ── a custom writer that collects everything written to it ─────────── */
+
+typedef struct CollectCtx
+{
+    char         buf[256];
+    unsigned int len;
+} CollectCtx;
+
+[[maybe_unused]]
+static CGS_Error collect_write(CGS_Writer *self, CGS_StrView data)
+{
+    CollectCtx *ctx = ((CGS_CustomWriter *)self)->ctx;
+
+    if (ctx->len + data.len >= sizeof(ctx->buf))
+        return (CGS_Error){CGS_DST_TOO_SMALL};
+    if (data.len > 0)
+        memcpy(ctx->buf + ctx->len, data.chars, data.len);
+    ctx->len += data.len;
+    ctx->buf[ctx->len] = '\0';
+    return (CGS_Error){CGS_OK};
+}
+
+/* a custom writer that takes `max` chars, then fails with an error that reading can't cause */
+typedef struct LimitCtx
+{
+    char         buf[16];
+    unsigned int len;
+    unsigned int max;
+    unsigned int failures;
+} LimitCtx;
+
+[[maybe_unused]]
+static CGS_Error limited_write(CGS_Writer *self, CGS_StrView data)
+{
+    LimitCtx *ctx = ((CGS_CustomWriter *)self)->ctx;
+
+    for (unsigned int i = 0; i < data.len; i++)
+    {
+        if (ctx->len == ctx->max)
+        {
+            ctx->failures++;
+            return (CGS_Error){CGS_ENCODING_ERROR};
+        }
+        ctx->buf[ctx->len++] = data.chars[i];
+    }
+    return (CGS_Error){CGS_OK};
+}
+
+/* ── one test per documented type ─────────────────────────────────────
+ * Each macro runs the statements in `...` once for every type in a type group of
+ * the doc, as a separate test. `text` must be a literal shorter than 60 chars.
+ *
+ *   FOR_EACH_ZSTR     `s` is every zstr_t type, holding `text`
+ *   FOR_EACH_ANYSTR   `s` is every anystr_t type, holding `text`
+ *   FOR_EACH_MUTSTR   `dst` is every mutstr_t type, holding `text`
+ *   FOR_EACH_GROWABLE same, without [unsigned] char*, whose capacity is only
+ *                     its length + 1. The others have room for 63 chars. These are
+ *                     also exactly the mutstr_t types that are writer_t types.
+ *   FOR_EACH_WRITER   `w` is every writer_t type, initially empty. The statements
+ *                     set `err`. What was written must be `expected`.
+ *                     [unsigned] char* is not a writer_t.
+ *   FOR_EACH_PLAIN_WRITER  same, without the pointers to writer objects
+ *                     (CGS_Writer*, CGS_ChainWriter*, CGS_CustomWriter*), which
+ *                     cgs_writer(writer) does not accept. */
+
+#define TYPE_CASE_(name, type, setup, cleanup, ...) \
+do { \
+    TEST(name " [" type "]"); \
+    setup; \
+    __VA_ARGS__; \
+    cleanup; \
+} while(0)
+
+#define FOR_EACH_ZSTR(name, text, ...) \
+do { \
+    TYPE_CASE_(name, "char[]", char s[64] = text, , __VA_ARGS__); \
+    TYPE_CASE_(name, "unsigned char[]", unsigned char s[64] = text, , __VA_ARGS__); \
+    TYPE_CASE_(name, "char*", char b_[64] = text; char *s = b_, , __VA_ARGS__); \
+    TYPE_CASE_(name, "unsigned char*", unsigned char b_[64] = text; unsigned char *s = b_, , __VA_ARGS__); \
+    TYPE_CASE_(name, "const char*", const char *s = text, , __VA_ARGS__); \
+    TYPE_CASE_(name, "const unsigned char*", const unsigned char *s = (const unsigned char *)text, , __VA_ARGS__); \
+    TYPE_CASE_(name, "CGS_ZStrView", CGS_ZStrView s = cgs_zstrv(text), , __VA_ARGS__); \
+    TYPE_CASE_(name, "CGS_StrBuf", char b_[64] = text; CGS_StrBuf s = cgs_strbuf_init_from_cstr(b_), , __VA_ARGS__); \
+    TYPE_CASE_(name, "CGS_StrBuf*", char b_[64] = text; CGS_StrBuf v_ = cgs_strbuf_init_from_cstr(b_); CGS_StrBuf *s = &v_, , __VA_ARGS__); \
+    TYPE_CASE_(name, "const CGS_StrBuf*", char b_[64] = text; CGS_StrBuf v_ = cgs_strbuf_init_from_cstr(b_); const CGS_StrBuf *s = &v_, , __VA_ARGS__); \
+    TYPE_CASE_(name, "CGS_DStr", CGS_DStr s = cgs_dstr_init_from(text), cgs_dstr_deinit(&s), __VA_ARGS__); \
+    TYPE_CASE_(name, "CGS_DStr*", CGS_DStr v_ = cgs_dstr_init_from(text); CGS_DStr *s = &v_, cgs_dstr_deinit(&v_), __VA_ARGS__); \
+    TYPE_CASE_(name, "const CGS_DStr*", CGS_DStr v_ = cgs_dstr_init_from(text); const CGS_DStr *s = &v_, cgs_dstr_deinit(&v_), __VA_ARGS__); \
+    TYPE_CASE_(name, "CGS_MutStrRef", char b_[64] = text; CGS_MutStrRef s = cgs_mutstr_ref(b_), , __VA_ARGS__); \
+} while(0)
+
+/* the StrView is followed by other characters, not by a null terminator */
+#define FOR_EACH_ANYSTR(name, text, ...) \
+do { \
+    FOR_EACH_ZSTR(name, text, __VA_ARGS__); \
+    TYPE_CASE_(name, "CGS_StrView", char b_[64] = text "###"; CGS_StrView s = cgs_strv(b_, 0, sizeof(text) - 1), , __VA_ARGS__); \
+} while(0)
+
+#define FOR_EACH_GROWABLE(name, text, ...) \
+do { \
+    TYPE_CASE_(name, "char[]", char dst[64] = text, , __VA_ARGS__); \
+    TYPE_CASE_(name, "unsigned char[]", unsigned char dst[64] = text, , __VA_ARGS__); \
+    TYPE_CASE_(name, "CGS_StrBuf*", char b_[64] = text; CGS_StrBuf v_ = cgs_strbuf_init_from_cstr(b_); CGS_StrBuf *dst = &v_, , __VA_ARGS__); \
+    TYPE_CASE_(name, "CGS_DStr*", CGS_DStr v_ = cgs_dstr_init_from(text); CGS_DStr *dst = &v_, cgs_dstr_deinit(&v_), __VA_ARGS__); \
+    TYPE_CASE_(name, "CGS_MutStrRef", CGS_DStr v_ = cgs_dstr_init_from(text); CGS_MutStrRef dst = cgs_mutstr_ref(&v_), cgs_dstr_deinit(&v_), __VA_ARGS__); \
+} while(0)
+
+#define FOR_EACH_MUTSTR(name, text, ...) \
+do { \
+    FOR_EACH_GROWABLE(name, text, __VA_ARGS__); \
+    TYPE_CASE_(name, "char*", char b_[64] = text; char *dst = b_, , __VA_ARGS__); \
+    TYPE_CASE_(name, "unsigned char*", unsigned char b_[64] = text; unsigned char *dst = b_, , __VA_ARGS__); \
+} while(0)
+
+#define WRITER_CASE_(name, type, setup, written, cleanup, ...) \
+do { \
+    TEST(name " [" type "]"); \
+    CGS_Error err = {CGS_OK}; \
+    setup; \
+    __VA_ARGS__; \
+    ASSERT_EQ(err.ec, CGS_OK); \
+    ASSERT_TRUE(written); \
+    cleanup; \
+} while(0)
+
+/* every writer_t that is not a pointer to a writer object: what cgs_writer(writer) accepts */
+#define FOR_EACH_PLAIN_WRITER(name, expected, ...) \
+do { \
+    WRITER_CASE_(name, "char[]", char w[64] = "", cgs_equal(w, expected), , __VA_ARGS__); \
+    WRITER_CASE_(name, "unsigned char[]", unsigned char w[64] = "", cgs_equal(w, expected), , __VA_ARGS__); \
+    WRITER_CASE_(name, "CGS_StrBuf*", char b_[64]; CGS_StrBuf v_ = cgs_strbuf_init_from_buf(b_); CGS_StrBuf *w = &v_, cgs_equal(&v_, expected), , __VA_ARGS__); \
+    WRITER_CASE_(name, "CGS_DStr*", CGS_DStr v_ = cgs_dstr_init(); CGS_DStr *w = &v_, cgs_equal(&v_, expected), cgs_dstr_deinit(&v_), __VA_ARGS__); \
+    WRITER_CASE_(name, "CGS_MutStrRef", CGS_DStr v_ = cgs_dstr_init(); CGS_MutStrRef w = cgs_mutstr_ref(&v_), cgs_equal(&v_, expected), cgs_dstr_deinit(&v_), __VA_ARGS__); \
+    WRITER_CASE_(name, "FILE*", char out_[64]; FILE *w = tmpfile(), (read_back(w, out_, sizeof out_), strcmp(out_, expected) == 0), fclose(w), __VA_ARGS__); \
+    WRITER_CASE_(name, "unsigned int*", unsigned int v_ = 0; unsigned int *w = &v_, v_ == sizeof(expected) - 1, , __VA_ARGS__); \
+} while(0)
+
+/* every writer_t */
+#define FOR_EACH_WRITER(name, expected, ...) \
+do { \
+    FOR_EACH_PLAIN_WRITER(name, expected, __VA_ARGS__); \
+    WRITER_CASE_(name, "CGS_ChainWriter*", char b_[64] = ""; unsigned int n_ = 0; CGS_ChainWriter v_ = cgs_writer(b_, &n_); CGS_ChainWriter *w = &v_, cgs_equal(b_, expected) && n_ == sizeof(expected) - 1, , __VA_ARGS__); \
+    WRITER_CASE_(name, "CGS_CustomWriter*", CollectCtx c_ = {0}; CGS_CustomWriter v_ = {.base = {.write = collect_write}}; v_.ctx = &c_; CGS_CustomWriter *w = &v_, strcmp(c_.buf, expected) == 0, , __VA_ARGS__); \
+    WRITER_CASE_(name, "CGS_Writer*", CGS_DStr v_ = cgs_dstr_init(); CGS_Writer *w = cgs_writer_ptr(&v_), cgs_equal(&v_, expected), cgs_dstr_deinit(&v_), __VA_ARGS__); \
+} while(0)
+
+/* ── a StrBuf of capacity `cap` over the start of the larger `mem` ──────
+ * The bytes past its capacity are 'G', and must stay so. */
+#define GUARDED_STRBUF(sb, mem, cap, text) \
+    char mem[64]; \
+    memset(mem, 'G', sizeof mem); \
+    memcpy(mem, text, sizeof(text)); \
+    CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, cap)
+
+[[maybe_unused]]
+static bool guard_ok(const char mem[64], unsigned int cap)
+{
+    for (unsigned int i = cap; i < 64; i++)
+        if (mem[i] != 'G')
+            return false;
+    return true;
+}
+
+/* ── capturing what is written to stdout ────────────────────────────── */
+
+#define STDOUT_CAPTURE_FILE "cgs_test_stdout.tmp"
+
+[[maybe_unused]]
+static int capture_stdout_begin(void)
+{
+    fflush(stdout);
+#ifdef _WIN32
+    int saved = _dup(1);
+    int fd = _open(STDOUT_CAPTURE_FILE, _O_WRONLY | _O_CREAT | _O_TRUNC | _O_BINARY, _S_IREAD | _S_IWRITE);
+    _dup2(fd, 1);
+    _close(fd);
+#else
+    int saved = dup(1);
+    int fd = open(STDOUT_CAPTURE_FILE, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    dup2(fd, 1);
+    close(fd);
+#endif
+    return saved;
+}
+
+[[maybe_unused]]
+static void capture_stdout_end(int saved, char *buf, size_t cap)
+{
+    fflush(stdout);
+#ifdef _WIN32
+    _dup2(saved, 1);
+    _close(saved);
+#else
+    dup2(saved, 1);
+    close(saved);
+#endif
+    buf[0] = '\0';
+    FILE *f = fopen(STDOUT_CAPTURE_FILE, "rb");
+    if (f)
+    {
+        buf[fread(buf, 1, cap - 1, f)] = '\0';
+        fclose(f);
+    }
+    remove(STDOUT_CAPTURE_FILE);
 }

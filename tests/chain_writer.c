@@ -211,4 +211,27 @@ void test_chain_writer(void)
         ASSERT_TRUE(len == cgs_len(out));
         cgs_dstr_deinit(&out);
     }
+
+    TEST("CGS_ChainWriter: doc example");
+    {
+        char out[32];
+        CGS_DStr log = cgs_dstr_init();
+        CGS_Writer *both = cgs_writer_ptr(stdout, &log);
+        int saved = capture_stdout_begin();
+        CGS_Error err = cgs_appendf(both, "id: %[]\n", 42);
+        capture_stdout_end(saved, out, sizeof out);
+        ASSERT_EQ(err.ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(&log, "id: 42\n"));
+        ASSERT_TRUE(strcmp(out, "id: 42\n") == 0);
+        cgs_dstr_deinit(&log);
+    }
+
+    TEST("CGS_ChainWriter: error from the first destination propagates");
+    {
+        CGS_DStr d = cgs_dstr_init();
+        CGS_CustomWriter bad = {.base = {.write = failing_write}};
+        CGS_ChainWriter chain = cgs_writer(&bad, &d);
+        ASSERT_EQ(cgs_append(&chain, "data").ec, CGS_IO_ERROR);
+        cgs_dstr_deinit(&d);
+    }
 }

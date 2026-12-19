@@ -222,4 +222,40 @@ void test_mutstr_ref() {
         ASSERT_TRUE(strcmp(mem, "abXcd") == 0);
         ASSERT_TRUE(cgs_equal(cgs_strv(mem, 6, 15), "GGGGGGGGG"));
     }
+
+    TEST("cgs_mutstr_ref: ref to a DStr reports CGS_ALLOC_ERROR like the DStr itself");
+    {
+        TestAllocator ta = make_test_allocator(-1);
+        CGS_DStr s = cgs_dstr_init(0, &ta.base);
+        ta.fail_after = 0;
+        CGS_MutStrRef ref = cgs_mutstr_ref(&s);
+        CGS_Error err = cgs_append(ref, "x");
+        ASSERT_EQ(err.ec, CGS_ALLOC_ERROR);
+        cgs_dstr_deinit(&s);
+    }
+
+    TEST_EMPTY_WRITE("cgs_mutstr_ref", cgs_append(cgs_mutstr_ref(&d), ""));
+
+    FOR_EACH_GROWABLE("cgs_mutstr_ref: every mutstr_t type", "hello",
+        CGS_MutStrRef ref = cgs_mutstr_ref(dst);
+        ASSERT_TRUE(cgs_equal(ref, "hello"));
+        ASSERT_EQ(cgs_append(ref, " world").ec, CGS_OK);
+        ASSERT_TRUE(cgs_equal(dst, "hello world"));
+        ASSERT_TRUE(cgs_equal(ref, "hello world")));
+
+    TEST("cgs_mutstr_ref: char pointers have a capacity of their length + 1");
+    {
+        char          buf[16]  = "hello";
+        unsigned char ubuf[16] = "hello";
+        char          *p  = buf;
+        unsigned char *up = ubuf;
+        CGS_MutStrRef ref  = cgs_mutstr_ref(p);
+        CGS_MutStrRef uref = cgs_mutstr_ref(up);
+        ASSERT_EQ(cgs_append(ref, "x").ec, CGS_DST_TOO_SMALL);
+        ASSERT_EQ(cgs_append(uref, "x").ec, CGS_DST_TOO_SMALL);
+        ASSERT_EQ(cgs_copy(ref, "abcde").ec, CGS_OK);
+        ASSERT_EQ(cgs_copy(uref, "abcde").ec, CGS_OK);
+        ASSERT_TRUE(strcmp(buf, "abcde") == 0);
+        ASSERT_STR_EQ(ubuf, "abcde");
+    }
 }

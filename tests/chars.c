@@ -136,4 +136,7 @@ void test_chars() {
         cgs_chars(&sb)[0] = 'X';
         ASSERT_TRUE(cgs_equal(&sb, "Xbc"));
     }
+
+    FOR_EACH_ZSTR("cgs_chars: every zstr_t type", "hello",
+        ASSERT_TRUE(strcmp(cgs_chars(s), "hello") == 0));
 }
