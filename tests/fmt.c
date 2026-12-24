@@ -217,7 +217,8 @@ void test_fmt() {
     TEST("cgs_fmt: %[] after the last argument by index returns CGS_NOT_ENOUGH_ARGS");
     {
         char buf[16];
-        CGS_Error err = cgs_fmt(buf, "%[2]%[]", "A", "B", "C");
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "%[2]%[]", "A", "B", "C"));
         ASSERT_EQ(err.ec, CGS_NOT_ENOUGH_ARGS);
         ASSERT_TRUE(cgs_equal(buf, "C"));
     }
@@ -233,7 +234,8 @@ void test_fmt() {
     TEST("cgs_fmt: %[idx] past the last argument returns CGS_INDEX_OUT_OF_BOUNDS");
     {
         char buf[16];
-        CGS_Error err = cgs_fmt(buf, "ok %[5]", 1, 2);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "ok %[5]", 1, 2));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
         ASSERT_TRUE(cgs_equal(buf, "ok "));
     }
@@ -241,7 +243,8 @@ void test_fmt() {
     TEST("cgs_fmt: %[idx] equal to the argument count returns CGS_INDEX_OUT_OF_BOUNDS");
     {
         char buf[16];
-        CGS_Error err = cgs_fmt(buf, "%[0]%[2]", "a", "b");
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "%[0]%[2]", "a", "b"));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
         ASSERT_TRUE(cgs_equal(buf, "a"));
     }
@@ -249,7 +252,8 @@ void test_fmt() {
     TEST("cgs_fmt: %[0] with no arguments returns CGS_INDEX_OUT_OF_BOUNDS");
     {
         char buf[16];
-        CGS_Error err = cgs_fmt(buf, "%[0]");
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "%[0]"));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
     }
 
@@ -304,7 +308,8 @@ void test_fmt() {
     {
         char buf[32];
         Tagged t = {5};
-        CGS_Error err = cgs_fmt(buf, "pre %[(a(b)]", t);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "pre %[(a(b)]", t));
         ASSERT_EQ(err.ec, CGS_BAD_FORMAT);
         ASSERT_TRUE(cgs_equal(buf, "pre "));
     }
@@ -314,7 +319,8 @@ void test_fmt() {
     TEST("cgs_fmt: unterminated %[ returns CGS_BAD_FORMAT, earlier text kept");
     {
         char buf[32];
-        CGS_Error err = cgs_fmt(buf, "abc%[", 1);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "abc%[", 1));
         ASSERT_EQ(err.ec, CGS_BAD_FORMAT);
         ASSERT_TRUE(cgs_equal(buf, "abc"));
     }
@@ -322,7 +328,8 @@ void test_fmt() {
     TEST("cgs_fmt: unterminated %[idx returns CGS_BAD_FORMAT");
     {
         char buf[32];
-        CGS_Error err = cgs_fmt(buf, "x%[0", 1);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "x%[0", 1));
         ASSERT_EQ(err.ec, CGS_BAD_FORMAT);
         ASSERT_TRUE(cgs_equal(buf, "x"));
     }
@@ -331,7 +338,8 @@ void test_fmt() {
     {
         char buf[32];
         Tagged t = {1};
-        CGS_Error err = cgs_fmt(buf, "y%[(abc", t);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "y%[(abc", t));
         ASSERT_EQ(err.ec, CGS_BAD_FORMAT);
         ASSERT_TRUE(cgs_equal(buf, "y"));
     }
@@ -340,7 +348,8 @@ void test_fmt() {
     {
         char buf[32];
         Tagged t = {1};
-        CGS_Error err = cgs_fmt(buf, "z%[0(abc)x]", t);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "z%[0(abc)x]", t));
         ASSERT_EQ(err.ec, CGS_BAD_FORMAT);
         ASSERT_TRUE(cgs_equal(buf, "z"));
     }
@@ -348,14 +357,16 @@ void test_fmt() {
     TEST("cgs_fmt: non-numeric index returns CGS_BAD_FORMAT");
     {
         char buf[32];
-        CGS_Error err = cgs_fmt(buf, "%[abc]", 1);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "%[abc]", 1));
         ASSERT_EQ(err.ec, CGS_BAD_FORMAT);
     }
 
     TEST("cgs_fmt: lone % at the end returns CGS_BAD_FORMAT");
     {
         char buf[32];
-        CGS_Error err = cgs_fmt(buf, "50%");
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "50%"));
         ASSERT_EQ(err.ec, CGS_BAD_FORMAT);
         ASSERT_TRUE(cgs_equal(buf, "50"));
     }
@@ -363,7 +374,8 @@ void test_fmt() {
     TEST("cgs_fmt: % followed by an unknown character returns CGS_BAD_FORMAT");
     {
         char buf[32];
-        CGS_Error err = cgs_fmt(buf, "a%db", 1);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "a%db", 1));
         ASSERT_EQ(err.ec, CGS_BAD_FORMAT);
         ASSERT_TRUE(cgs_equal(buf, "a"));
     }
@@ -371,7 +383,8 @@ void test_fmt() {
     TEST("cgs_fmt: processing stops at the first error");
     {
         char buf[32];
-        CGS_Error err = cgs_fmt(buf, "%[] %[ %[]", "one", "two");
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "%[] %[ %[]", "one", "two"));
         ASSERT_EQ(err.ec, CGS_BAD_FORMAT);
         ASSERT_TRUE(cgs_equal(buf, "one "));
     }
@@ -381,7 +394,8 @@ void test_fmt() {
     TEST("cgs_fmt: more %[] than arguments returns CGS_NOT_ENOUGH_ARGS");
     {
         char buf[32];
-        CGS_Error err = cgs_fmt(buf, "%[] and %[]", "one");
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "%[] and %[]", "one"));
         ASSERT_EQ(err.ec, CGS_NOT_ENOUGH_ARGS);
         ASSERT_TRUE(cgs_equal(buf, "one and "));
     }
@@ -389,7 +403,8 @@ void test_fmt() {
     TEST("cgs_fmt: %[] with no arguments returns CGS_NOT_ENOUGH_ARGS");
     {
         char buf[32];
-        CGS_Error err = cgs_fmt(buf, "x%[]y");
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "x%[]y"));
         ASSERT_EQ(err.ec, CGS_NOT_ENOUGH_ARGS);
         ASSERT_TRUE(cgs_equal(buf, "x"));
     }
@@ -397,7 +412,8 @@ void test_fmt() {
     TEST("cgs_fmt: unused arguments without indexes return CGS_TOO_MANY_ARGS after full output");
     {
         char buf[32];
-        CGS_Error err = cgs_fmt(buf, "%[] done", 1, 2);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "%[] done", 1, 2));
         ASSERT_EQ(err.ec, CGS_TOO_MANY_ARGS);
         ASSERT_TRUE(cgs_equal(buf, "1 done"));
     }
@@ -405,7 +421,8 @@ void test_fmt() {
     TEST("cgs_fmt: arguments with no specifiers return CGS_TOO_MANY_ARGS");
     {
         char buf[32];
-        CGS_Error err = cgs_fmt(buf, "plain", 1);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "plain", 1));
         ASSERT_EQ(err.ec, CGS_TOO_MANY_ARGS);
         ASSERT_TRUE(cgs_equal(buf, "plain"));
     }
@@ -438,7 +455,8 @@ void test_fmt() {
     TEST("cgs_fmt: a malformed fmt reports CGS_BAD_FORMAT, not CGS_TOO_MANY_ARGS");
     {
         char buf[32];
-        CGS_Error err = cgs_fmt(buf, "%[", 1, 2, 3);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "%[", 1, 2, 3));
         ASSERT_EQ(err.ec, CGS_BAD_FORMAT);
     }
 
@@ -599,7 +617,7 @@ void test_fmt() {
         char buf[32] = "old|";
         CGS_Error err = cgs_appendf(buf, "new%[]", "");
         ASSERT_EQ(err.ec, CGS_OK);
-        err = cgs_appendf(buf, "-%[]-%[]", "x");
+        EXPECT_ASSERT_FAIL(err = cgs_appendf(buf, "-%[]-%[]", "x"));
         ASSERT_EQ(err.ec, CGS_NOT_ENOUGH_ARGS);
         ASSERT_TRUE(cgs_equal(buf, "old|new-x-"));
     }
@@ -764,11 +782,12 @@ void test_fmt() {
         char out[64];
         FILE *f = tmpfile();
         int saved = capture_stdout_begin();
-        CGS_Error e1 = cgs_printf("a%[]b%[]c", 1);
+        CGS_Error e1;
+        EXPECT_ASSERT_FAIL(e1 = cgs_printf("a%[]b%[]c", 1));
         capture_stdout_end(saved, out, sizeof out);
         ASSERT_EQ(e1.ec, CGS_NOT_ENOUGH_ARGS);
         ASSERT_TRUE(strcmp(out, "a1b") == 0);
-        ASSERT_EQ(cgs_fprintf(f, "a%[]b%[]c", 1).ec, CGS_NOT_ENOUGH_ARGS);
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(cgs_fprintf(f, "a%[]b%[]c", 1).ec, CGS_NOT_ENOUGH_ARGS));
         read_back(f, out, sizeof out);
         ASSERT_TRUE(strcmp(out, "a1b") == 0);
         fclose(f);
@@ -781,10 +800,10 @@ void test_fmt() {
         FILE *f = tmpfile();
         int saved = capture_stdout_begin();
 #define CHECK_FORMAT_ERRORS(fn, ...) \
-        ASSERT_EQ(fn(__VA_ARGS__ __VA_OPT__(,) "%[", 1).ec, CGS_BAD_FORMAT); \
-        ASSERT_EQ(fn(__VA_ARGS__ __VA_OPT__(,) "%[3]", 1).ec, CGS_INDEX_OUT_OF_BOUNDS); \
-        ASSERT_EQ(fn(__VA_ARGS__ __VA_OPT__(,) "%[]%[]", 1).ec, CGS_NOT_ENOUGH_ARGS); \
-        ASSERT_EQ(fn(__VA_ARGS__ __VA_OPT__(,) "%[]", 1, 2).ec, CGS_TOO_MANY_ARGS)
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(fn(__VA_ARGS__ __VA_OPT__(,) "%[", 1).ec, CGS_BAD_FORMAT)); \
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(fn(__VA_ARGS__ __VA_OPT__(,) "%[3]", 1).ec, CGS_INDEX_OUT_OF_BOUNDS)); \
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(fn(__VA_ARGS__ __VA_OPT__(,) "%[]%[]", 1).ec, CGS_NOT_ENOUGH_ARGS)); \
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(fn(__VA_ARGS__ __VA_OPT__(,) "%[]", 1, 2).ec, CGS_TOO_MANY_ARGS))
         CHECK_FORMAT_ERRORS(cgs_fmt, b);
         CHECK_FORMAT_ERRORS(cgs_sprintf, b);
         CHECK_FORMAT_ERRORS(cgs_sprintfln, b);

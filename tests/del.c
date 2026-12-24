@@ -50,16 +50,17 @@ void test_del() {
         ASSERT_EQ(cgs_chars(dst)[3], '\0'));
 
     FOR_EACH_MUTSTR("cgs_del: every mutstr_t type, errors", "hello",
-        ASSERT_EQ(cgs_del(dst, 0, 6).ec, CGS_INDEX_OUT_OF_BOUNDS);
-        ASSERT_EQ(cgs_del(dst, 6, 6).ec, CGS_INDEX_OUT_OF_BOUNDS);
-        ASSERT_EQ(cgs_del(dst, 3, 2).ec, CGS_BAD_RANGE));
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(cgs_del(dst, 0, 6).ec, CGS_INDEX_OUT_OF_BOUNDS));
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(cgs_del(dst, 6, 6).ec, CGS_INDEX_OUT_OF_BOUNDS));
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(cgs_del(dst, 3, 2).ec, CGS_BAD_RANGE)));
 
     TEST("cgs_del: begin out of bounds, with end out of bounds and in bounds");
     {
         char a[16] = "hello";
-        ASSERT_EQ(cgs_del(a, 6, 7).ec, CGS_INDEX_OUT_OF_BOUNDS);
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(cgs_del(a, 6, 7).ec, CGS_INDEX_OUT_OF_BOUNDS));
         /* both errors apply here, and the doc doesn't say which one wins */
-        CGS_Error err = cgs_del(a, 6, 3);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_del(a, 6, 3));
         ASSERT_TRUE(err.ec == CGS_INDEX_OUT_OF_BOUNDS || err.ec == CGS_BAD_RANGE);
     }
 

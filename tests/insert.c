@@ -39,7 +39,8 @@ void test_insert() {
     TEST("cgs_insert: out of bounds position");;;
     {
         CGS_DStr dstr = cgs_dstr_init_from("test");
-        CGS_Error err = cgs_insert(&dstr, "x", 100);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_insert(&dstr, "x", 100));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
         cgs_dstr_deinit(&dstr);
     }
@@ -56,7 +57,8 @@ void test_insert() {
     TEST("cgs_insert: into empty string at position > 0");;;
     {
         CGS_DStr dstr = cgs_dstr_init(10);
-        CGS_Error err = cgs_insert(&dstr, "test", 5);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_insert(&dstr, "test", 5));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
         cgs_dstr_deinit(&dstr);
     }
@@ -261,7 +263,8 @@ void test_insert() {
     TEST("cgs_insert: position far past the end");
     {
         CGS_DStr dstr = cgs_dstr_init_from("abc");
-        CGS_Error err = cgs_insert(&dstr, "X", 100);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_insert(&dstr, "X", 100));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
         ASSERT_TRUE(cgs_equal(&dstr, "abc"));
         cgs_dstr_deinit(&dstr);
@@ -270,7 +273,8 @@ void test_insert() {
     TEST("cgs_insert: position is the max unsigned int");
     {
         CGS_DStr dstr = cgs_dstr_init_from("abc");
-        CGS_Error err = cgs_insert(&dstr, "X", (unsigned int)-1);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_insert(&dstr, "X", (unsigned int)-1));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
         ASSERT_TRUE(cgs_equal(&dstr, "abc"));
         cgs_dstr_deinit(&dstr);
@@ -279,7 +283,8 @@ void test_insert() {
     TEST("cgs_insert: position 1 in an empty string");
     {
         CGS_DStr dstr = cgs_dstr_init_from("");
-        CGS_Error err = cgs_insert(&dstr, "X", 1);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_insert(&dstr, "X", 1));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
         ASSERT_TRUE(cgs_equal(&dstr, ""));
         cgs_dstr_deinit(&dstr);
@@ -288,7 +293,8 @@ void test_insert() {
     TEST("cgs_insert: empty src with position one past the end");
     {
         CGS_DStr dstr = cgs_dstr_init_from("abc");
-        CGS_Error err = cgs_insert(&dstr, "", 4);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_insert(&dstr, "", 4));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
         ASSERT_TRUE(cgs_equal(&dstr, "abc"));
         cgs_dstr_deinit(&dstr);
@@ -297,7 +303,8 @@ void test_insert() {
     TEST("cgs_insert: empty src into an empty string at position 1");
     {
         CGS_DStr dstr = cgs_dstr_init_from("");
-        CGS_Error err = cgs_insert(&dstr, "", 1);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_insert(&dstr, "", 1));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
         ASSERT_TRUE(cgs_equal(&dstr, ""));
         cgs_dstr_deinit(&dstr);
@@ -416,7 +423,8 @@ void test_insert() {
     TEST("cgs_insert: failed insert leaves a dstr usable");
     {
         CGS_DStr dstr = cgs_dstr_init_from("abc");
-        CGS_Error e1 = cgs_insert(&dstr, "X", 4);
+        CGS_Error e1;
+        EXPECT_ASSERT_FAIL(e1 = cgs_insert(&dstr, "X", 4));
         CGS_Error e2 = cgs_insert(&dstr, "X", 3);
         ASSERT_EQ(e1.ec, CGS_INDEX_OUT_OF_BOUNDS);
         ASSERT_EQ(e2.ec, CGS_OK);
@@ -693,7 +701,8 @@ void test_insert() {
     {
         char mem[16] = "abcd\000GGGGGGGGGG";
         CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 8);
-        CGS_Error err = cgs_insert(&sb, "X", 5);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_insert(&sb, "X", 5));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
         ASSERT_TRUE(cgs_equal(&sb, "abcd"));
         ASSERT_TRUE(mem[4] == '\0');
@@ -704,7 +713,8 @@ void test_insert() {
     {
         char mem[16] = "abcd\000GGGGGGGGGG";
         CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 8);
-        CGS_Error err = cgs_insert(&sb, "X", 100);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_insert(&sb, "X", 100));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
         ASSERT_TRUE(cgs_equal(&sb, "abcd"));
         ASSERT_TRUE(mem[4] == '\0');
@@ -715,7 +725,8 @@ void test_insert() {
     {
         char mem[16] = "abcd\000GGGGGGGGGG";
         CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 8);
-        CGS_Error err = cgs_insert(&sb, "X", (unsigned int)-1);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_insert(&sb, "X", (unsigned int)-1));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
         ASSERT_TRUE(cgs_equal(&sb, "abcd"));
         ASSERT_TRUE(mem[4] == '\0');
@@ -726,7 +737,8 @@ void test_insert() {
     {
         char mem[16] = "abcd\000GGGGGGGGGG";
         CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 8);
-        CGS_Error err = cgs_insert(&sb, "", 5);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_insert(&sb, "", 5));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
         ASSERT_TRUE(cgs_equal(&sb, "abcd"));
         ASSERT_TRUE(mem[4] == '\0');
@@ -863,7 +875,8 @@ void test_insert() {
     TEST("cgs_insert: char array, position past the end");
     {
         char buf[16] = "abcd";
-        CGS_Error err = cgs_insert(buf, "X", 5);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_insert(buf, "X", 5));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
         ASSERT_TRUE(cgs_equal(buf, "abcd"));
     }
@@ -895,7 +908,8 @@ void test_insert() {
     TEST("cgs_insert: unsigned char array, position past the end");
     {
         unsigned char buf[16] = "abcd";
-        CGS_Error err = cgs_insert(buf, "X", 5);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_insert(buf, "X", 5));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
         ASSERT_TRUE(cgs_equal(buf, "abcd"));
     }
@@ -944,7 +958,8 @@ void test_insert() {
     {
         char mem[16] = "abcd\000GGGGGGGGGG";
         CGS_MutStrRef ref = cgs_mutstr_ref(mem, 10);
-        CGS_Error err = cgs_insert(ref, "X", 5);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_insert(ref, "X", 5));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
         ASSERT_TRUE(cgs_equal(mem, "abcd"));
         ASSERT_TRUE(cgs_equal(cgs_strv(mem, 10, 15), "GGGGG"));
@@ -1070,7 +1085,8 @@ void test_insert() {
     {
         CGS_DStr dstr = cgs_dstr_init_from("abcd");
         CGS_MutStrRef ref = cgs_mutstr_ref(&dstr);
-        CGS_Error err = cgs_insert(ref, "X", 5);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_insert(ref, "X", 5));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
         ASSERT_TRUE(cgs_equal(&dstr, "abcd"));
         cgs_dstr_deinit(&dstr);
@@ -1233,7 +1249,8 @@ void test_insert() {
     {
         char mem[16] = "abc";
         CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem);
-        CGS_Error err = cgs_insert(&sb, "X", 4);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_insert(&sb, "X", 4));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
         ASSERT_TRUE(cgs_equal(&sb, "abc"));
         ASSERT_EQ(sb.len, 3);
@@ -1244,7 +1261,8 @@ void test_insert() {
     {
         char mem[16] = "abc";
         CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem);
-        CGS_Error err = cgs_insert(&sb, "X", 100);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_insert(&sb, "X", 100));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
         ASSERT_TRUE(cgs_equal(&sb, "abc"));
         ASSERT_EQ(sb.len, 3);
@@ -1254,7 +1272,8 @@ void test_insert() {
     {
         char mem[16] = "abc";
         CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem);
-        CGS_Error err = cgs_insert(&sb, "X", (unsigned int)-1);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_insert(&sb, "X", (unsigned int)-1));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
         ASSERT_TRUE(cgs_equal(&sb, "abc"));
         ASSERT_EQ(sb.len, 3);
@@ -1264,7 +1283,8 @@ void test_insert() {
     {
         char mem[16] = "";
         CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem);
-        CGS_Error err = cgs_insert(&sb, "X", 1);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_insert(&sb, "X", 1));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
         ASSERT_TRUE(cgs_equal(&sb, ""));
         ASSERT_EQ(sb.len, 0);
@@ -1275,7 +1295,8 @@ void test_insert() {
     {
         char mem[16] = "abc";
         CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem);
-        CGS_Error err = cgs_insert(&sb, "", 4);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_insert(&sb, "", 4));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
         ASSERT_TRUE(cgs_equal(&sb, "abc"));
         ASSERT_EQ(sb.len, 3);
@@ -1285,7 +1306,8 @@ void test_insert() {
     {
         char mem[16] = "abcd\000GGGGGGGGGG";
         CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 5);
-        CGS_Error err = cgs_insert(&sb, "X", 5);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_insert(&sb, "X", 5));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
         ASSERT_TRUE(cgs_equal(&sb, "abcd"));
         ASSERT_EQ(sb.len, 4);
@@ -1464,7 +1486,8 @@ void test_insert() {
     TEST("cgs_insert: char array dst, index out of bounds");
     {
         char mem[16] = "abc";
-        CGS_Error err = cgs_insert(mem, "X", 4);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_insert(mem, "X", 4));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
         ASSERT_TRUE(cgs_equal(mem, "abc"));
         ASSERT_TRUE(mem[3] == '\0');
@@ -1768,7 +1791,8 @@ void test_insert() {
     TEST("cgs_insert: DStr, index out of bounds");
     {
         CGS_DStr d = cgs_dstr_init_from("abc");
-        CGS_Error err = cgs_insert(&d, "X", 4);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_insert(&d, "X", 4));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
         ASSERT_TRUE(cgs_equal(&d, "abc"));
         ASSERT_EQ(d.len, 3);
@@ -1778,7 +1802,8 @@ void test_insert() {
     TEST("cgs_insert: DStr, index 1 into a new empty DStr");
     {
         CGS_DStr d = cgs_dstr_init();
-        CGS_Error err = cgs_insert(&d, "X", 1);
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_insert(&d, "X", 1));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
         ASSERT_TRUE(cgs_equal(&d, ""));
         ASSERT_EQ(d.len, 0);
@@ -2204,7 +2229,7 @@ void test_insert() {
         ASSERT_TRUE(cgs_equal(dst, "hello world"));
         ASSERT_EQ(cgs_insert(dst, "!", 11).ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(dst, "hello world!"));
-        ASSERT_EQ(cgs_insert(dst, "x", 13).ec, CGS_INDEX_OUT_OF_BOUNDS));
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(cgs_insert(dst, "x", 13).ec, CGS_INDEX_OUT_OF_BOUNDS)));
 
     FOR_EACH_ANYSTR("cgs_insert: every anystr_t type as src", "ab",
         char b[16] = "xx";

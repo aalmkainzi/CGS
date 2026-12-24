@@ -8,6 +8,23 @@
 // Edge Case Tests for cgs_replace
 // ============================================================================
 
+/* `before` after cgs_replace(dst, "-", "--") replaced only its first n dashes
+ * (doc.md: replaced occurrences stay replaced, the rest are left as they are) */
+static CGS_DStr first_n_dashes_doubled(const char *s, unsigned int n)
+{
+    CGS_DStr want = cgs_dstr_init();
+    for (size_t i = 0; s[i] != '\0'; i++)
+    {
+        cgs_putc(&want, s[i]);
+        if (s[i] == '-' && n > 0)
+        {
+            cgs_putc(&want, '-');
+            n--;
+        }
+    }
+    return want;
+}
+
 void test_replace() {
     TEST("cgs_replace: target not found");;;
     {
@@ -125,7 +142,7 @@ void test_replace() {
         cgs_dstr_deinit(&s);
     }
 
-    TEST("cgs_replace: CGS_ALLOC_ERROR leaves dst unchanged");
+    TEST("cgs_replace: CGS_ALLOC_ERROR keeps the replacements made before it; .val counts them");
     {
         TestAllocator ta = make_test_allocator(-1);
         CGS_DStr s = cgs_dstr_init_from("a-b-c-d", &ta.base);
@@ -133,9 +150,149 @@ void test_replace() {
         ta.fail_after = 0;
         CGS_Result(unsigned) r = cgs_replace(&s, "-", "<a long separator>");
         ASSERT_EQ(r.err.ec, CGS_ALLOC_ERROR);
-        ASSERT_TRUE(cgs_equal(&s, "a-b-c-d"));
+        /* the first r.val occurrences replaced, the rest left as they are */
+        static const char *const want[] = {
+            "a-b-c-d",
+            "a<a long separator>b-c-d",
+            "a<a long separator>b<a long separator>c-d",
+            "a<a long separator>b<a long separator>c<a long separator>d",
+        };
+        ASSERT_TRUE(r.val <= 3);
+        if (r.val <= 3)
+            ASSERT_TRUE(cgs_equal(&s, want[r.val]));
+        ASSERT_EQ(cgs_chars(&s)[cgs_len(&s)], '\0'); /* a DStr is always null-terminated */
         ta.fail_after = -1;
         cgs_dstr_deinit(&s);
+        ASSERT_EQ(ta.live_blocks, 0);
+    }
+
+    /* After CGS_ALLOC_ERROR, a DStr still holds exactly the first .val replacements and is
+     * still null-terminated (doc.md: "always null-terminated"). cgs_equal doesn't look
+     * past the last character, so the terminator is checked on its own. */
+    TEST("cgs_replace: first allocation fails: DStr stays null-terminated, keeps .val replacements");
+    {
+        TestAllocator ta = make_test_allocator(-1);
+        CGS_DStr d = cgs_dstr_init_from("a-b-c-d-e-f-g-h", &ta.base);
+        ta.fail_after = 0;
+        CGS_Result(unsigned) r = cgs_replace(&d, "-", "--");
+        ASSERT_EQ(r.err.ec, CGS_ALLOC_ERROR);
+        CGS_DStr want = first_n_dashes_doubled("a-b-c-d-e-f-g-h", r.val);
+        ASSERT_TRUE(cgs_equal(&d, &want));
+        ASSERT_EQ(cgs_chars(&d)[cgs_len(&d)], '\0');
+        ASSERT_EQ(strlen(cgs_chars(&d)), cgs_len(&d));
+        cgs_dstr_deinit(&want);
+        ta.fail_after = -1;
+        cgs_dstr_deinit(&d);
+        ASSERT_EQ(ta.live_blocks, 0);
+    }
+
+    /* cgs_dstr_init_from gives a capacity of exactly length + 1, and cgs_del can't grow it,
+     * so deleting a filler leaves a known amount of room (cgs_dstr_ensure_cap may give more). */
+    TEST("cgs_replace: allocation fails with room for 2 of 7 replacements: DStr stays null-terminated, keeps .val replacements");
+    {
+        TestAllocator ta = make_test_allocator(-1);
+        CGS_DStr d = cgs_dstr_init_from("a-b-c-d-e-f-g-hxx", &ta.base); /* capacity 18 */
+        cgs_del(&d, 15, 17); /* "a-b-c-d-e-f-g-h": 15 chars, room for 2 replacements; all 7 need 22 */
+        ta.fail_after = 0;
+        volatile CGS_Result(unsigned) r = cgs_replace(&d, "-", "--");
+        ASSERT_EQ(r.err.ec, CGS_ALLOC_ERROR);
+        ASSERT_TRUE(r.val < 7);
+        CGS_DStr want = first_n_dashes_doubled("a-b-c-d-e-f-g-h", r.val);
+        ASSERT_TRUE(cgs_equal(&d, &want));
+        ASSERT_EQ(cgs_chars(&d)[cgs_len(&d)], '\0');
+        ASSERT_EQ(strlen(cgs_chars(&d)), cgs_len(&d));
+        cgs_dstr_deinit(&want);
+        ta.fail_after = -1;
+        cgs_dstr_deinit(&d);
+        ASSERT_EQ(ta.live_blocks, 0);
+    }
+
+    TEST("cgs_replace: allocation fails with room for 9 of 14 replacements: DStr stays null-terminated, keeps .val replacements");
+    {
+        TestAllocator ta = make_test_allocator(-1);
+        CGS_DStr d = cgs_dstr_init_from("a--b--c--d--e--f--g--hxxxxxxxxx", &ta.base); /* capacity 32 */
+        cgs_del(&d, 22, 31); /* "a--b--c--d--e--f--g--h": 22 chars, room for 9 of 14; all need 36 */
+        ta.fail_after = 0;
+        CGS_Result(unsigned) r = cgs_replace(&d, "-", "--");
+        ASSERT_EQ(r.err.ec, CGS_ALLOC_ERROR);
+        ASSERT_TRUE(r.val < 14);
+        CGS_DStr want = first_n_dashes_doubled("a--b--c--d--e--f--g--h", r.val);
+        ASSERT_TRUE(cgs_equal(&d, &want));
+        ASSERT_EQ(cgs_chars(&d)[cgs_len(&d)], '\0');
+        ASSERT_EQ(strlen(cgs_chars(&d)), cgs_len(&d));
+        cgs_dstr_deinit(&want);
+        ta.fail_after = -1;
+        cgs_dstr_deinit(&d);
+        ASSERT_EQ(ta.live_blocks, 0);
+    }
+
+    /* In the two tests above each replacement adds 1 char, so a partial replace fills the
+     * buffer exactly and its last byte is the '\0' cgs_dstr_init_from wrote there: the
+     * terminator check passes even if cgs_replace never writes one. Here each replacement
+     * adds 2, so with 3 chars of room one fits and the byte after it is not the old '\0'. */
+    TEST("cgs_replace: allocation fails with room for 1 of 3 replacements and a byte to spare: DStr stays null-terminated");
+    {
+        TestAllocator ta = make_test_allocator(-1);
+        CGS_DStr d = cgs_dstr_init_from("a-b-c-dxxx", &ta.base); /* capacity 11 */
+        cgs_del(&d, 7, 10); /* "a-b-c-d": 7 chars, room for 3 more; each replacement adds 2, all 3 need 6 */
+        ta.fail_after = 0;
+        CGS_Result(unsigned) r = cgs_replace(&d, "-", "---");
+        ASSERT_EQ(r.err.ec, CGS_ALLOC_ERROR);
+        static const char *const want[] = {"a-b-c-d", "a---b-c-d", "a---b---c-d"};
+        ASSERT_TRUE(r.val <= 2);
+        if (r.val <= 2)
+            ASSERT_TRUE(cgs_equal(&d, want[r.val]));
+        ASSERT_EQ(cgs_chars(&d)[cgs_len(&d)], '\0');
+        ASSERT_EQ(strlen(cgs_chars(&d)), cgs_len(&d));
+        ta.fail_after = -1;
+        cgs_dstr_deinit(&d);
+        ASSERT_EQ(ta.live_blocks, 0);
+    }
+
+    /* Allocation k fails after the DStr has grown in earlier rounds, so some occurrences
+     * can be replaced before the failure. Each documented property is its own check, so
+     * the failing test name gives k and the failing line gives the property. */
+    for (int k = 0; k <= 12; k++)
+    {
+        static char name[96];
+        snprintf(name, sizeof name, "cgs_replace: allocation %d fails on a grown DStr: replacements before it are kept", k);
+        TEST(name);
+
+        TestAllocator ta = make_test_allocator(-1);
+        CGS_DStr d = cgs_dstr_init_from("a-b-c-d-e-f-g-h", &ta.base);
+        CGS_DStr before = cgs_dstr_init(); /* default allocator, never made to fail */
+        unsigned int dashes = 7;
+        ta.fail_after = k;
+        for (int round = 0; round < 10; round++)
+        {
+            ASSERT_EQ(cgs_count(&d, '-'), dashes);
+            cgs_copy(&before, &d);
+            unsigned int replaced = 0; /* by a call that failed */
+            CGS_Result(unsigned) r = cgs_replace(&d, "-", "--");
+            if (r.err.ec == CGS_ALLOC_ERROR)
+            {
+                /* A: on CGS_ALLOC_ERROR exactly the first .val occurrences are replaced */
+                ASSERT_TRUE(r.val <= dashes);
+                CGS_DStr want = first_n_dashes_doubled(cgs_chars(&before), r.val);
+                ASSERT_TRUE(cgs_equal(&d, &want));
+                /* A2: still null-terminated (cgs_equal doesn't look past the last char) */
+                ASSERT_EQ(cgs_chars(&d)[cgs_len(&d)], '\0');
+                cgs_dstr_deinit(&want);
+                replaced = r.val;
+                ta.fail_after = -1;
+                r = cgs_replace(&d, "-", "--");
+            }
+            /* B: once allocations succeed again, every dash left is replaced too */
+            ASSERT_EQ(r.err.ec, CGS_OK);
+            ASSERT_EQ(r.val, dashes + replaced);
+            dashes = 2 * (dashes + replaced);
+        }
+        /* C: the dashes add up */
+        ASSERT_EQ(cgs_count(&d, '-'), dashes);
+        ta.fail_after = -1;
+        cgs_dstr_deinit(&d);
+        cgs_dstr_deinit(&before);
+        /* D: nothing leaked */
         ASSERT_EQ(ta.live_blocks, 0);
     }
 
@@ -177,7 +334,7 @@ void test_replace() {
         ASSERT_TRUE(cgs_equal(t, "!-!"));
         ASSERT_TRUE(cgs_equal(r, "ab-ab")));
 
-    TEST("cgs_replace: target overlapping dst returns CGS_ALIASING_ERROR");
+    TEST("cgs_replace: target overlapping dst fails a cgs_assert and returns CGS_ALIASING_ERROR");
     {
         char arr[32] = "a-b-a";
         char mem[32] = "a-b-a";
@@ -185,19 +342,19 @@ void test_replace() {
         CGS_DStr d = cgs_dstr_init_from("a-b-a");
         CGS_MutStrRef ref = cgs_mutstr_ref(&d);
 
-        ASSERT_EQ(cgs_replace(arr, arr, "x").err.ec, CGS_ALIASING_ERROR);
-        ASSERT_EQ(cgs_replace(arr, cgs_strv(arr, 0, 1), "x").err.ec, CGS_ALIASING_ERROR);
-        ASSERT_EQ(cgs_replace(arr, cgs_zstrv(arr, 4), "x").err.ec, CGS_ALIASING_ERROR);
-        ASSERT_EQ(cgs_replace(&sb, &sb, "x").err.ec, CGS_ALIASING_ERROR);
-        ASSERT_EQ(cgs_replace(&sb, cgs_strv(&sb, 1, 2), "x").err.ec, CGS_ALIASING_ERROR);
-        ASSERT_EQ(cgs_replace(&d, &d, "x").err.ec, CGS_ALIASING_ERROR);
-        ASSERT_EQ(cgs_replace(&d, d, "x").err.ec, CGS_ALIASING_ERROR);
-        ASSERT_EQ(cgs_replace(&d, cgs_strv(&d, 1, 2), "x").err.ec, CGS_ALIASING_ERROR);
-        ASSERT_EQ(cgs_replace(ref, cgs_strv(&d, 1, 2), "x").err.ec, CGS_ALIASING_ERROR);
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(cgs_replace(arr, arr, "x").err.ec, CGS_ALIASING_ERROR));
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(cgs_replace(arr, cgs_strv(arr, 0, 1), "x").err.ec, CGS_ALIASING_ERROR));
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(cgs_replace(arr, cgs_zstrv(arr, 4), "x").err.ec, CGS_ALIASING_ERROR));
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(cgs_replace(&sb, &sb, "x").err.ec, CGS_ALIASING_ERROR));
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(cgs_replace(&sb, cgs_strv(&sb, 1, 2), "x").err.ec, CGS_ALIASING_ERROR));
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(cgs_replace(&d, &d, "x").err.ec, CGS_ALIASING_ERROR));
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(cgs_replace(&d, d, "x").err.ec, CGS_ALIASING_ERROR));
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(cgs_replace(&d, cgs_strv(&d, 1, 2), "x").err.ec, CGS_ALIASING_ERROR));
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(cgs_replace(ref, cgs_strv(&d, 1, 2), "x").err.ec, CGS_ALIASING_ERROR));
         cgs_dstr_deinit(&d);
     }
 
-    TEST("cgs_replace: replacement overlapping dst returns CGS_ALIASING_ERROR");
+    TEST("cgs_replace: replacement overlapping dst fails a cgs_assert and returns CGS_ALIASING_ERROR");
     {
         char arr[32] = "a-b-a";
         char mem[32] = "a-b-a";
@@ -205,15 +362,15 @@ void test_replace() {
         CGS_DStr d = cgs_dstr_init_from("a-b-a");
         CGS_MutStrRef ref = cgs_mutstr_ref(&d);
 
-        ASSERT_EQ(cgs_replace(arr, "-", arr).err.ec, CGS_ALIASING_ERROR);
-        ASSERT_EQ(cgs_replace(arr, "-", cgs_strv(arr, 2, 3)).err.ec, CGS_ALIASING_ERROR);
-        ASSERT_EQ(cgs_replace(arr, "-", cgs_zstrv(arr, 4)).err.ec, CGS_ALIASING_ERROR);
-        ASSERT_EQ(cgs_replace(&sb, "-", &sb).err.ec, CGS_ALIASING_ERROR);
-        ASSERT_EQ(cgs_replace(&sb, "-", cgs_strv(&sb, 2, 3)).err.ec, CGS_ALIASING_ERROR);
-        ASSERT_EQ(cgs_replace(&d, "-", &d).err.ec, CGS_ALIASING_ERROR);
-        ASSERT_EQ(cgs_replace(&d, "-", d).err.ec, CGS_ALIASING_ERROR);
-        ASSERT_EQ(cgs_replace(&d, "-", cgs_strv(&d, 2, 3)).err.ec, CGS_ALIASING_ERROR);
-        ASSERT_EQ(cgs_replace(ref, "-", cgs_strv(&d, 2, 3)).err.ec, CGS_ALIASING_ERROR);
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(cgs_replace(arr, "-", arr).err.ec, CGS_ALIASING_ERROR));
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(cgs_replace(arr, "-", cgs_strv(arr, 2, 3)).err.ec, CGS_ALIASING_ERROR));
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(cgs_replace(arr, "-", cgs_zstrv(arr, 4)).err.ec, CGS_ALIASING_ERROR));
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(cgs_replace(&sb, "-", &sb).err.ec, CGS_ALIASING_ERROR));
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(cgs_replace(&sb, "-", cgs_strv(&sb, 2, 3)).err.ec, CGS_ALIASING_ERROR));
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(cgs_replace(&d, "-", &d).err.ec, CGS_ALIASING_ERROR));
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(cgs_replace(&d, "-", d).err.ec, CGS_ALIASING_ERROR));
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(cgs_replace(&d, "-", cgs_strv(&d, 2, 3)).err.ec, CGS_ALIASING_ERROR));
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(cgs_replace(ref, "-", cgs_strv(&d, 2, 3)).err.ec, CGS_ALIASING_ERROR));
         cgs_dstr_deinit(&d);
     }
 

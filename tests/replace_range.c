@@ -80,7 +80,8 @@ void test_replace_range() {
     TEST("cgs_replace_range: invalid range");;;
     {
         CGS_DStr dstr = cgs_dstr_init_from("test");
-        CGS_Error err = cgs_replace_range(&dstr, 3, 1, "x");
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_replace_range(&dstr, 3, 1, "x"));
         ASSERT_EQ(err.ec, CGS_BAD_RANGE);
         cgs_dstr_deinit(&dstr);
     }
@@ -88,7 +89,8 @@ void test_replace_range() {
     TEST("cgs_replace_range: out of bounds");;;
     {
         CGS_DStr dstr = cgs_dstr_init_from("test");
-        CGS_Error err = cgs_replace_range(&dstr, 0, 100, "x");
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_replace_range(&dstr, 0, 100, "x"));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
         cgs_dstr_deinit(&dstr);
     }
@@ -152,8 +154,8 @@ void test_replace_range() {
     FOR_EACH_MUTSTR("cgs_replace_range: every mutstr_t type, shrinking and errors", "hello",
         ASSERT_EQ(cgs_replace_range(dst, 1, 4, "-").ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(dst, "h-o"));
-        ASSERT_EQ(cgs_replace_range(dst, 0, 4, "x").ec, CGS_INDEX_OUT_OF_BOUNDS);
-        ASSERT_EQ(cgs_replace_range(dst, 2, 1, "x").ec, CGS_BAD_RANGE));
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(cgs_replace_range(dst, 0, 4, "x").ec, CGS_INDEX_OUT_OF_BOUNDS));
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(cgs_replace_range(dst, 2, 1, "x").ec, CGS_BAD_RANGE)));
 
     FOR_EACH_ANYSTR("cgs_replace_range: every anystr_t type as replacement", "ab",
         char b[16] = "x--x";
@@ -163,9 +165,10 @@ void test_replace_range() {
     TEST("cgs_replace_range: begin out of bounds, with end out of bounds and in bounds");
     {
         char a[16] = "hello";
-        ASSERT_EQ(cgs_replace_range(a, 6, 6, "x").ec, CGS_INDEX_OUT_OF_BOUNDS);
+        EXPECT_ASSERT_FAIL(ASSERT_EQ(cgs_replace_range(a, 6, 6, "x").ec, CGS_INDEX_OUT_OF_BOUNDS));
         /* both errors apply here, and the doc doesn't say which one wins */
-        CGS_Error err = cgs_replace_range(a, 6, 2, "x");
+        CGS_Error err;
+        EXPECT_ASSERT_FAIL(err = cgs_replace_range(a, 6, 2, "x"));
         ASSERT_TRUE(err.ec == CGS_INDEX_OUT_OF_BOUNDS || err.ec == CGS_BAD_RANGE);
     }
 

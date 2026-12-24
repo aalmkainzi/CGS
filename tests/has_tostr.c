@@ -80,6 +80,61 @@ void test_has_tostr() {
         ASSERT_TRUE(cgs_has_tostr(CGS_RepeatFmt));
     }
 
+    TEST("cgs_has_tostr: CGS_Error is stringable by default");
+    {
+        ASSERT_TRUE(cgs_has_tostr(CGS_Error));
+    }
+
+    TEST("CGS_Error tostr: every code is written as its name without the CGS_ prefix");
+    {
+        const struct { CGS_Error err; const char *name; } cases[] = {
+            {{CGS_OK},                  "OK"},
+            {{CGS_DST_TOO_SMALL},       "DST_TOO_SMALL"},
+            {{CGS_ALLOC_ERROR},         "ALLOC_ERROR"},
+            {{CGS_INDEX_OUT_OF_BOUNDS}, "INDEX_OUT_OF_BOUNDS"},
+            {{CGS_BAD_RANGE},           "BAD_RANGE"},
+            {{CGS_NOT_FOUND},           "NOT_FOUND"},
+            {{CGS_ALIASING_ERROR},      "ALIASING_ERROR"},
+            {{CGS_ENCODING_ERROR},      "ENCODING_ERROR"},
+            {{CGS_IO_ERROR},            "IO_ERROR"},
+            {{CGS_CALLBACK_EXIT},       "CALLBACK_EXIT"},
+            {{CGS_TOO_MANY_ARGS},       "TOO_MANY_ARGS"},
+            {{CGS_NOT_ENOUGH_ARGS},     "NOT_ENOUGH_ARGS"},
+            {{CGS_BAD_FORMAT},          "BAD_FORMAT"},
+        };
+        for (unsigned int i = 0; i < sizeof cases / sizeof cases[0]; i++)
+        {
+            CGS_DStr d = cgs_dstr_init();
+            ASSERT_EQ(cgs_tostr(&d, cases[i].err).ec, CGS_OK);
+            ASSERT_STR_EQ(&d, cases[i].name);
+            ASSERT_EQ(cgs_tostr_len(cases[i].err), strlen(cases[i].name));
+            cgs_dstr_deinit(&d);
+        }
+    }
+
+    TEST("CGS_Error tostr: as a cgs_fmt argument");
+    {
+        CGS_DStr d = cgs_dstr_init();
+        ASSERT_EQ(cgs_fmt(&d, "err: %[] / %[]", (CGS_Error){CGS_IO_ERROR}, (CGS_Error){CGS_OK}).ec, CGS_OK);
+        ASSERT_STR_EQ(&d, "err: IO_ERROR / OK");
+        cgs_dstr_deinit(&d);
+    }
+
+    TEST("CGS_Error tostr: the error returned by an API call can be written directly");
+    {
+        char out[64];
+        CGS_Result(unsigned) r = cgs_find("abc", "x");
+        ASSERT_EQ(cgs_tostr(out, r.err).ec, CGS_OK);
+        ASSERT_STR_EQ(out, "NOT_FOUND");
+    }
+
+    TEST("CGS_Error tostr: into a too-small fixed buffer");
+    {
+        char out[4];
+        cgs_tostr(out, (CGS_Error){CGS_NOT_FOUND});
+        ASSERT_STR_EQ(out, "NOT"); /* as much as fits is written */
+    }
+
     TEST("cgs_has_tostr: unregistered struct");
     {
         ASSERT_FALSE(cgs_has_tostr(Unregistered));

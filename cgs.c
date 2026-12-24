@@ -557,17 +557,16 @@ CGS_API CGS_DStr cgs__dstr_init(unsigned int cap, CGS_Allocator *allocator)
     cap = cap == 0 ? 1 : cap;
 
     CGS_DStr ret = {.allocator = allocator};
-    if (cap != 0)
-    {
-        CGS_Allocation allocation = cgs_alloc(allocator, unsigned char, cap);
-        ret.chars                 = allocation.ptr;
-        ret.cap                   = (unsigned int)allocation.n;
+    
+    CGS_Allocation allocation = cgs_alloc(allocator, unsigned char, cap);
+    ret.chars                 = allocation.ptr;
+    ret.cap                   = (unsigned int)allocation.n;
 
-        if (ret.chars != NULL && ret.cap != 0)
-        {
-            ret.chars[0] = '\0';
-        }
+    if (ret.chars != NULL && ret.cap != 0)
+    {
+        ret.chars[0] = '\0';
     }
+
     return ret;
 }
 
@@ -1285,32 +1284,6 @@ CGS_API CGS_Error cgs__join(CGS_Writer *dst, CGS_StrViewArray arr, CGS_StrView d
     return err;
 }
 
-CGS_API CGS_Result(CGS_StrView) cgs__next_token(CGS_StrView *base, CGS_StrView delim_set)
-{
-    CGS_StrView rest = cgs__skip_any(*base, delim_set);
-    *base            = rest;
-
-    if (rest.len == 0)
-    {
-        return (CGS_Result(CGS_StrView)) {.val = rest, .err = {CGS_NOT_FOUND}};
-    }
-
-    CGS_StrView tok = cgs__cspn(*base, delim_set);
-
-    base->chars += tok.len;
-    base->len -= tok.len;
-
-    return (CGS_Result(CGS_StrView)) {.val = tok};
-}
-
-CGS_API CGS_Result(CGS_StrView) cgs__zstrv_next_token(CGS_ZStrView *base, CGS_StrView delim_set)
-{
-    CGS_StrView basev = {base->chars, base->len};
-    CGS_Result(CGS_StrView) res = cgs__next_token(&basev, delim_set);
-    *base = (CGS_ZStrView){basev.chars, basev.len};
-    return res;
-}
-
 CGS__NODISCARD("discarding the skipped view")
 CGS_API CGS_StrView cgs__skip(CGS_StrView src, char delim)
 {
@@ -1825,7 +1798,9 @@ CGS_API CGS_Result(unsigned) cgs__dstr_replace(CGS_DStr *dstr, CGS_StrView targe
                 err = cgs__dstr_ensure_cap(dstr, dstr->len + (replacement.len - target.len) + 1);
 
                 if (err.ec != CGS_OK)
-                    return (CGS_Result(unsigned)){.val = replace_count, .err.ec = CGS_ALLOC_ERROR};
+                {
+                    goto out;
+                }
 
                 // shift right
                 memmove(
@@ -1899,9 +1874,10 @@ CGS_API CGS_Result(unsigned) cgs__dstr_replace(CGS_DStr *dstr, CGS_StrView targe
         }
     }
 
-    dstr->chars[dstr->len] = '\0';
 
 out:
+    if (dstr->chars)
+        dstr->chars[dstr->len] = '\0';
     return (CGS_Result(unsigned)) {.val = replace_count, .err = err};
 }
 
@@ -1986,50 +1962,113 @@ CGS_API unsigned int cgs__count(CGS_StrView hay, CGS_StrView needle)
 
 CGS_API CGS_StrView cgs__cspn(CGS_StrView src, CGS_StrView charset)
 {
+    return cgs__cspn_walk(&src, charset);
+}
+
+CGS_API CGS_StrView cgs__cspn_walk(CGS_StrView *walk, CGS_StrView charset)
+{
+    const char *begin = walk->chars;
+
     if (charset.len == 1)
     {
-        char *found = (char *)memchr(src.chars, charset.chars[0], src.len);
+        const char *found = memchr(walk->chars, charset.chars[0], walk->len);
         if (found)
         {
+            ptrdiff_t at = found - walk->chars;
+            walk->len -= at;
+            walk->chars += at;
             return (CGS_StrView) {
-                .chars = src.chars,
-                .len   = (unsigned int)(found - src.chars),
+                .chars = begin,
+                .len   = at,
             };
         }
         else
         {
-            return src;
+            walk->chars += walk->len;
+            walk->len = 0;
+
+            return (CGS_StrView){
+                .chars = begin,
+                .len = walk->chars - begin
+            };
         }
     }
-
-    for (unsigned int i = 0; i < src.len; i++)
+    
+    for (unsigned int i = 0; i < walk->len; i++)
     {
-        if (memchr(charset.chars, src.chars[i], charset.len))
+        if (memchr(charset.chars, walk->chars[i], charset.len))
         {
+            walk->chars += i;
+            walk->len -= i;
+
             return (CGS_StrView) {
-                .chars = src.chars,
+                .chars = begin,
                 .len   = i,
             };
         }
     }
+    
+    walk->chars += walk->len;
+    walk->len = 0;
 
-    return src;
+    return (CGS_StrView){.chars = begin, .len = walk->chars - begin};
 }
 
 CGS_API CGS_StrView cgs__spn(CGS_StrView src, CGS_StrView charset)
 {
-    for (unsigned int i = 0; i < src.len; i++)
+    return cgs__spn_walk(&src, charset);
+}
+
+CGS_API CGS_StrView cgs__spn_walk(CGS_StrView *walk, CGS_StrView charset)
+{
+    const char *begin = walk->chars;
+
+    for (unsigned int i = 0; i < walk->len; i++)
     {
-        if (memchr(charset.chars, src.chars[i], charset.len) == NULL)
+        if (memchr(charset.chars, walk->chars[i], charset.len) == NULL)
         {
+            walk->chars += i;
+            walk->len -= i;
+
             return (CGS_StrView) {
-                .chars = src.chars,
+                .chars = begin,
                 .len   = i,
             };
         }
     }
+    
+    walk->chars += walk->len;
+    walk->len = 0;
 
-    return src;
+    return (CGS_StrView){begin, walk->chars - begin};
+}
+
+CGS_API CGS_StrView cgs__zstrv_cspn(CGS_ZStrView src, CGS_StrView charset)
+{
+    return cgs__cspn((CGS_StrView){src.chars, src.len}, charset);
+}
+
+CGS_API CGS_StrView cgs__zstrv_cspn_walk(CGS_ZStrView *walk, CGS_StrView charset)
+{
+    CGS_StrView as_strv = {walk->chars, walk->len};
+    CGS_StrView ret = cgs__cspn_walk(&as_strv, charset);
+    walk->chars = as_strv.chars;
+    walk->len = as_strv.len;
+    return ret;
+}
+
+CGS_API CGS_StrView  cgs__zstrv_spn(CGS_ZStrView src, CGS_StrView charset)
+{
+    return cgs__spn((CGS_StrView){src.chars, src.len}, charset);
+}
+
+CGS_API CGS_StrView cgs__zstrv_spn_walk(CGS_ZStrView *walk, CGS_StrView charset)
+{
+    CGS_StrView as_strv = {walk->chars, walk->len};
+    CGS_StrView ret = cgs__spn_walk(&as_strv, charset);
+    walk->chars = as_strv.chars;
+    walk->len = as_strv.len;
+    return ret;
 }
 
 CGS_API CGS_StrView cgs__trim_view(CGS_StrView str)
@@ -2805,9 +2844,13 @@ CGS_API CGS_Error cgs__ChainWriter_write(CGS_Writer *dst, CGS_StrView str)
     CGS_ChainWriter *chain_writer = (CGS_ChainWriter *)dst;
 
     CGS_Error err1 = cgs__invoke_writer(chain_writer->a, str);
-    CGS_Error err2 = cgs__invoke_writer(chain_writer->b, str);
+    if (err1.ec == CGS_OK)
+    {
+        CGS_Error err2 = cgs__invoke_writer(chain_writer->b, str);
+        return err2;
+    }
 
-    return err1.ec == CGS_OK ? err2 : err1;
+    return err1;
 }
 
 CGS_PRIVATE CGS_Error cgs__parse_fmt_spec(const char **fmt_walk, CGS_StrView *fmt_arg)
@@ -2897,11 +2940,17 @@ CGS_API CGS_Error cgs__append_fmt(
                     {
                         err = cgs__parse_fmt_spec(&fmt_walk, &spec);
                         if (err.ec != CGS_OK)
+                        {
+                            cgs_assert(0);
                             return err;
+                        }
                     }
 
                     if (fmt_walk[0] != ']')
+                    {
+                        cgs_assert(0);
                         return (CGS_Error) {CGS_BAD_FORMAT};
+                    }
                     fmt_walk += 1;
 
                     const void *obj = objs[next_idx];
@@ -2939,7 +2988,10 @@ CGS_API CGS_Error cgs__append_fmt(
     }
 
     if (err.ec == CGS_OK && !used_explicit_idx && how_many_formatted < nargs)
+    {
+        cgs_assert(0);
         return (CGS_Error) {CGS_TOO_MANY_ARGS};
+    }
 
     return err;
 }

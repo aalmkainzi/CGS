@@ -31,9 +31,10 @@ void test_asprintf() {
         cgs_dstr_deinit(&s);
     }
 
-    TEST("cgs_asprintf: a lone %[] with no arguments writes nothing: non-NULL chars, length 0");
+    TEST("cgs_asprintf: a lone %[] with no arguments fails a cgs_assert (not enough arguments), result is empty with non-NULL chars");
     {
-        CGS_DStr s = cgs_asprintf("%[]");
+        CGS_DStr s;
+        EXPECT_ASSERT_FAIL(s = cgs_asprintf("%[]"));
         ASSERT_NOT_NULL(s.chars);
         ASSERT_EQ(cgs_len(&s), 0);
         ASSERT_TRUE(s.chars && s.chars[0] == '\0');
@@ -108,28 +109,32 @@ void test_asprintf() {
 
     TEST("cgs_asprintf: formatting error keeps what was formatted before it");
     {
-        CGS_DStr s = cgs_asprintf("ok %[] %[5] never", "a", "b");
+        CGS_DStr s;
+        EXPECT_ASSERT_FAIL(s = cgs_asprintf("ok %[] %[5] never", "a", "b"));
         ASSERT_TRUE(cgs_equal(&s, "ok a "));
         cgs_dstr_deinit(&s);
     }
 
     TEST("cgs_asprintf: malformed fmt keeps the text before it");
     {
-        CGS_DStr s = cgs_asprintf("before %[ after", 1);
+        CGS_DStr s;
+        EXPECT_ASSERT_FAIL(s = cgs_asprintf("before %[ after", 1));
         ASSERT_TRUE(cgs_equal(&s, "before "));
         cgs_dstr_deinit(&s);
     }
 
     TEST("cgs_asprintf: not enough arguments keeps the text before it");
     {
-        CGS_DStr s = cgs_asprintf("%[]-%[]", "only");
+        CGS_DStr s;
+        EXPECT_ASSERT_FAIL(s = cgs_asprintf("%[]-%[]", "only"));
         ASSERT_TRUE(cgs_equal(&s, "only-"));
         cgs_dstr_deinit(&s);
     }
 
     TEST("cgs_asprintf: error before anything is written gives non-NULL chars and length 0");
     {
-        CGS_DStr s = cgs_asprintf("%[ never", 1);
+        CGS_DStr s;
+        EXPECT_ASSERT_FAIL(s = cgs_asprintf("%[ never", 1));
         ASSERT_NOT_NULL(s.chars);
         ASSERT_EQ(cgs_len(&s), 0);
         ASSERT_TRUE(s.chars && s.chars[0] == '\0');
@@ -138,7 +143,8 @@ void test_asprintf() {
 
     TEST("cgs_asprintf: index error before anything is written gives non-NULL chars and length 0");
     {
-        CGS_DStr s = cgs_asprintf("%[3]rest", 1);
+        CGS_DStr s;
+        EXPECT_ASSERT_FAIL(s = cgs_asprintf("%[3]rest", 1));
         ASSERT_NOT_NULL(s.chars);
         ASSERT_EQ(cgs_len(&s), 0);
         ASSERT_TRUE(s.chars && s.chars[0] == '\0');
@@ -147,7 +153,8 @@ void test_asprintf() {
 
     TEST("cgs_asprintf: too many arguments still holds the full output");
     {
-        CGS_DStr s = cgs_asprintf("%[]", 1, 2);
+        CGS_DStr s;
+        EXPECT_ASSERT_FAIL(s = cgs_asprintf("%[]", 1, 2));
         ASSERT_TRUE(cgs_equal(&s, "1"));
         cgs_dstr_deinit(&s);
     }
@@ -200,10 +207,11 @@ void test_asprintf() {
         ASSERT_EQ(ta.live_blocks, 0);
     }
 
-    TEST("cgs_asprintf: custom allocator, a lone %[] with no arguments still gives an allocated DStr");
+    TEST("cgs_asprintf: custom allocator, a lone %[] with no arguments fails a cgs_assert (not enough arguments), still gives an allocated DStr");
     {
         TestAllocator ta = make_test_allocator(-1);
-        CGS_DStr s = cgs_asprintf(&ta.base, "%[]");
+        CGS_DStr s;
+        EXPECT_ASSERT_FAIL(s = cgs_asprintf(&ta.base, "%[]"));
         ASSERT_NOT_NULL(s.chars);
         ASSERT_EQ(cgs_len(&s), 0);
         ASSERT_TRUE(s.chars && s.chars[0] == '\0');
@@ -215,7 +223,8 @@ void test_asprintf() {
     TEST("cgs_asprintf: custom allocator, error before any output still gives an allocated DStr");
     {
         TestAllocator ta = make_test_allocator(-1);
-        CGS_DStr s = cgs_asprintf(&ta.base, "%[", 1);
+        CGS_DStr s;
+        EXPECT_ASSERT_FAIL(s = cgs_asprintf(&ta.base, "%[", 1));
         ASSERT_NOT_NULL(s.chars);
         ASSERT_EQ(cgs_len(&s), 0);
         ASSERT_TRUE(s.chars && s.chars[0] == '\0');

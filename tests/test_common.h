@@ -23,7 +23,16 @@ extern int         passed_count;
 extern bool        test_print_all;      // -a / -all: print every test, not just failed ones
 extern bool        test_exit_early;     // -e / -early: exit at the first failure
 extern const char *test_current_name;
+extern const char *test_current_file;   // where the current TEST() is
+extern int         test_current_line;
 extern bool        test_header_printed;
+
+// reports an unexpected cgs_assert failure from cgs.c, if there is one, at file:line (main.c)
+void cgs_test_report_pending_assert_(const char *file, int line);
+
+// every check calls this after evaluating its operands, so a failure inside a check is
+// reported at the line of that check, and any other at the next check
+#define TEST_REPORT_PENDING_ASSERT_() cgs_test_report_pending_assert_(__FILE__, __LINE__)
 
 #define TEST_PRINT_HEADER_() \
 do { \
@@ -35,8 +44,12 @@ do { \
 
 #define TEST(name) \
 do { \
+    /* a failure after the last check of the previous test belongs to that test */ \
+    cgs_test_report_pending_assert_(test_current_file, test_current_line); \
     test_number++; \
     test_current_name   = (name); \
+    test_current_file   = __FILE__; \
+    test_current_line   = __LINE__; \
     test_header_printed = false; \
     if (test_print_all) \
         TEST_PRINT_HEADER_(); \
@@ -57,6 +70,7 @@ do { \
 do { \
     auto actual_   = (a); \
     auto expected_ = (b); \
+    TEST_REPORT_PENDING_ASSERT_(); \
     test_counter++; \
     if (actual_ == expected_) { \
         passed_count++; \
@@ -67,8 +81,10 @@ do { \
 
 #define ASSERT_TRUE(cond) \
 do { \
+    bool ok_ = (cond); \
+    TEST_REPORT_PENDING_ASSERT_(); \
     test_counter++; \
-    if (cond) { \
+    if (ok_) { \
         passed_count++; \
     } else { \
         TEST_FAIL_("Condition false"); \
@@ -77,8 +93,10 @@ do { \
 
 #define ASSERT_FALSE(cond) \
 do { \
+    bool ok_ = !(cond); \
+    TEST_REPORT_PENDING_ASSERT_(); \
     test_counter++; \
-    if (!(cond)) { \
+    if (ok_) { \
         passed_count++; \
     } else { \
         TEST_FAIL_("Condition true"); \
@@ -90,8 +108,10 @@ ASSERT_TRUE(cgs_equal(a, b))
 
 #define ASSERT_NULL(ptr) \
 do { \
+    bool ok_ = (ptr) == NULL; \
+    TEST_REPORT_PENDING_ASSERT_(); \
     test_counter++; \
-    if ((ptr) == NULL) { \
+    if (ok_) { \
         passed_count++; \
     } else { \
         TEST_FAIL_("Expected NULL"); \
@@ -100,13 +120,54 @@ do { \
 
 #define ASSERT_NOT_NULL(ptr) \
 do { \
+    bool ok_ = (ptr) != NULL; \
+    TEST_REPORT_PENDING_ASSERT_(); \
     test_counter++; \
-    if ((ptr) != NULL) { \
+    if (ok_) { \
         passed_count++; \
     } else { \
         TEST_FAIL_("Expected non-NULL"); \
     } \
 } while(0)
+
+/* ── cgs_assert ─────────────────────────────────────────────────────────
+ * cgs.c is built with a cgs_assert that reports to cgs_test_assert_ (main.c) and does
+ * not stop the program. A failed cgs_assert outside these two macros fails the test.
+ *
+ *   EXPECT_ASSERT_FAIL(stmts)  the statements must fail at least one cgs_assert
+ *   EXPECT_ASSERT_PASS(stmts)  the statements must not fail any cgs_assert
+ *
+ * The statements run in their own block: assign results to variables declared outside,
+ * e.g.  CGS_Error err; EXPECT_ASSERT_FAIL(err = cgs_insert(s, "x", 9)); */
+extern int         cgs_test_assert_evals;
+extern int         cgs_test_assert_failures;
+extern bool        cgs_test_assert_expected;
+extern const char *cgs_test_assert_last_expr;
+extern const char *cgs_test_assert_last_file;
+extern int         cgs_test_assert_last_line;
+
+#define EXPECT_ASSERT_(should_fail, ...) \
+do { \
+    TEST_REPORT_PENDING_ASSERT_(); /* don't hide an earlier failure in this block */ \
+    int  failures_before_ = cgs_test_assert_failures; \
+    bool expected_before_ = cgs_test_assert_expected; \
+    cgs_test_assert_expected = true; \
+    { __VA_ARGS__; } \
+    cgs_test_assert_expected = expected_before_; \
+    bool failed_ = cgs_test_assert_failures > failures_before_; \
+    test_counter++; \
+    if (failed_ == (should_fail)) { \
+        passed_count++; \
+    } else if (should_fail) { \
+        TEST_FAIL_("Expected a cgs_assert failure"); \
+    } else { \
+        TEST_FAIL_("Unexpected cgs_assert(%s) failure (%s:%d)", cgs_test_assert_last_expr, \
+                   cgs_test_assert_last_file, cgs_test_assert_last_line); \
+    } \
+} while(0)
+
+#define EXPECT_ASSERT_FAIL(...) EXPECT_ASSERT_(true, __VA_ARGS__)
+#define EXPECT_ASSERT_PASS(...) EXPECT_ASSERT_(false, __VA_ARGS__)
 
 typedef struct CountCtx
 {

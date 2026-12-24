@@ -20,19 +20,6 @@ void test_tostr_len() {
         ASSERT_EQ(cgs_tostr_len(true), 4);   // "true"
     }
 
-    TEST("cgs_tostr_p_len: string and pointer types");;;
-    {
-        int val = 1024;
-        ASSERT_EQ(cgs_tostr_p_len(&val), 4); // "1024"
-        
-        CGS_StrView sv = cgs_strv("hello world");
-        ASSERT_EQ(cgs_tostr_p_len(&sv), 11);
-        
-        CGS_DStr ds = cgs_dstr_init_from("test");
-        ASSERT_EQ(cgs_tostr_p_len(&ds), 4);
-        cgs_dstr_deinit(&ds);
-    }
-
     TEST("cgs_tostr_len: formatters (cgs_nfmt/arrfmt)");;;
     {
         // cgs_nfmt(255, 'X') -> "FF"

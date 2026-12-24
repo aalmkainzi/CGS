@@ -201,18 +201,16 @@ void test_skip() {
         ASSERT_TRUE(walk.chars == src + 2);
     }
 
-    TEST("cgs_skip: StrView walk used with cgs_next_token to parse words");
+    TEST("cgs_skip: StrView walk used with cgs_cspn to parse words");
     {
         CGS_StrView walk = cgs_strv("  one  two ");
         cgs_skip(&walk, ' ');
-        CGS_Result(CGS_StrView) t1 = cgs_next_token(&walk, " ");
+        CGS_StrView t1 = cgs_cspn(&walk, " ");
         cgs_skip(&walk, ' ');
-        CGS_Result(CGS_StrView) t2 = cgs_next_token(&walk, " ");
+        CGS_StrView t2 = cgs_cspn(&walk, " ");
         cgs_skip(&walk, ' ');
-        ASSERT_EQ(t1.err.ec, CGS_OK);
-        ASSERT_EQ(t2.err.ec, CGS_OK);
-        ASSERT_TRUE(cgs_equal(t1.val, "one"));
-        ASSERT_TRUE(cgs_equal(t2.val, "two"));
+        ASSERT_TRUE(cgs_equal(t1, "one"));
+        ASSERT_TRUE(cgs_equal(t2, "two"));
         ASSERT_EQ(walk.len, 0);
     }
 

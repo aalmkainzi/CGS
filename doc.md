@@ -73,18 +73,20 @@ Refers to an appendable type. Can be any of:
 
 Refers to any type that has a registered tostr. A tostr is a function that writes the text
 form of an object to a writer. It has this signature:
+
 ```c++
 CGS_Error tostr(CGS_Writer *dst, T obj, CGS_StrView spec);
 ```
 
 `spec` is the text in the parentheses of a format specifier such as `%[(spec)]`. If there is
-none, it is a view with NULL `chars` and length 0. The error the tostr returns is passed on to
+none, it is a view with NULL chars and length 0. The error the tostr returns is passed on to
 the caller, so it should return any error from writing to `dst`.
 
-To make a type stringable, declare its tostr, define CGS_ADD_TOSTR as `T, my_type_tostr`,
-then include cgs.h, again if it was already included.
+To make a type a valid <a href="#stringable_t">`stringable_t`</a>, declare its tostr, define `CGS_ADD_TOSTR` as the type and
+its tostr separated by a comma, for example `Point, point_tostr`, then include cgs.h, again
+if it was already included.
 
-By default, these types are stringable:
+By default, these types are <a href="#stringable_t">`stringable_t`</a>:
 - <a href="#anystr_t">`anystr_t`</a>
 - All standard integer types. `char` and `unsigned char` are written as characters, not decimals.
 - float and double
@@ -92,22 +94,28 @@ By default, these types are stringable:
 - CGS_ArrayFmt
 - CGS_AlignFmt
 - CGS_RepeatFmt
-- <a href="#CGS_Error">`CGS_Error`</a>
+- <a href="#CGS_Error">`CGS_Error`</a>. Written as its code's name without the `CGS_` prefix (e.g. `"ALLOC_ERROR"`).
+
+Built-in types accept no spec.
 
 
 ### Examples
 ```c
 #include "cgs.h"
 typedef struct { int x, y; } Point;
+
 CGS_Error point_tostr(CGS_Writer *dst, Point p, CGS_StrView spec)
 {
     return cgs_appendf(dst, "(%[], %[])", p.x, p.y);
 }
+
 #define CGS_ADD_TOSTR Point, point_tostr
 #include "cgs.h"
+
 int main()
 {
-    cgs_printfln("%[]", (Point){1, 2}); // prints "(1, 2)"
+    Point p = {1, 2};
+    cgs_printfln("%[]", p); // prints "(1, 2)"
 }
 ```
 
@@ -169,8 +177,8 @@ Operations that don't fit in its capacity return `CGS_DST_TOO_SMALL`.
 
 ### Description
 
-A view into part of another string. Not guaranteed to be null-terminated. It must not
-partially overlap a mutable string passed to the same function.
+A view into part of another string. Not guaranteed to be null-terminated. A source view must
+lie entirely inside or entirely outside a mutable string passed to the same function.
 
 <a id="CGS_ZStrView"></a>
 
@@ -218,6 +226,11 @@ A struct holding an error code in its `ec` member. The codes are:
 - `CGS_NOT_ENOUGH_ARGS`: a format string uses more arguments than were passed.
 - `CGS_BAD_FORMAT`: a format string is malformed.
 
+`CGS_INDEX_OUT_OF_BOUNDS`, `CGS_BAD_RANGE`, `CGS_ALIASING_ERROR`, `CGS_BAD_FORMAT`,
+`CGS_NOT_ENOUGH_ARGS` and `CGS_TOO_MANY_ARGS` are also checked with `cgs_assert`, which calls
+assert by default and so stops the program. They are only returned if `cgs_assert` is
+defined in cgs.c to not stop it.
+
 <a id="CGS_Writer"></a>
 
 ## `CGS_Writer`
@@ -240,9 +253,9 @@ calling <a href="#cgs_writer_ptr">`cgs_writer_ptr(writer)`</a>.
 
 ### Description
 
-A writer that forwards everything written to it to two other writers. A pointer to it is a
-valid <a href="#writer_t">`writer_t`</a>.
-
+A writer that forwards everything written to it to two other writers, `a` and `b`. A pointer
+to it is a valid <a href="#writer_t">`writer_t`</a>. If writing to `a` fails, `b` is not written to and the error is
+returned.
 A <a href="#CGS_Writer">`CGS_Writer`</a> pointer to one can be constructed by calling <a href="#cgs_writer_ptr">`cgs_writer_ptr(a, b)`</a> with two
 <a href="#writer_t">`writer_t`</a> arguments.
 
@@ -351,7 +364,6 @@ constant.
 - <a href="#cgs_split">`cgs_split`</a>
 - <a href="#cgs_split_foreach">`cgs_split_foreach`</a>
 - <a href="#cgs_join">`cgs_join`</a>
-- <a href="#cgs_next_token">`cgs_next_token`</a>
 - <a href="#cgs_skip">`cgs_skip`</a>
 - <a href="#cgs_skip_any">`cgs_skip_any`</a>
 - <a href="#cgs_advance">`cgs_advance`</a>
@@ -774,32 +786,71 @@ assert(cgs_count("a,b,c", ',') == 2);
 <a id="cgs_spn"></a>
 ## `cgs_spn`
 ### Synopsis
+1.
+
 ```c++
 CGS_StrView cgs_spn(anystr_t src, anystr_t charset);
+```
+2.
+
+```c++
+CGS_StrView cgs_spn(CGS_StrView *src, anystr_t charset);
+```
+3.
+
+```c++
+CGS_StrView cgs_spn(CGS_ZStrView *src, anystr_t charset);
 ```
 
 ### Description
 
-Finds the longest leading section of `src` that only contains characters found in `charset`.
+1. Finds the longest leading section of `src` that only contains characters found in `charset`.
+2. Same as (1), but for the view that `src` points to, which is then moved past the section.
+3. Same as (2), but `src` points to a <a href="#CGS_ZStrView">`CGS_ZStrView`</a>.
+
 ### Return
 
-A <a href="#CGS_StrView">`CGS_StrView`</a> of that section into `src`. It is empty if `src` doesn't start with a character
-of `charset`.
+A <a href="#CGS_StrView">`CGS_StrView`</a> of that section. It is empty if the string doesn't start with a character of
+`charset`.
+### Examples
+
+```c
+CGS_StrView walk = cgs_strv("123abc");
+CGS_StrView digits = cgs_spn(&walk, "0123456789");
+assert(cgs_equal(digits, "123") && cgs_equal(walk, "abc"));
+```
+
+
 
 <a id="cgs_cspn"></a>
 ## `cgs_cspn`
 ### Synopsis
+1.
+
 ```c++
 CGS_StrView cgs_cspn(anystr_t src, anystr_t charset);
+```
+2.
+
+```c++
+CGS_StrView cgs_cspn(CGS_StrView *src, anystr_t charset);
+```
+3.
+
+```c++
+CGS_StrView cgs_cspn(CGS_ZStrView *src, anystr_t charset);
 ```
 
 ### Description
 
-Finds the longest leading section of `src` that contains no characters found in `charset`.
+1. Finds the longest leading section of `src` that contains no characters found in `charset`.
+2. Same as (1), but for the view that `src` points to, which is then moved past the section.
+3. Same as (2), but `src` points to a <a href="#CGS_ZStrView">`CGS_ZStrView`</a>.
+
 ### Return
 
-A <a href="#CGS_StrView">`CGS_StrView`</a> of that section into `src`. It is empty if `src` starts with a character of
-`charset`, and it is all of `src` if `src` has none.
+A <a href="#CGS_StrView">`CGS_StrView`</a> of that section. It is empty if the string starts with a character of
+`charset`, and it is all of the string if it has none.
 
 <a id="cgs_trim_view"></a>
 ## `cgs_trim_view`
@@ -952,12 +1003,16 @@ fills up gets only the first part of `replacement` that fits, the occurrences af
 left as they are, and no other characters of `dst` are lost.
 ### Return
 
-- If `target` or `replacement` overlaps `dst`, `.err.ec` is `CGS_ALIASING_ERROR`.
+- If `target` or `replacement` overlaps `dst`, `.err.ec` is `CGS_ALIASING_ERROR`. This is also
+  checked with cgs_assert, which stops the program by default, so the error is only returned if
+  cgs_assert is predefined to not stop it.
 - If a fixed-capacity `dst` is too small, `.err.ec` is `CGS_DST_TOO_SMALL` and `.val` is the
   number of occurrences replaced, counting the partly replaced one.
-- If `dst` is a <a href="#CGS_DStr">`CGS_DStr`</a> and reallocating it fails, `.err.ec` is `CGS_ALLOC_ERROR` and `dst` is
-  unchanged.
-- Otherwise, `.err.ec` is `CGS_OK` and `.val` is the number of replacements.
+- If `dst` is a <a href="#CGS_DStr">`CGS_DStr`</a> and reallocating it fails, `.err.ec` is `CGS_ALLOC_ERROR`. Occurrences
+  replaced before the failure stay replaced, and the rest are left as they are.
+- Otherwise, `.err.ec` is `CGS_OK`
+
+`.val` is the number of replacements.
 
 <a id="cgs_replace_first"></a>
 ## `cgs_replace_first`
@@ -1012,7 +1067,8 @@ CGS_StrViewArray cgs_split(anystr_t src, anystr_t delim, CGS_Allocator *allocato
 ### Description
 
 Splits `src` at every non-overlapping occurrence of `delim`, scanning left to right. Empty
-substrings are kept. The array is allocated with `allocator`.
+substrings are kept. If `delim` is empty, `src` is split into its individual characters. The
+array is allocated with `allocator`.
 ### Return
 
 A <a href="#CGS_StrViewArray">`CGS_StrViewArray`</a> of views into `src`. The views are valid only as long as `src` is. Release
@@ -1024,14 +1080,14 @@ and capacity are 0.
 ## `cgs_split_foreach`
 ### Synopsis
 ```c++
-for cgs_split_foreach(anystr_t src, anystr_t delim, name);
+cgs_split_foreach(anystr_t src, anystr_t delim, name);
 ```
 
 ### Description
 
-Expands into a loop header that iterates over the substrings of `src`, split at every
-non-overlapping occurrence of `delim`, scanning left to right. Empty substrings are kept. In
-each iteration, `name` is a <a href="#CGS_StrView">`CGS_StrView`</a> of the current substring. Nothing is allocated.
+Expands into a loop header that iterates over the same substrings that <a href="#cgs_split">`cgs_split`</a> returns for
+`src` and `delim`, in order, without allocating. In each iteration, `name` is a <a href="#CGS_StrView">`CGS_StrView`</a> of
+the current substring.
 ### Return
 
 None.
@@ -1073,32 +1129,6 @@ assert(cgs_equal(&s, "a, b, c"));
 
 
 
-<a id="cgs_next_token"></a>
-## `cgs_next_token`
-### Synopsis
-1.
-
-```c++
-CGS_Result(CGS_StrView) cgs_next_token(CGS_StrView *walk, anystr_t delim_charset);
-```
-2.
-
-```c++
-CGS_Result(CGS_StrView) cgs_next_token(CGS_ZStrView *walk, anystr_t delim_charset);
-```
-
-### Description
-
-1. Finds the next non-empty, maximal sequence of characters in `*walk` that contains no
-characters found in `delim_charset`, and advances `*walk` to just past that sequence. The
-delimiter ending the sequence, if any, is not consumed.
-2. Same as (1), but `walk` points to a <a href="#CGS_ZStrView">`CGS_ZStrView`</a>.
-
-### Return
-
-- `.err.ec`: `CGS_OK` if such a sequence is found, otherwise `CGS_NOT_FOUND`.
-- `.val`: On `CGS_OK`, a <a href="#CGS_StrView">`CGS_StrView`</a> of that sequence.
-
 <a id="cgs_skip"></a>
 ## `cgs_skip`
 ### Synopsis
@@ -1115,12 +1145,12 @@ CGS_StrView cgs_skip(anystr_t src, char delim);
 3.
 
 ```c++
-void cgs_skip(CGS_StrView *walk, char delim);
+void cgs_skip(CGS_StrView *src, char delim);
 ```
 4.
 
 ```c++
-void cgs_skip(CGS_ZStrView *walk, char delim);
+void cgs_skip(CGS_ZStrView *src, char delim);
 ```
 
 ### Description
@@ -1129,8 +1159,8 @@ void cgs_skip(CGS_ZStrView *walk, char delim);
 `src`.
 2. Same as (1), but only used when `src` is not guaranteed to be null-terminated, which is
 the case only for a <a href="#CGS_StrView">`CGS_StrView`</a>.
-3. Same as (2), but moves the view that `walk` points to instead of returning a new one.
-4. Same as (3), but `walk` points to a <a href="#CGS_ZStrView">`CGS_ZStrView`</a>.
+3. Same as (2), but moves the view that `src` points to instead of returning a new one.
+4. Same as (3), but `src` points to a <a href="#CGS_ZStrView">`CGS_ZStrView`</a>.
 
 ### Return
 
@@ -1170,12 +1200,12 @@ CGS_StrView cgs_skip_any(anystr_t src, anystr_t charset);
 3.
 
 ```c++
-void cgs_skip_any(CGS_StrView *walk, anystr_t charset);
+void cgs_skip_any(CGS_StrView *src, anystr_t charset);
 ```
 4.
 
 ```c++
-void cgs_skip_any(CGS_ZStrView *walk, anystr_t charset);
+void cgs_skip_any(CGS_ZStrView *src, anystr_t charset);
 ```
 
 ### Description
@@ -1184,8 +1214,8 @@ void cgs_skip_any(CGS_ZStrView *walk, anystr_t charset);
 null-terminated, like `src`.
 2. Same as (1), but only used when `src` is not guaranteed to be null-terminated, which is
 the case only for a <a href="#CGS_StrView">`CGS_StrView`</a>.
-3. Same as (2), but moves the view that `walk` points to instead of returning a new one.
-4. Same as (3), but `walk` points to a <a href="#CGS_ZStrView">`CGS_ZStrView`</a>.
+3. Same as (2), but moves the view that `src` points to instead of returning a new one.
+4. Same as (3), but `src` points to a <a href="#CGS_ZStrView">`CGS_ZStrView`</a>.
 
 ### Return
 
@@ -1235,12 +1265,13 @@ void cgs_advance(CGS_ZStrView *src, unsigned int by);
 
 ### Description
 
-1. Gets a view of `src` that starts `by` characters forward. The view is null-terminated, like
-`src`. `by` must not be greater than the length of `src`.
+1. Gets a view of `src` that starts `by` characters forward. The view is null-terminated,
+like `src`. `by` must not be greater than the length of `src`, which is checked with
+cgs_assert. It stops the program by default.
 2. Same as (1), but only used when `src` is not guaranteed to be null-terminated, which is
 the case only for a <a href="#CGS_StrView">`CGS_StrView`</a>.
 3. Same as (2), but moves the view that `src` points to instead of returning a new one.
-4. Same as (3), but `src` is a <a href="#CGS_ZStrView">`CGS_ZStrView`</a>.
+4. Same as (3), but `src` points to a <a href="#CGS_ZStrView">`CGS_ZStrView`</a>.
 
 ### Return
 
@@ -1590,7 +1621,7 @@ is the size of the passed array. `buf` must not be NULL.
 
 ### Return
 
-The constructed <a href="#CGS_StrBuf">`CGS_StrBuf`</a>.
+The constructed <a href="#CGS_StrBuf">`CGS_StrBuf`</a>. It is valid only as long as `buf` is.
 
 <a id="cgs_mutstr_ref"></a>
 ## `cgs_mutstr_ref`
@@ -1674,9 +1705,10 @@ CGS_StrView cgs_strv(anystr_t src, unsigned int begin, unsigned int end);
 
 1. Creates a view of the whole of `src`.
 2. Same as (1), but the view starts at index `begin`. `begin` must not be greater than the
-length of `src`.
+length of `src`, which is checked with cgs_assert. It stops the program by default.
 3. Same as (2), but the view covers the range [begin, end). `begin` must not be greater than
-`end`, and `end` must not be greater than the length of `src`.
+`end`, and `end` must not be greater than the length of `src`. Both are checked with
+cgs_assert.
 
 ### Return
 
@@ -1700,7 +1732,7 @@ CGS_ZStrView cgs_zstrv(zstr_t src, unsigned int begin);
 
 1. Creates a view of the whole of `src`.
 2. Same as (1), but the view starts at index `begin`. `begin` must not be greater than the
-length of `src`.
+length of `src`, which is checked with cgs_assert. It stops the program by default.
 
 ### Return
 
@@ -1794,20 +1826,19 @@ views into it.
 1.
 
 ```c++
-void cgs_tostr_many(mutstr_t dst, ...T);
+void cgs_tostr_many(mutstr_t dst, ...stringable_t);
 ```
 2.
 
 ```c++
-void cgs_append_tostr_many(writer_t dst, ...T);
+void cgs_append_tostr_many(writer_t dst, ...stringable_t);
 ```
 
 ### Description
 
 1. Clears `dst`. For each argument in order, invokes the tostr registered for its type,
 appending to `dst`. Nothing is added between arguments. String arguments must not overlap
-`dst`. Each argument can be of any type T that has a registered tostr, which includes the
-integer types, float, double and all string types.
+`dst`.
 2. Same as (1), but without clearing `dst`.
 
 ### Return
@@ -1828,47 +1859,47 @@ None.
 1.
 
 ```c++
-CGS_Error cgs_fmt(mutstr_t dst, zstr_t fmt, ...T);
+CGS_Error cgs_fmt(mutstr_t dst, zstr_t fmt, ...stringable_t);
 ```
 2.
 
 ```c++
-CGS_Error cgs_sprintf(mutstr_t dst, zstr_t fmt, ...T);
+CGS_Error cgs_sprintf(mutstr_t dst, zstr_t fmt, ...stringable_t);
 ```
 3.
 
 ```c++
-CGS_Error cgs_sprintfln(mutstr_t dst, zstr_t fmt, ...T);
+CGS_Error cgs_sprintfln(mutstr_t dst, zstr_t fmt, ...stringable_t);
 ```
 4.
 
 ```c++
-CGS_Error cgs_appendf(writer_t dst, zstr_t fmt, ...T);
+CGS_Error cgs_appendf(writer_t dst, zstr_t fmt, ...stringable_t);
 ```
 5.
 
 ```c++
-CGS_Error cgs_appendfln(writer_t dst, zstr_t fmt, ...T);
+CGS_Error cgs_appendfln(writer_t dst, zstr_t fmt, ...stringable_t);
 ```
 6.
 
 ```c++
-CGS_Error cgs_fprintf(FILE *dst, zstr_t fmt, ...T);
+CGS_Error cgs_fprintf(FILE *dst, zstr_t fmt, ...stringable_t);
 ```
 7.
 
 ```c++
-CGS_Error cgs_fprintfln(FILE *dst, zstr_t fmt, ...T);
+CGS_Error cgs_fprintfln(FILE *dst, zstr_t fmt, ...stringable_t);
 ```
 8.
 
 ```c++
-CGS_Error cgs_printf(zstr_t fmt, ...T);
+CGS_Error cgs_printf(zstr_t fmt, ...stringable_t);
 ```
 9.
 
 ```c++
-CGS_Error cgs_printfln(zstr_t fmt, ...T);
+CGS_Error cgs_printfln(zstr_t fmt, ...stringable_t);
 ```
 
 ### Description
@@ -1922,12 +1953,12 @@ assert(cgs_equal(&s, "1 + 2 = 2 + 1"));
 1.
 
 ```c++
-CGS_DStr cgs_asprintf(zstr_t fmt, ...T);
+CGS_DStr cgs_asprintf(zstr_t fmt, ...stringable_t);
 ```
 2.
 
 ```c++
-CGS_DStr cgs_asprintf(CGS_Allocator *allocator, zstr_t fmt, ...T);
+CGS_DStr cgs_asprintf(CGS_Allocator *allocator, zstr_t fmt, ...stringable_t);
 ```
 
 ### Description
@@ -1968,8 +1999,8 @@ is one of `'d'`, `'x'`, `'X'`, `'o'` or `'b'`. For float and double, it is one o
 
 ### Return
 
-An object holding the number and, for float and double, the precision. The conversion
-character is part of its type. It can be passed wherever a type with a tostr is accepted.
+An object of a <a href="#stringable_t">`stringable_t`</a> type, holding the number and, for float and double, the precision.
+The conversion character is part of its type.
 
 <a id="cgs_arrfmt"></a>
 ## `cgs_arrfmt`
@@ -1994,39 +2025,38 @@ after the last element, before `close`.
 
 ### Return
 
-A CGS_ArrayFmt. It refers to the elements and strings, so it is valid only as long as they
-are. It can be passed wherever a type with a tostr is accepted.
+A CGS_ArrayFmt, which is a <a href="#stringable_t">`stringable_t`</a>. It refers to the elements and strings, so it is valid
+only as long as they are.
 
 <a id="cgs_alignfmt"></a>
 ## `cgs_alignfmt`
 ### Synopsis
 ```c++
-CGS_AlignFmt cgs_alignfmt(T obj, align_mode, unsigned int width, char fill_char = ' ');
+CGS_AlignFmt cgs_alignfmt(stringable_t obj, align_mode, unsigned int width, char fill_char = ' ');
 ```
 
 ### Description
 
-Wraps `obj` so that its tostr formats it using the tostr of T, aligned within a field of
-`width` characters and padded with `fill_char`. `align_mode` must be one of LEFT, RIGHT or
-CENTER.
+Wraps `obj` so that its tostr writes it aligned within a field of `width` characters, padded
+with `fill_char`. `align_mode` must be one of LEFT, RIGHT or CENTER.
 ### Return
 
-An object with a registered tostr. It holds a pointer to a local copy of `obj`, so it is
-valid only until the end of the current scope.
+An object of a <a href="#stringable_t">`stringable_t`</a> type. It holds a pointer to a local copy of `obj`, so it is valid
+only until the end of the current scope.
 
 <a id="cgs_repeatfmt"></a>
 ## `cgs_repeatfmt`
 ### Synopsis
 ```c++
-CGS_RepeatFmt cgs_repeatfmt(T obj, unsigned int n);
+CGS_RepeatFmt cgs_repeatfmt(stringable_t obj, unsigned int n);
 ```
 
 ### Description
 
-Wraps `obj` so that its tostr formats it `n` times in a row using the tostr of T.
+Wraps `obj` so that its tostr writes it `n` times.
 ### Return
 
-An object with a registered tostr. It holds a pointer to a local copy of `obj`, so it is
+An object of a <a href="#stringable_t">`stringable_t`</a> type. It holds a pointer to a local copy of `obj`, so it is
 valid only until the end of the current scope.
 
 <a id="cgs_tostr"></a>
@@ -2041,37 +2071,37 @@ valid only until the end of the current scope.
 1.
 
 ```c++
-CGS_Error cgs_tostr(mutstr_t dst, T src);
+CGS_Error cgs_tostr(mutstr_t dst, stringable_t src);
 ```
 2.
 
 ```c++
-CGS_Error cgs_append_tostr(writer_t dst, T src);
+CGS_Error cgs_append_tostr(writer_t dst, stringable_t src);
 ```
 3.
 
 ```c++
-CGS_Error cgs_appendln_tostr(writer_t dst, T src);
+CGS_Error cgs_appendln_tostr(writer_t dst, stringable_t src);
 ```
 4.
 
 ```c++
-CGS_Error cgs_fwrite_tostr(FILE *dst, T src);
+CGS_Error cgs_fwrite_tostr(FILE *dst, stringable_t src);
 ```
 5.
 
 ```c++
-CGS_Error cgs_fwriteln_tostr(FILE *dst, T src);
+CGS_Error cgs_fwriteln_tostr(FILE *dst, stringable_t src);
 ```
 6.
 
 ```c++
-CGS_Error cgs_write_tostr(T src);
+CGS_Error cgs_write_tostr(stringable_t src);
 ```
 7.
 
 ```c++
-CGS_Error cgs_writeln_tostr(T src);
+CGS_Error cgs_writeln_tostr(stringable_t src);
 ```
 
 ### Description
@@ -2099,16 +2129,16 @@ bool cgs_has_tostr(typename T);
 
 ### Description
 
-Checks whether a tostr is registered for the type T.
+Checks whether T is a <a href="#stringable_t">`stringable_t`</a>.
 ### Return
 
-`true` if T has a registered tostr, `false` otherwise.
+`true` if T is a <a href="#stringable_t">`stringable_t`</a>, `false` otherwise.
 
 <a id="cgs_tostr_len"></a>
 ## `cgs_tostr_len`
 ### Synopsis
 ```c++
-unsigned int cgs_tostr_len(T src);
+unsigned int cgs_tostr_len(stringable_t src);
 ```
 
 ### Description

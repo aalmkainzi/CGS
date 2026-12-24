@@ -209,18 +209,20 @@ macro(CGS_StrView, strv, arg)               \
 // @ Description:
 //  Refers to any type that has a registered tostr. A tostr is a function that writes the text
 //  form of an object to a writer. It has this signature:
+//
 //  ```c++
 //  CGS_Error tostr(CGS_Writer *dst, T obj, CGS_StrView spec);
 //  ```
 //
 //  `spec` is the text in the parentheses of a format specifier such as `%[(spec)]`. If there is
-//  none, it is a view with NULL `chars` and length 0. The error the tostr returns is passed on to
+//  none, it is a view with NULL chars and length 0. The error the tostr returns is passed on to
 //  the caller, so it should return any error from writing to `dst`.
 //
-//  To make a type stringable, declare its tostr, define CGS_ADD_TOSTR as `T, my_type_tostr`,
-//  then include cgs.h, again if it was already included.
+//  To make a type a valid stringable_t, declare its tostr, define `CGS_ADD_TOSTR` as the type and
+//  its tostr separated by a comma, for example `Point, point_tostr`, then include cgs.h, again
+//  if it was already included.
 //
-//  By default, these types are stringable:
+//  By default, these types are stringable_t:
 //  - anystr_t
 //  - All standard integer types. char and unsigned char are written as characters, not decimals.
 //  - float and double
@@ -228,24 +230,27 @@ macro(CGS_StrView, strv, arg)               \
 //  - CGS_ArrayFmt
 //  - CGS_AlignFmt
 //  - CGS_RepeatFmt
-//  - CGS_Error
+//  - CGS_Error. Written as its code's name without the `CGS_` prefix (e.g. `"ALLOC_ERROR"`).
+//
+//  Built-in types accept no spec.
 // @ Examples:
 //  1.
 //  #include "cgs.h"
 //
 //  typedef struct { int x, y; } Point;
-//
+//  
 //  CGS_Error point_tostr(CGS_Writer *dst, Point p, CGS_StrView spec)
 //  {
 //      return cgs_appendf(dst, "(%[], %[])", p.x, p.y);
 //  }
-//
+//  
 //  #define CGS_ADD_TOSTR Point, point_tostr
 //  #include "cgs.h"
-//
+//  
 //  int main()
 //  {
-//      cgs_printfln("%[]", (Point){1, 2}); // prints "(1, 2)"
+//      Point p = {1, 2};
+//      cgs_printfln("%[]", p); // prints "(1, 2)"
 //  }
 
 typedef struct CGS__INCOMPAT {char c;} CGS__INCOMPAT; // used in generic association to not match with anything
@@ -398,8 +403,8 @@ typedef struct CGS_StrBuf
 
 // @ Type: CGS_StrView
 // @ Description:
-//  A view into part of another string. Not guaranteed to be null-terminated. It must not
-//  partially overlap a mutable string passed to the same function.
+//  A view into part of another string. Not guaranteed to be null-terminated. A source view must
+//  lie entirely inside or entirely outside a mutable string passed to the same function.
 typedef struct CGS_StrView
 {
     const char *chars;
@@ -494,6 +499,11 @@ enum CGS__ErrorCode
 //  - CGS_TOO_MANY_ARGS: more arguments were passed than a format string uses.
 //  - CGS_NOT_ENOUGH_ARGS: a format string uses more arguments than were passed.
 //  - CGS_BAD_FORMAT: a format string is malformed.
+//
+//  CGS_INDEX_OUT_OF_BOUNDS, CGS_BAD_RANGE, CGS_ALIASING_ERROR, CGS_BAD_FORMAT,
+//  CGS_NOT_ENOUGH_ARGS and CGS_TOO_MANY_ARGS are also checked with `cgs_assert`, which calls
+//  assert by default and so stops the program. They are only returned if `cgs_assert` is
+//  defined in cgs.c to not stop it.
 typedef struct CGS_Error
 {
     unsigned char ec;
@@ -560,9 +570,9 @@ typedef struct CGS_MutStrRefWriter
 
 // @ Type: CGS_ChainWriter
 // @ Description:
-//  A writer that forwards everything written to it to two other writers. A pointer to it is a
-//  valid writer_t.
-//
+//  A writer that forwards everything written to it to two other writers, `a` and `b`. A pointer
+//  to it is a valid writer_t. If writing to `a` fails, `b` is not written to and the error is
+//  returned.
 //  A CGS_Writer pointer to one can be constructed by calling cgs_writer_ptr(a, b) with two
 //  writer_t arguments.
 // @ Examples:
@@ -973,25 +983,64 @@ cgs__count(cgs__strv_1(anystr_hay), cgs__strv_1_allow_char(anystr_needle))
 
 // @ API: cgs_spn
 // @ Synopsis:
-//  CGS_StrView cgs_spn(anystr_t src, anystr_t charset);
+//  1. CGS_StrView cgs_spn(anystr_t src, anystr_t charset);
+//  2. CGS_StrView cgs_spn(CGS_StrView *src, anystr_t charset);
+//  3. CGS_StrView cgs_spn(CGS_ZStrView *src, anystr_t charset);
 // @ Description:
-//  Finds the longest leading section of `src` that only contains characters found in `charset`.
+//  1. Finds the longest leading section of `src` that only contains characters found in `charset`.
+//  2. Same as (1), but for the view that `src` points to, which is then moved past the section.
+//  3. Same as (2), but `src` points to a CGS_ZStrView.
 // @ Return:
-//  A CGS_StrView of that section into `src`. It is empty if `src` doesn't start with a character
-//  of `charset`.
-#define cgs_spn(anystr, anystr_charset) \
-cgs__spn(cgs__strv_1(anystr), cgs__strv_1(anystr_charset))
+//  A CGS_StrView of that section. It is empty if the string doesn't start with a character of
+//  `charset`.
+// @ Examples:
+//  1.
+//  CGS_StrView walk = cgs_strv("123abc");
+//  CGS_StrView digits = cgs_spn(&walk, "0123456789");
+//  assert(cgs_equal(digits, "123") && cgs_equal(walk, "abc"));
+#define cgs_spn(anystr, anystr_charset)       \
+_Generic(anystr,                              \
+    CGS_StrView* : cgs__spn_walk,             \
+    CGS_ZStrView*: cgs__zstrv_spn_walk,       \
+    CGS_StrView  : cgs__spn,                  \
+    default      : cgs__zstrv_spn             \
+)(                                            \
+    _Generic(anystr,                          \
+        CGS_StrView* : anystr,                \
+        CGS_ZStrView*: anystr,                \
+        CGS_StrView  : anystr,                \
+        default      : cgs__zstrv_1(cgs__coerce_not3(anystr, CGS_StrView*, CGS_ZStrView*, CGS_StrView, CGS_ZStrView)) \
+    ),                                        \
+    cgs__strv_1(anystr_charset)               \
+)
 
 // @ API: cgs_cspn
 // @ Synopsis:
-//  CGS_StrView cgs_cspn(anystr_t src, anystr_t charset);
+//  1. CGS_StrView cgs_cspn(anystr_t src, anystr_t charset);
+//  2. CGS_StrView cgs_cspn(CGS_StrView *src, anystr_t charset);
+//  3. CGS_StrView cgs_cspn(CGS_ZStrView *src, anystr_t charset);
 // @ Description:
-//  Finds the longest leading section of `src` that contains no characters found in `charset`.
+//  1. Finds the longest leading section of `src` that contains no characters found in `charset`.
+//  2. Same as (1), but for the view that `src` points to, which is then moved past the section.
+//  3. Same as (2), but `src` points to a CGS_ZStrView.
 // @ Return:
-//  A CGS_StrView of that section into `src`. It is empty if `src` starts with a character of
-//  `charset`, and it is all of `src` if `src` has none.
-#define cgs_cspn(anystr, anystr_charset) \
-cgs__cspn(cgs__strv_1(anystr), cgs__strv_1(anystr_charset))
+//  A CGS_StrView of that section. It is empty if the string starts with a character of
+//  `charset`, and it is all of the string if it has none.
+#define cgs_cspn(anystr, anystr_charset)      \
+_Generic(anystr,                              \
+    CGS_StrView* : cgs__cspn_walk,            \
+    CGS_ZStrView*: cgs__zstrv_cspn_walk,      \
+    CGS_StrView  : cgs__cspn,                 \
+    default      : cgs__zstrv_cspn            \
+)(                                            \
+    _Generic(anystr,                          \
+        CGS_StrView* : anystr,                \
+        CGS_ZStrView*: anystr,                \
+        CGS_StrView  : anystr,                \
+        default      : cgs__zstrv_1(cgs__coerce_not3(anystr, CGS_StrView*, CGS_ZStrView*, CGS_StrView, CGS_ZStrView)) \
+    ),                                        \
+    cgs__strv_1(anystr_charset)               \
+)
 
 // @ API: cgs_trim_view
 // @ Synopsis:
@@ -1092,12 +1141,16 @@ cgs__toupper(cgs__fmutstr_ref(mutstr))
 //  fills up gets only the first part of `replacement` that fits, the occurrences after it are
 //  left as they are, and no other characters of `dst` are lost.
 // @ Return:
-//  - If `target` or `replacement` overlaps `dst`, `.err.ec` is CGS_ALIASING_ERROR.
+//  - If `target` or `replacement` overlaps `dst`, `.err.ec` is `CGS_ALIASING_ERROR`. This is also
+//    checked with cgs_assert, which stops the program by default, so the error is only returned if
+//    cgs_assert is predefined to not stop it.
 //  - If a fixed-capacity `dst` is too small, `.err.ec` is CGS_DST_TOO_SMALL and `.val` is the
 //    number of occurrences replaced, counting the partly replaced one.
-//  - If `dst` is a CGS_DStr and reallocating it fails, `.err.ec` is CGS_ALLOC_ERROR and `dst` is
-//    unchanged.
-//  - Otherwise, `.err.ec` is CGS_OK and `.val` is the number of replacements.
+//  - If `dst` is a CGS_DStr and reallocating it fails, `.err.ec` is CGS_ALLOC_ERROR. Occurrences
+//    replaced before the failure stay replaced, and the rest are left as they are.
+//  - Otherwise, `.err.ec` is CGS_OK
+//
+//  `.val` is the number of replacements.
 #define cgs_replace(mutstr_dst, anystr_target, anystr_replacement) \
 _Generic(mutstr_dst, \
     CGS_MutStrRef : cgs__mutstr_ref_replace(cgs__coerce((mutstr_dst), CGS_MutStrRef), cgs__strv_1(anystr_target), cgs__strv_1(anystr_replacement)), \
@@ -1153,7 +1206,8 @@ _Generic(mutstr_dst, \
 //  CGS_StrViewArray cgs_split(anystr_t src, anystr_t delim, CGS_Allocator *allocator = cgs_get_default_allocator());
 // @ Description:
 //  Splits `src` at every non-overlapping occurrence of `delim`, scanning left to right. Empty
-//  substrings are kept. The array is allocated with `allocator`.
+//  substrings are kept. If `delim` is empty, `src` is split into its individual characters. The
+//  array is allocated with `allocator`.
 // @ Return:
 //  A CGS_StrViewArray of views into `src`. The views are valid only as long as `src` is. Release
 //  the array with cgs_dealloc(allocator, arr.strs, CGS_StrView, arr.cap) when done. This only
@@ -1173,11 +1227,11 @@ typedef struct CGS__SplitForeachIter
 
 // @ API: cgs_split_foreach
 // @ Synopsis:
-//  for cgs_split_foreach(anystr_t src, anystr_t delim, name);
+//  cgs_split_foreach(anystr_t src, anystr_t delim, name);
 // @ Description:
-//  Expands into a loop header that iterates over the substrings of `src`, split at every
-//  non-overlapping occurrence of `delim`, scanning left to right. Empty substrings are kept. In
-//  each iteration, `name` is a CGS_StrView of the current substring. Nothing is allocated.
+//  Expands into a loop header that iterates over the same substrings that cgs_split returns for
+//  `src` and `delim`, in order, without allocating. In each iteration, `name` is a CGS_StrView of
+//  the current substring.
 // @ Return:
 //  None.
 // @ Examples:
@@ -1210,37 +1264,19 @@ for (CGS__SplitForeachIter cgs__iter = cgs__split_foreach_begin(&cgs__base, &nam
 #define cgs_join(mutstr_dst, strv_arr, anystr_delim) \
 cgs__join(cgs_writer_ptr(cgs__clear_and_return(cgs_mutstr_ref(mutstr_dst))), strv_arr, cgs__strv_1(anystr_delim))
 
-// @ API: cgs_next_token
-// @ Synopsis:
-//  1. CGS_Result(CGS_StrView) cgs_next_token(CGS_StrView *walk, anystr_t delim_charset);
-//  2. CGS_Result(CGS_StrView) cgs_next_token(CGS_ZStrView *walk, anystr_t delim_charset);
-// @ Description:
-//  1. Finds the next non-empty, maximal sequence of characters in `*walk` that contains no
-//     characters found in `delim_charset`, and advances `*walk` to just past that sequence. The
-//     delimiter ending the sequence, if any, is not consumed.
-//  2. Same as (1), but `walk` points to a CGS_ZStrView.
-// @ Return:
-//  - `.err.ec`: CGS_OK if such a sequence is found, otherwise CGS_NOT_FOUND.
-//  - `.val`: On CGS_OK, a CGS_StrView of that sequence.
-#define cgs_next_token(strv_ptr, delim_set) \
-_Generic(strv_ptr,                          \
-    CGS_StrView* : cgs__next_token,         \
-    CGS_ZStrView*: cgs__zstrv_next_token    \
-)(strv_ptr, cgs__strv_1(delim_set))
-
 // @ API: cgs_skip
 // @ Synopsis:
 //  1. CGS_ZStrView cgs_skip(zstr_t src, char delim);
 //  2. CGS_StrView cgs_skip(anystr_t src, char delim);
-//  3. void cgs_skip(CGS_StrView *walk, char delim);
-//  4. void cgs_skip(CGS_ZStrView *walk, char delim);
+//  3. void cgs_skip(CGS_StrView *src, char delim);
+//  4. void cgs_skip(CGS_ZStrView *src, char delim);
 // @ Description:
 //  1. Skips the leading occurrences of `delim` in `src`. The result is null-terminated, like
 //     `src`.
 //  2. Same as (1), but only used when `src` is not guaranteed to be null-terminated, which is
 //     the case only for a CGS_StrView.
-//  3. Same as (2), but moves the view that `walk` points to instead of returning a new one.
-//  4. Same as (3), but `walk` points to a CGS_ZStrView.
+//  3. Same as (2), but moves the view that `src` points to instead of returning a new one.
+//  4. Same as (3), but `src` points to a CGS_ZStrView.
 // @ Return:
 //  1. A CGS_ZStrView of `src` after its leading occurrences of `delim`.
 //  2. A CGS_StrView of `src` after its leading occurrences of `delim`.
@@ -1266,15 +1302,15 @@ _Generic(anystr_src, \
 // @ Synopsis:
 //  1. CGS_ZStrView cgs_skip_any(zstr_t src, anystr_t charset);
 //  2. CGS_StrView cgs_skip_any(anystr_t src, anystr_t charset);
-//  3. void cgs_skip_any(CGS_StrView *walk, anystr_t charset);
-//  4. void cgs_skip_any(CGS_ZStrView *walk, anystr_t charset);
+//  3. void cgs_skip_any(CGS_StrView *src, anystr_t charset);
+//  4. void cgs_skip_any(CGS_ZStrView *src, anystr_t charset);
 // @ Description:
 //  1. Skips the leading characters of `src` that are found in `charset`. The result is
 //     null-terminated, like `src`.
 //  2. Same as (1), but only used when `src` is not guaranteed to be null-terminated, which is
 //     the case only for a CGS_StrView.
-//  3. Same as (2), but moves the view that `walk` points to instead of returning a new one.
-//  4. Same as (3), but `walk` points to a CGS_ZStrView.
+//  3. Same as (2), but moves the view that `src` points to instead of returning a new one.
+//  4. Same as (3), but `src` points to a CGS_ZStrView.
 // @ Return:
 //  1. A CGS_ZStrView of `src` after its leading characters found in `charset`.
 //  2. A CGS_StrView of `src` after its leading characters found in `charset`.
@@ -1299,8 +1335,6 @@ _Generic(anystr_src, \
 #define cgs__advance_macro_zstr(T, name, arg) \
 T: cgs__zstrv_advance(cgs__zstrv_1(cgs__coerce(CGS__ARG1 arg, T)), CGS__ARG2 arg),
 
-// TODO if the zstrv walk approach worked, let's replace this with it.
-
 // @ API: cgs_advance
 // @ Synopsis:
 //  1. CGS_ZStrView cgs_advance(zstr_t src, unsigned int by);
@@ -1308,12 +1342,13 @@ T: cgs__zstrv_advance(cgs__zstrv_1(cgs__coerce(CGS__ARG1 arg, T)), CGS__ARG2 arg
 //  3. void cgs_advance(CGS_StrView *src, unsigned int by);
 //  4. void cgs_advance(CGS_ZStrView *src, unsigned int by);
 // @ Description:
-//  1. Gets a view of `src` that starts `by` characters forward. The view is null-terminated, like
-//     `src`. `by` must not be greater than the length of `src`.
+//  1. Gets a view of `src` that starts `by` characters forward. The view is null-terminated,
+//     like `src`. `by` must not be greater than the length of `src`, which is checked with
+//     cgs_assert. It stops the program by default.
 //  2. Same as (1), but only used when `src` is not guaranteed to be null-terminated, which is
 //     the case only for a CGS_StrView.
 //  3. Same as (2), but moves the view that `src` points to instead of returning a new one.
-//  4. Same as (3), but `src` is a CGS_ZStrView.
+//  4. Same as (3), but `src` points to a CGS_ZStrView.
 // @ Return:
 //  1. A CGS_ZStrView of `src` that starts `by` characters forward.
 //  2. A CGS_StrView of `src` that starts `by` characters forward.
@@ -1619,7 +1654,7 @@ cgs__strbuf_from_cstr_cap(_Generic((cstr), char*:(char*)(cstr), unsigned char*:(
 //     is the size of the passed array. `buf` must not be NULL.
 //  2. Same as (1), but the capacity is `n`, which must not be 0.
 // @ Return:
-//  The constructed CGS_StrBuf.
+//  The constructed CGS_StrBuf. It is valid only as long as `buf` is.
 #define cgs_strbuf_init_from_buf(buf, ...) \
 CGS__MACRO_OVERLOAD(cgs__strbuf_init_from_buf, buf __VA_OPT__(,) __VA_ARGS__)
 
@@ -1722,9 +1757,10 @@ cgs__mutstr_ref_commit_appender(cgs_mutstr_ref(mutstr_owner), appender)
 // @ Description:
 //  1. Creates a view of the whole of `src`.
 //  2. Same as (1), but the view starts at index `begin`. `begin` must not be greater than the
-//     length of `src`.
+//     length of `src`, which is checked with cgs_assert. It stops the program by default.
 //  3. Same as (2), but the view covers the range [begin, end). `begin` must not be greater than
-//     `end`, and `end` must not be greater than the length of `src`.
+//     `end`, and `end` must not be greater than the length of `src`. Both are checked with
+//     cgs_assert.
 // @ Return:
 //  The constructed CGS_StrView. It is valid only as long as the data it views.
 #define cgs_strv(anystr, ...) \
@@ -1767,7 +1803,7 @@ _Generic(anystr_or_char, \
 // @ Description:
 //  1. Creates a view of the whole of `src`.
 //  2. Same as (1), but the view starts at index `begin`. `begin` must not be greater than the
-//     length of `src`.
+//     length of `src`, which is checked with cgs_assert. It stops the program by default.
 // @ Return:
 //  The constructed CGS_ZStrView. It is valid only as long as the data it views.
 #define cgs_zstrv(zstr, ...) \
@@ -1870,13 +1906,12 @@ CGS__FOREACH(cgs__tostr_each, __VA_ARGS__); \
 
 // @ API: cgs_tostr_many, cgs_append_tostr_many
 // @ Synopsis:
-//  1. void cgs_tostr_many(mutstr_t dst, ...T);
-//  2. void cgs_append_tostr_many(writer_t dst, ...T);
+//  1. void cgs_tostr_many(mutstr_t dst, ...stringable_t);
+//  2. void cgs_append_tostr_many(writer_t dst, ...stringable_t);
 // @ Description:
 //  1. Clears `dst`. For each argument in order, invokes the tostr registered for its type,
 //     appending to `dst`. Nothing is added between arguments. String arguments must not overlap
-//     `dst`. Each argument can be of any type T that has a registered tostr, which includes the
-//     integer types, float, double and all string types.
+//     `dst`.
 //  2. Same as (1), but without clearing `dst`.
 // @ Return:
 //  None.
@@ -1925,15 +1960,15 @@ cgs__as_ptr(a),
 
 // @ API: cgs_fmt, cgs_sprintf, cgs_sprintfln, cgs_appendf, cgs_appendfln, cgs_fprintf, cgs_fprintfln, cgs_printf, cgs_printfln
 // @ Synopsis:
-//  1. CGS_Error cgs_fmt(mutstr_t dst, zstr_t fmt, ...T);
-//  2. CGS_Error cgs_sprintf(mutstr_t dst, zstr_t fmt, ...T);
-//  3. CGS_Error cgs_sprintfln(mutstr_t dst, zstr_t fmt, ...T);
-//  4. CGS_Error cgs_appendf(writer_t dst, zstr_t fmt, ...T);
-//  5. CGS_Error cgs_appendfln(writer_t dst, zstr_t fmt, ...T);
-//  6. CGS_Error cgs_fprintf(FILE *dst, zstr_t fmt, ...T);
-//  7. CGS_Error cgs_fprintfln(FILE *dst, zstr_t fmt, ...T);
-//  8. CGS_Error cgs_printf(zstr_t fmt, ...T);
-//  9. CGS_Error cgs_printfln(zstr_t fmt, ...T);
+//  1. CGS_Error cgs_fmt(mutstr_t dst, zstr_t fmt, ...stringable_t);
+//  2. CGS_Error cgs_sprintf(mutstr_t dst, zstr_t fmt, ...stringable_t);
+//  3. CGS_Error cgs_sprintfln(mutstr_t dst, zstr_t fmt, ...stringable_t);
+//  4. CGS_Error cgs_appendf(writer_t dst, zstr_t fmt, ...stringable_t);
+//  5. CGS_Error cgs_appendfln(writer_t dst, zstr_t fmt, ...stringable_t);
+//  6. CGS_Error cgs_fprintf(FILE *dst, zstr_t fmt, ...stringable_t);
+//  7. CGS_Error cgs_fprintfln(FILE *dst, zstr_t fmt, ...stringable_t);
+//  8. CGS_Error cgs_printf(zstr_t fmt, ...stringable_t);
+//  9. CGS_Error cgs_printfln(zstr_t fmt, ...stringable_t);
 // @ Description:
 //  1. Clears `dst`, then writes `fmt` to it, replacing each format specifier with an argument
 //     formatted by the tostr registered for its type. Arguments are counted from 0. String
@@ -2000,8 +2035,8 @@ cgs__fmt_helper(cgs__appendln_fmt_, cgs_writer_ptr(cgs__clear_and_return(cgs__mu
 
 // @ API: cgs_asprintf
 // @ Synopsis:
-//  1. CGS_DStr cgs_asprintf(zstr_t fmt, ...T);
-//  2. CGS_DStr cgs_asprintf(CGS_Allocator *allocator, zstr_t fmt, ...T);
+//  1. CGS_DStr cgs_asprintf(zstr_t fmt, ...stringable_t);
+//  2. CGS_DStr cgs_asprintf(CGS_Allocator *allocator, zstr_t fmt, ...stringable_t);
 // @ Description:
 //  1. Creates a CGS_DStr using the default allocator and formats `fmt` into it, as cgs_fmt does.
 //     Any error from formatting is discarded. To detect errors, call cgs_fmt on a CGS_DStr
@@ -2189,8 +2224,8 @@ CGS__FLOATING_FMT_LAST_GENERIC_ASSOC(ty, extra),
 //     'g', 'G', 'a' or 'A'.
 //  2. Same as (1), but only for float and double, using `precision`.
 // @ Return:
-//  An object holding the number and, for float and double, the precision. The conversion
-//  character is part of its type. It can be passed wherever a type with a tostr is accepted.
+//  An object of a stringable_t type, holding the number and, for float and double, the precision.
+//  The conversion character is part of its type.
 #define cgs_nfmt(x, fmt_chr, ...) \
 ( \
     cgs__static_assertx( (CGS__IS_FLOATING(x) && (fmt_chr == 'f' || fmt_chr == 'g' || fmt_chr == 'e' || fmt_chr == 'a' || fmt_chr == 'F' || fmt_chr == 'G' || fmt_chr == 'E' || fmt_chr == 'A')  ) || (CGS__IS_INTEGER(x) && (fmt_chr == 'd' || fmt_chr == 'x' || fmt_chr == 'o' || fmt_chr == 'b' || fmt_chr == 'X')), "Incorrect formatting char for the type"), \
@@ -2219,8 +2254,8 @@ typeof(cgs_nfmt((ty)0, fmt_chr))
 //  2. Same as (1), but uses `open`, `close` and `separator`. `trailing_separator` is written
 //     after the last element, before `close`.
 // @ Return:
-//  A CGS_ArrayFmt. It refers to the elements and strings, so it is valid only as long as they
-//  are. It can be passed wherever a type with a tostr is accepted.
+//  A CGS_ArrayFmt, which is a stringable_t. It refers to the elements and strings, so it is valid
+//  only as long as they are.
 #define cgs_arrfmt(array, nb, ...)       \
 CGS__IF_EMPTY(cgs__arrfmt_, __VA_ARGS__) \
 __VA_OPT__(cgs__arrfmt_2)                \
@@ -2252,14 +2287,13 @@ __VA_OPT__(cgs__arrfmt_2)                \
 
 // @ API: cgs_alignfmt
 // @ Synopsis:
-//  CGS_AlignFmt cgs_alignfmt(T obj, align_mode, unsigned int width, char fill_char = ' ');
+//  CGS_AlignFmt cgs_alignfmt(stringable_t obj, align_mode, unsigned int width, char fill_char = ' ');
 // @ Description:
-//  Wraps `obj` so that its tostr formats it using the tostr of T, aligned within a field of
-//  `width` characters and padded with `fill_char`. `align_mode` must be one of LEFT, RIGHT or
-//  CENTER.
+//  Wraps `obj` so that its tostr writes it aligned within a field of `width` characters, padded
+//  with `fill_char`. `align_mode` must be one of LEFT, RIGHT or CENTER.
 // @ Return:
-//  An object with a registered tostr. It holds a pointer to a local copy of `obj`, so it is
-//  valid only until the end of the current scope.
+//  An object of a stringable_t type. It holds a pointer to a local copy of `obj`, so it is valid
+//  only until the end of the current scope.
 #define cgs_alignfmt(obj_, align_mode_, width_, ...) \
 ((CGS_AlignFmt){                                     \
     .obj = cgs__as_ptr(obj_),                        \
@@ -2271,11 +2305,11 @@ __VA_OPT__(cgs__arrfmt_2)                \
 
 // @ API: cgs_repeatfmt
 // @ Synopsis:
-//  CGS_RepeatFmt cgs_repeatfmt(T obj, unsigned int n);
+//  CGS_RepeatFmt cgs_repeatfmt(stringable_t obj, unsigned int n);
 // @ Description:
-//  Wraps `obj` so that its tostr formats it `n` times in a row using the tostr of T.
+//  Wraps `obj` so that its tostr writes it `n` times.
 // @ Return:
-//  An object with a registered tostr. It holds a pointer to a local copy of `obj`, so it is
+//  An object of a stringable_t type. It holds a pointer to a local copy of `obj`, so it is
 //  valid only until the end of the current scope.
 #define cgs_repeatfmt(obj_, n_) \
 ((CGS_RepeatFmt){ \
@@ -2486,13 +2520,13 @@ _Generic((ty){}, \
 // @ API: cgs_tostr, cgs_append_tostr, cgs_appendln_tostr, cgs_fwrite_tostr, cgs_fwriteln_tostr,
 //  cgs_write_tostr, cgs_writeln_tostr
 // @ Synopsis:
-//  1. CGS_Error cgs_tostr(mutstr_t dst, T src);
-//  2. CGS_Error cgs_append_tostr(writer_t dst, T src);
-//  3. CGS_Error cgs_appendln_tostr(writer_t dst, T src);
-//  4. CGS_Error cgs_fwrite_tostr(FILE *dst, T src);
-//  5. CGS_Error cgs_fwriteln_tostr(FILE *dst, T src);
-//  6. CGS_Error cgs_write_tostr(T src);
-//  7. CGS_Error cgs_writeln_tostr(T src);
+//  1. CGS_Error cgs_tostr(mutstr_t dst, stringable_t src);
+//  2. CGS_Error cgs_append_tostr(writer_t dst, stringable_t src);
+//  3. CGS_Error cgs_appendln_tostr(writer_t dst, stringable_t src);
+//  4. CGS_Error cgs_fwrite_tostr(FILE *dst, stringable_t src);
+//  5. CGS_Error cgs_fwriteln_tostr(FILE *dst, stringable_t src);
+//  6. CGS_Error cgs_write_tostr(stringable_t src);
+//  7. CGS_Error cgs_writeln_tostr(stringable_t src);
 // @ Description:
 //  1. Clears `dst`, then invokes the tostr registered for the type of `src`, appending to `dst`.
 //     If `src` is a string, it must not overlap `dst`.
@@ -2518,9 +2552,9 @@ cgs__invoke_appendln_tostr(cgs_writer_ptr(dst), cgs__as_ptr(src), cgs__get_tostr
 // @ Synopsis:
 //  bool cgs_has_tostr(typename T);
 // @ Description:
-//  Checks whether a tostr is registered for the type T.
+//  Checks whether T is a stringable_t.
 // @ Return:
-//  `true` if T has a registered tostr, `false` otherwise.
+//  `true` if T is a stringable_t, `false` otherwise.
 #define cgs_has_tostr(ty) \
 (!cgs__has_type(cgs__get_tostr_func_with_default(typeof(ty)), cgs__tostr_fail))
 
@@ -2529,7 +2563,7 @@ cgs__get_tostr_p_func(typeof(*(srcp)))(cgs_writer_ptr(dst), (srcp), (CGS_StrView
 
 // @ API: cgs_tostr_len
 // @ Synopsis:
-//  unsigned int cgs_tostr_len(T src);
+//  unsigned int cgs_tostr_len(stringable_t src);
 // @ Description:
 //  Invokes the tostr registered for the type of `src` to measure its output, without writing it
 //  anywhere.
@@ -2661,9 +2695,6 @@ CGS_API CGS_Error cgs__dstr_ensure_cap(CGS_DStr *dstr, unsigned int at_least);
 
 CGS_API CGS_Error cgs__strv_arr_join(CGS_MutStrRef dst, CGS_StrViewArray strs, CGS_StrView delim);
 
-CGS_API CGS_Result(CGS_StrView) cgs__next_token(CGS_StrView *base, CGS_StrView delim_set);
-CGS_API CGS_Result(CGS_StrView) cgs__zstrv_next_token(CGS_ZStrView *base, CGS_StrView delim_set);
-
 CGS__NODISCARD("discarding the skipped view")
 CGS_API CGS_StrView  cgs__skip(CGS_StrView src, char delim);
 CGS__NODISCARD("discarding the skipped view")
@@ -2726,8 +2757,17 @@ CGS_API CGS_Result(unsigned) cgs__find(CGS_StrView hay, CGS_StrView needle);
 CGS_API unsigned int         cgs__count(CGS_StrView hay, CGS_StrView needle);
 CGS_API CGS_StrView          cgs__trim_view(CGS_StrView str);
 CGS_API CGS_Error            cgs__trim(CGS__FixedMutStrRef str);
+
 CGS_API CGS_StrView          cgs__cspn(CGS_StrView src, CGS_StrView charset);
+CGS_API CGS_StrView          cgs__cspn_walk(CGS_StrView *walk, CGS_StrView charset);
+CGS_API CGS_StrView          cgs__zstrv_cspn(CGS_ZStrView src, CGS_StrView charset);
+CGS_API CGS_StrView          cgs__zstrv_cspn_walk(CGS_ZStrView *walk, CGS_StrView charset);
+
 CGS_API CGS_StrView          cgs__spn(CGS_StrView src, CGS_StrView charset);
+CGS_API CGS_StrView          cgs__spn_walk(CGS_StrView *walk, CGS_StrView charset);
+CGS_API CGS_StrView          cgs__zstrv_spn(CGS_ZStrView src, CGS_StrView charset);
+CGS_API CGS_StrView          cgs__zstrv_spn_walk(CGS_ZStrView *walk, CGS_StrView charset);
+
 CGS_API bool                 cgs__strv_starts_with(CGS_StrView hay, CGS_StrView needle);
 CGS_API bool                 cgs__strv_ends_with(CGS_StrView hay, CGS_StrView needle);
 
