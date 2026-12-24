@@ -461,7 +461,7 @@ void test_stress()
         ASSERT_EQ(cgs_len(&d), (unsigned int)rl);
         ASSERT_TRUE(cgs_equal(&d, ref));
 
-        ASSERT_EQ(cgs_fmt(&d, "%[1]%[0]", "b", "a").ec, CGS_OK);
+        ASSERT_EQ(cgs_sprintf(&d, "%[1]%[0]", "b", "a").ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(&d, "ab"));
         cgs_dstr_deinit(&d);
     }

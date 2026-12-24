@@ -143,11 +143,11 @@ void test_arrfmt() {
 
     /* ── through other APIs ─────────────────────────────────────────────── */
 
-    TEST("cgs_arrfmt: through cgs_fmt with surrounding text");
+    TEST("cgs_arrfmt: through cgs_sprintf with surrounding text");
     {
         char buf[64];
         int arr[] = {4, 5};
-        CGS_Error err = cgs_fmt(buf, "v=%[]!", cgs_arrfmt(arr, 2));
+        CGS_Error err = cgs_sprintf(buf, "v=%[]!", cgs_arrfmt(arr, 2));
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(buf, "v={4, 5}!"));
     }
@@ -172,7 +172,7 @@ void test_arrfmt() {
     {
         char buf[32];
         int arr[] = {1, 2};
-        cgs_fmt(buf, "%[]", cgs_alignfmt(cgs_arrfmt(arr, 2), RIGHT, 8));
+        cgs_sprintf(buf, "%[]", cgs_alignfmt(cgs_arrfmt(arr, 2), RIGHT, 8));
         ASSERT_TRUE(cgs_equal(buf, "  {1, 2}"));
     }
 
@@ -180,7 +180,7 @@ void test_arrfmt() {
     {
         char buf[32];
         int arr[] = {7};
-        cgs_fmt(buf, "%[]", cgs_repeatfmt(cgs_arrfmt(arr, 1), 3));
+        cgs_sprintf(buf, "%[]", cgs_repeatfmt(cgs_arrfmt(arr, 1), 3));
         ASSERT_TRUE(cgs_equal(buf, "{7}{7}{7}"));
     }
 
@@ -214,7 +214,7 @@ void test_arrfmt() {
             cgs_alignfmt(n3, RIGHT, 4, '0'),
         };
         CGS_ArrayFmt af = cgs_arrfmt(elems, 3);
-        cgs_fmt(buf, "%[]", af);
+        cgs_sprintf(buf, "%[]", af);
         ASSERT_TRUE(cgs_equal (buf, "{0001, 0020, 0300}"));
     }
 
@@ -231,7 +231,7 @@ void test_arrfmt() {
          * "bb"  width=5 → 1 left 2 right → "-bb--" (odd extra right)
          * "ccc" width=5 → 1 left 1 right → "-ccc-" */
         CGS_ArrayFmt af = cgs_arrfmt(elems, 3, "[", "]", ", ", "");
-        cgs_fmt(buf, "%[]", af);
+        cgs_sprintf(buf, "%[]", af);
         ASSERT_TRUE(cgs_equal (buf, "[--a--, -bb--, -ccc-]"));
     }
 

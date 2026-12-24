@@ -13,21 +13,21 @@ void test_repeatfmt(void)
     TEST("cgs_repeatfmt: repeat a string literal n times");
     {
         char *s = "ab";
-        cgs_fmt(buf, "%[]", cgs_repeatfmt(s, 3));
+        cgs_sprintf(buf, "%[]", cgs_repeatfmt(s, 3));
         ASSERT_STR_EQ(buf, "ababab");
     }
 
     TEST("cgs_repeatfmt: repeat single char string");
     {
         char *s = "x";
-        cgs_fmt(buf, "%[]", cgs_repeatfmt(s, 5));
+        cgs_sprintf(buf, "%[]", cgs_repeatfmt(s, 5));
         ASSERT_STR_EQ(buf, "xxxxx");
     }
 
     TEST("cgs_repeatfmt: repeat multi-char string");
     {
         char *s = "-=";
-        cgs_fmt(buf, "%[]", cgs_repeatfmt(s, 4));
+        cgs_sprintf(buf, "%[]", cgs_repeatfmt(s, 4));
         ASSERT_STR_EQ(buf, "-=-=-=-=");
     }
 
@@ -36,7 +36,7 @@ void test_repeatfmt(void)
     TEST("cgs_repeatfmt: n=1 → single copy");
     {
         char *s = "hello";
-        cgs_fmt(buf, "%[]", cgs_repeatfmt(s, 1));
+        cgs_sprintf(buf, "%[]", cgs_repeatfmt(s, 1));
         ASSERT_STR_EQ(buf, "hello");
     }
 
@@ -45,7 +45,7 @@ void test_repeatfmt(void)
     TEST("cgs_repeatfmt: n=0 → empty output");
     {
         char *s = "hello";
-        cgs_fmt(buf, "%[]", cgs_repeatfmt(s, 0));
+        cgs_sprintf(buf, "%[]", cgs_repeatfmt(s, 0));
         ASSERT_STR_EQ(buf, "");
     }
 
@@ -54,14 +54,14 @@ void test_repeatfmt(void)
     TEST("cgs_repeatfmt: empty string repeated n times → empty");
     {
         char *s = "";
-        cgs_fmt(buf, "%[]", cgs_repeatfmt(s, 10));
+        cgs_sprintf(buf, "%[]", cgs_repeatfmt(s, 10));
         ASSERT_STR_EQ(buf, "");
     }
 
     TEST("cgs_repeatfmt: empty string with n=0 → empty");
     {
         char *s = "";
-        cgs_fmt(buf, "%[]", cgs_repeatfmt(s, 0));
+        cgs_sprintf(buf, "%[]", cgs_repeatfmt(s, 0));
         ASSERT_STR_EQ(buf, "");
     }
 
@@ -71,7 +71,7 @@ void test_repeatfmt(void)
     {
         /* 42 → "42", repeated 3x → "424242" */
         int n = 42;
-        cgs_fmt(buf, "%[]", cgs_repeatfmt(n, 3));
+        cgs_sprintf(buf, "%[]", cgs_repeatfmt(n, 3));
         ASSERT_STR_EQ(buf, "424242");
     }
 
@@ -79,7 +79,7 @@ void test_repeatfmt(void)
     {
         /* -7 → "-7", repeated 3x → "-7-7-7" */
         int n = -7;
-        cgs_fmt(buf, "%[]", cgs_repeatfmt(n, 3));
+        cgs_sprintf(buf, "%[]", cgs_repeatfmt(n, 3));
         ASSERT_STR_EQ(buf, "-7-7-7");
     }
 
@@ -87,7 +87,7 @@ void test_repeatfmt(void)
     {
         /* (1, 2) repeated twice → "(1, 2)(1, 2)" */
         Point p = {1, 2};
-        cgs_fmt(buf, "%[]", cgs_repeatfmt(p, 2));
+        cgs_sprintf(buf, "%[]", cgs_repeatfmt(p, 2));
         ASSERT_STR_EQ(buf, "(1, 2)(1, 2)");
     }
 
@@ -96,7 +96,7 @@ void test_repeatfmt(void)
     TEST("cgs_repeatfmt: repeat an nfmt object");
     {
         cgs_nfmt_t(int, 'X') hex = cgs_nfmt(255, 'X'); /* "FF" */
-        cgs_fmt(buf, "%[]", cgs_repeatfmt(hex, 3));
+        cgs_sprintf(buf, "%[]", cgs_repeatfmt(hex, 3));
         ASSERT_STR_EQ(buf, "FFFFFF");
     }
 
@@ -105,7 +105,7 @@ void test_repeatfmt(void)
         /* "{1, 2}" repeated twice → "{1, 2}{1, 2}" */
         int arr[] = {1, 2};
         CGS_ArrayFmt af = cgs_arrfmt(arr, 2);
-        cgs_fmt(buf, "%[]", cgs_repeatfmt(af, 2));
+        cgs_sprintf(buf, "%[]", cgs_repeatfmt(af, 2));
         ASSERT_STR_EQ(buf, "{1, 2}{1, 2}");
     }
 
@@ -114,7 +114,7 @@ void test_repeatfmt(void)
         /* "hi" centered in width 6 → "  hi  ", repeated twice */
         char *s = "hi";
         CGS_AlignFmt al = cgs_alignfmt(s, CENTER, 6, ' ');
-        cgs_fmt(buf, "%[]", cgs_repeatfmt(al, 2));
+        cgs_sprintf(buf, "%[]", cgs_repeatfmt(al, 2));
         ASSERT_STR_EQ(buf, "  hi    hi  ");
     }
 
@@ -125,7 +125,7 @@ void test_repeatfmt(void)
         /* "ab" x3 = "ababab" (6 chars), right-aligned in width 10 */
         char *s = "ab";
         CGS_RepeatFmt rf = cgs_repeatfmt(s, 3);
-        cgs_fmt(buf, "%[]", cgs_alignfmt(rf, RIGHT, 10, '.'));
+        cgs_sprintf(buf, "%[]", cgs_alignfmt(rf, RIGHT, 10, '.'));
         ASSERT_STR_EQ(buf, "....ababab");
     }
 
@@ -134,7 +134,7 @@ void test_repeatfmt(void)
         /* "x" left in width 3 = "x  ", repeated 3x = "x  x  x  " */
         char *s = "x";
         CGS_AlignFmt al = cgs_alignfmt(s, LEFT, 3, ' ');
-        cgs_fmt(buf, "%[]", cgs_repeatfmt(al, 3));
+        cgs_sprintf(buf, "%[]", cgs_repeatfmt(al, 3));
         ASSERT_STR_EQ(buf, "x  x  x  ");
     }
 
@@ -143,14 +143,14 @@ void test_repeatfmt(void)
     TEST("cgs_repeatfmt: embedded in a fmt string with surrounding text");
     {
         char *s = "=";
-        cgs_fmt(buf, "[%[]]", cgs_repeatfmt(s, 8));
+        cgs_sprintf(buf, "[%[]]", cgs_repeatfmt(s, 8));
         ASSERT_STR_EQ(buf, "[========]");
     }
 
     TEST("cgs_repeatfmt: multiple repeatfmts in one fmt call");
     {
         char *dash = "-", *star = "*";
-        cgs_fmt(buf, "%[]%[]%[]",
+        cgs_sprintf(buf, "%[]%[]%[]",
                 cgs_repeatfmt(dash, 3),
                 cgs_repeatfmt(star, 2),
                 cgs_repeatfmt(dash, 3));
@@ -161,7 +161,7 @@ void test_repeatfmt(void)
     {
         char *s = ".";
         int count = 3;
-        cgs_fmt(buf, "loading%[] (%[])", cgs_repeatfmt(s, 3), count);
+        cgs_sprintf(buf, "loading%[] (%[])", cgs_repeatfmt(s, 3), count);
         ASSERT_STR_EQ(buf, "loading... (3)");
     }
 
@@ -172,7 +172,7 @@ void test_repeatfmt(void)
         /* inner "ab" x2 = "abab", outer repeats that 3x = "abababababab" */
         char *s = "ab";
         CGS_RepeatFmt inner = cgs_repeatfmt(s, 2);
-        cgs_fmt(buf, "%[]", cgs_repeatfmt(inner, 3));
+        cgs_sprintf(buf, "%[]", cgs_repeatfmt(inner, 3));
         ASSERT_STR_EQ(buf, "abababababab");
     }
 
@@ -181,7 +181,7 @@ void test_repeatfmt(void)
     TEST("cgs_repeatfmt: large n produces correct length");
     {
         char *s = "ab";
-        cgs_fmt(buf, "%[]", cgs_repeatfmt(s, 50));
+        cgs_sprintf(buf, "%[]", cgs_repeatfmt(s, 50));
         ASSERT_TRUE(cgs_len(buf) == 100);
         ASSERT_TRUE(buf[0] == 'a' && buf[1] == 'b');
         ASSERT_TRUE(buf[98] == 'a' && buf[99] == 'b');

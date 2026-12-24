@@ -168,10 +168,10 @@ void test_nfmt() {
 
     /* ── through other APIs ─────────────────────────────────────────────── */
 
-    TEST("cgs_nfmt: through cgs_fmt");
+    TEST("cgs_nfmt: through cgs_sprintf");
     {
         char buf[64];
-        CGS_Error err = cgs_fmt(buf, "%[]|%[]|%[]", cgs_nfmt(255, 'x'), cgs_nfmt(5, 'b'), cgs_nfmt(2.5, 'f', 1));
+        CGS_Error err = cgs_sprintf(buf, "%[]|%[]|%[]", cgs_nfmt(255, 'x'), cgs_nfmt(5, 'b'), cgs_nfmt(2.5, 'f', 1));
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(buf, "ff|101|2.5"));
     }

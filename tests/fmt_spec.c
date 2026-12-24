@@ -23,28 +23,28 @@ void test_fmt_spec(void)
     TEST("fmt spec: simple spec is passed to tostr");
     {
         Tagged t = {7};
-        cgs_fmt(buf, "%[(hello)]", t);
+        cgs_sprintf(buf, "%[(hello)]", t);
         ASSERT_STR_EQ(buf, "id=7[hello]");
     }
     
     TEST("fmt spec: empty spec '%[()]' → spec has length 0");
     {
         Tagged t = {7};
-        cgs_fmt(buf, "%[()]", t);
+        cgs_sprintf(buf, "%[()]", t);
         ASSERT_STR_EQ(buf, "id=7");
     }
     
     TEST("fmt spec: '%[]' passes an empty spec (same as '%[()]')");
     {
         Tagged t = {7};
-        cgs_fmt(buf, "%[]", t);
+        cgs_sprintf(buf, "%[]", t);
         ASSERT_STR_EQ(buf, "id=7");
     }
     
     TEST("fmt spec: spec with spaces and punctuation preserved verbatim");
     {
         Tagged t = {3};
-        cgs_fmt(buf, "%[(a b, c!)]", t);
+        cgs_sprintf(buf, "%[(a b, c!)]", t);
         ASSERT_STR_EQ(buf, "id=3[a b, c!]");
     }
     
@@ -55,35 +55,35 @@ void test_fmt_spec(void)
     TEST("fmt spec: Temp defaults to celsius with empty spec");
     {
         Temp t = {25.0};
-        cgs_fmt(buf, "%[]", t);
+        cgs_sprintf(buf, "%[]", t);
         ASSERT_STR_EQ(buf, "25.0C");
     }
     
     TEST("fmt spec: Temp '%[(C)]' → celsius");
     {
         Temp t = {25.0};
-        cgs_fmt(buf, "%[(C)]", t);
+        cgs_sprintf(buf, "%[(C)]", t);
         ASSERT_STR_EQ(buf, "25.0C");
     }
     
     TEST("fmt spec: Temp '%[(F)]' → fahrenheit conversion");
     {
         Temp t = {25.0};
-        cgs_fmt(buf, "%[(F)]", t);
+        cgs_sprintf(buf, "%[(F)]", t);
         ASSERT_STR_EQ(buf, "77.0F");
     }
     
     TEST("fmt spec: Temp 0C in fahrenheit → 32.0F");
     {
         Temp t = {0.0};
-        cgs_fmt(buf, "%[(F)]", t);
+        cgs_sprintf(buf, "%[(F)]", t);
         ASSERT_STR_EQ(buf, "32.0F");
     }
     
     TEST("fmt spec: Temp 100C in fahrenheit → 212.0F");
     {
         Temp t = {100.0};
-        cgs_fmt(buf, "%[(F)]", t);
+        cgs_sprintf(buf, "%[(F)]", t);
         ASSERT_STR_EQ(buf, "212.0F");
     }
     
@@ -94,63 +94,63 @@ void test_fmt_spec(void)
     TEST("fmt spec balanced: nested parens '%[(a(b)c)]'");
     {
         Tagged t = {7};
-        cgs_fmt(buf, "%[(a(b)c)]", t);
+        cgs_sprintf(buf, "%[(a(b)c)]", t);
         ASSERT_STR_EQ(buf, "id=7[a(b)c]");
     }
     
     TEST("fmt spec balanced: single bracket pair '%[([x])]'");
     {
         Tagged t = {7};
-        cgs_fmt(buf, "%[([x])]", t);
+        cgs_sprintf(buf, "%[([x])]", t);
         ASSERT_STR_EQ(buf, "id=7[[x]]");
     }
     
     TEST("fmt spec balanced: empty parens inside '%[(())]'");
     {
         Tagged t = {7};
-        cgs_fmt(buf, "%[(())]", t);
+        cgs_sprintf(buf, "%[(())]", t);
         ASSERT_STR_EQ(buf, "id=7[()]");
     }
     
     TEST("fmt spec balanced: empty brackets inside '%[([])]'");
     {
         Tagged t = {7};
-        cgs_fmt(buf, "%[([])]", t);
+        cgs_sprintf(buf, "%[([])]", t);
         ASSERT_STR_EQ(buf, "id=7[[]]");
     }
     
     TEST("fmt spec balanced: brackets containing parens '%[([a(b)c]d)]'");
     {
         Tagged t = {7};
-        cgs_fmt(buf, "%[([a(b)c]d)]", t);
+        cgs_sprintf(buf, "%[([a(b)c]d)]", t);
         ASSERT_STR_EQ(buf, "id=7[[a(b)c]d]");
     }
     
     TEST("fmt spec balanced: deeply nested parens '%[(((x)))]'");
     {
         Tagged t = {7};
-        cgs_fmt(buf, "%[(((x)))]", t);
+        cgs_sprintf(buf, "%[(((x)))]", t);
         ASSERT_STR_EQ(buf, "id=7[((x))]");
     }
     
     TEST("fmt spec balanced: deeply nested brackets '%[([[y]])]'");
     {
         Tagged t = {7};
-        cgs_fmt(buf, "%[([[y]])]", t);
+        cgs_sprintf(buf, "%[([[y]])]", t);
         ASSERT_STR_EQ(buf, "id=7[[[y]]]");
     }
     
     TEST("fmt spec balanced: mixed call-like content '%[(f(1, 2)+g[3])]'");
     {
         Tagged t = {7};
-        cgs_fmt(buf, "%[(f(1, 2)+g[3])]", t);
+        cgs_sprintf(buf, "%[(f(1, 2)+g[3])]", t);
         ASSERT_STR_EQ(buf, "id=7[f(1, 2)+g[3]]");
     }
     
     TEST("fmt spec balanced: parens wrapping brackets wrapping parens '%[(([()]))]'");
     {
         Tagged t = {7};
-        cgs_fmt(buf, "%[(([()]))]", t);
+        cgs_sprintf(buf, "%[(([()]))]", t);
         ASSERT_STR_EQ(buf, "id=7[([()])]");
     }
     
@@ -161,21 +161,21 @@ void test_fmt_spec(void)
     TEST("fmt positional: '%[0]' selects the first argument");
     {
         Tagged t = {5};
-        cgs_fmt(buf, "%[0]", t);
+        cgs_sprintf(buf, "%[0]", t);
         ASSERT_STR_EQ(buf, "id=5");
     }
     
     TEST("fmt positional: reorder with '%[1]' and '%[0]'");
     {
         Tagged a = {1}, b = {2};
-        cgs_fmt(buf, "%[1] then %[0]", a, b);
+        cgs_sprintf(buf, "%[1] then %[0]", a, b);
         ASSERT_STR_EQ(buf, "id=2 then id=1");
     }
     
     TEST("fmt positional: repeat the same argument '%[0]%[0]%[0]'");
     {
         Tagged t = {9};
-        cgs_fmt(buf, "%[0]%[0]%[0]", t);
+        cgs_sprintf(buf, "%[0]%[0]%[0]", t);
         ASSERT_STR_EQ(buf, "id=9id=9id=9");
     }
     
@@ -186,7 +186,7 @@ void test_fmt_spec(void)
     TEST("fmt positional+spec: '%[0(hi)]' passes spec to indexed arg");
     {
         Tagged t = {7};
-        cgs_fmt(buf, "%[0(hi)]", t);
+        cgs_sprintf(buf, "%[0(hi)]", t);
         ASSERT_STR_EQ(buf, "id=7[hi]");
     }
     
@@ -194,14 +194,14 @@ void test_fmt_spec(void)
     {
         Temp t1 = {25.0}, t2 = {0.0};
         /* arg0=t1, arg1=t2 → %[1(F)]→t2 in F, %[0(C)]→t1 in C */
-        cgs_fmt(buf, "%[1(F)] %[0(C)]", t1, t2);
+        cgs_sprintf(buf, "%[1(F)] %[0(C)]", t1, t2);
         ASSERT_STR_EQ(buf, "32.0F 25.0C");
     }
     
     TEST("fmt positional+spec: same arg with two different specs");
     {
         Temp t = {100.0};
-        cgs_fmt(buf, "%[0(C)] = %[0(F)]", t);
+        cgs_sprintf(buf, "%[0(C)] = %[0(F)]", t);
         ASSERT_STR_EQ(buf, "100.0C = 212.0F");
     }
     
@@ -212,21 +212,21 @@ void test_fmt_spec(void)
     TEST("fmt positional+spec balanced: '%[0(a(b)c)]'");
     {
         Tagged t = {7};
-        cgs_fmt(buf, "%[0(a(b)c)]", t);
+        cgs_sprintf(buf, "%[0(a(b)c)]", t);
         ASSERT_STR_EQ(buf, "id=7[a(b)c]");
     }
     
     TEST("fmt positional+spec balanced: '%[0([nested])]'");
     {
         Tagged t = {7};
-        cgs_fmt(buf, "%[0([nested])]", t);
+        cgs_sprintf(buf, "%[0([nested])]", t);
         ASSERT_STR_EQ(buf, "id=7[[nested]]");
     }
     
     TEST("fmt positional+spec balanced: brackets and parens '%[0([p(q)]r)]'");
     {
         Tagged t = {7};
-        cgs_fmt(buf, "%[0([p(q)]r)]", t);
+        cgs_sprintf(buf, "%[0([p(q)]r)]", t);
         ASSERT_STR_EQ(buf, "id=7[[p(q)]r]");
     }
     
@@ -239,21 +239,21 @@ void test_fmt_spec(void)
     {
         Tagged tag = {7};
         Temp   tmp = {25.0};
-        cgs_fmt(buf, "%[] %[(F)]", tag, tmp);
+        cgs_sprintf(buf, "%[] %[(F)]", tag, tmp);
         ASSERT_STR_EQ(buf, "id=7 77.0F");
     }
     
     TEST("fmt spec: two spec args in one call");
     {
         Temp a = {0.0}, b = {100.0};
-        cgs_fmt(buf, "%[(C)]|%[(F)]", a, b);
+        cgs_sprintf(buf, "%[(C)]|%[(F)]", a, b);
         ASSERT_STR_EQ(buf, "0.0C|212.0F");
     }
     
     TEST("fmt spec: spec args surrounded by literal text");
     {
         Tagged t = {42};
-        cgs_fmt(buf, "<<%[(tag)]>>", t);
+        cgs_sprintf(buf, "<<%[(tag)]>>", t);
         ASSERT_STR_EQ(buf, "<<id=42[tag]>>");
     }
     

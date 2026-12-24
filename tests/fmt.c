@@ -1,7 +1,7 @@
 #include "test_common.h"
 
 // ============================================================================
-// cgs_fmt, cgs_sprintf, cgs_sprintfln, cgs_appendf, cgs_appendfln,
+// cgs_sprintf, cgs_sprintfln, cgs_appendf, cgs_appendfln,
 // cgs_fprintf, cgs_fprintfln, cgs_printf, cgs_printfln
 // (spec passing in depth is covered in fmt_spec.c)
 // ============================================================================
@@ -22,89 +22,89 @@ static CGS_Error failing_obj_tostr(CGS_Writer *dst, FailingObj o, CGS_StrView sp
 void test_fmt() {
     /* ── basics ─────────────────────────────────────────────────────────── */
 
-    TEST("cgs_fmt: doc example");
+    TEST("cgs_sprintf: doc example");
     {
         CGS_DStr s = cgs_dstr_init();
-        CGS_Error err = cgs_fmt(&s, "%[] + %[] = %[1] + %[0]", 1, 2);
+        CGS_Error err = cgs_sprintf(&s, "%[] + %[] = %[1] + %[0]", 1, 2);
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(&s, "1 + 2 = 2 + 1"));
         cgs_dstr_deinit(&s);
     }
 
-    TEST("cgs_fmt: no specifiers and no args copies fmt");
+    TEST("cgs_sprintf: no specifiers and no args copies fmt");
     {
         CGS_DStr s = cgs_dstr_init();
-        CGS_Error err = cgs_fmt(&s, "plain text");
+        CGS_Error err = cgs_sprintf(&s, "plain text");
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(&s, "plain text"));
         cgs_dstr_deinit(&s);
     }
 
-    TEST("cgs_fmt: empty fmt gives an empty string");
+    TEST("cgs_sprintf: empty fmt gives an empty string");
     {
         char buf[8] = "old";
-        CGS_Error err = cgs_fmt(buf, "");
+        CGS_Error err = cgs_sprintf(buf, "");
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(buf, ""));
     }
 
-    TEST("cgs_fmt: clears dst first");
+    TEST("cgs_sprintf: clears dst first");
     {
         CGS_DStr s = cgs_dstr_init_from("previous contents");
-        CGS_Error err = cgs_fmt(&s, "new %[]", 1);
+        CGS_Error err = cgs_sprintf(&s, "new %[]", 1);
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(&s, "new 1"));
         cgs_dstr_deinit(&s);
     }
 
-    TEST("cgs_fmt: a single %[] with one argument");
+    TEST("cgs_sprintf: a single %[] with one argument");
     {
         char buf[32];
-        CGS_Error err = cgs_fmt(buf, "%[]", 42);
+        CGS_Error err = cgs_sprintf(buf, "%[]", 42);
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(buf, "42"));
     }
 
-    TEST("cgs_fmt: sequential %[] format arguments in order");
+    TEST("cgs_sprintf: sequential %[] format arguments in order");
     {
         char buf[32];
-        CGS_Error err = cgs_fmt(buf, "%[],%[],%[]", 1, 2, 3);
+        CGS_Error err = cgs_sprintf(buf, "%[],%[],%[]", 1, 2, 3);
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(buf, "1,2,3"));
     }
 
-    TEST("cgs_fmt: specifiers at the start, middle and end");
+    TEST("cgs_sprintf: specifiers at the start, middle and end");
     {
         char buf[32];
-        CGS_Error err = cgs_fmt(buf, "%[]-mid-%[]", "a", "b");
+        CGS_Error err = cgs_sprintf(buf, "%[]-mid-%[]", "a", "b");
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(buf, "a-mid-b"));
     }
 
-    TEST("cgs_fmt: adjacent specifiers");
+    TEST("cgs_sprintf: adjacent specifiers");
     {
         char buf[32];
-        CGS_Error err = cgs_fmt(buf, "%[]%[]%[]", "x", "y", "z");
+        CGS_Error err = cgs_sprintf(buf, "%[]%[]%[]", "x", "y", "z");
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(buf, "xyz"));
     }
 
-    TEST("cgs_fmt: negative and zero integers");
+    TEST("cgs_sprintf: negative and zero integers");
     {
         char buf[32];
-        CGS_Error err = cgs_fmt(buf, "%[] %[] %[]", -7, 0, 123456);
+        CGS_Error err = cgs_sprintf(buf, "%[] %[] %[]", -7, 0, 123456);
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(buf, "-7 0 123456"));
     }
 
-    TEST("cgs_fmt: every string type as an argument");
+    TEST("cgs_sprintf: every string type as an argument");
     {
         CGS_DStr s = cgs_dstr_init();
         char arr[8] = "arr";
         char mem[8] = "sb";
         CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem);
         CGS_DStr d = cgs_dstr_init_from("ds");
-        CGS_Error err = cgs_fmt(&s, "%[]|%[]|%[]|%[]|%[]|%[]",
+        CGS_Error err = cgs_sprintf(&s, "%[]|%[]|%[]|%[]|%[]|%[]",
                                 "lit", arr, &sb, &d, cgs_strv("view", 1, 3), cgs_zstrv("zstr", 1));
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(&s, "lit|arr|sb|ds|ie|str"));
@@ -112,400 +112,400 @@ void test_fmt() {
         cgs_dstr_deinit(&s);
     }
 
-    TEST("cgs_fmt: empty string argument");
+    TEST("cgs_sprintf: empty string argument");
     {
         char buf[16];
-        CGS_Error err = cgs_fmt(buf, "[%[]]", "");
+        CGS_Error err = cgs_sprintf(buf, "[%[]]", "");
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(buf, "[]"));
     }
 
-    TEST("cgs_fmt: char and unsigned char arguments are written as characters");
+    TEST("cgs_sprintf: char and unsigned char arguments are written as characters");
     {
         char          buf[32] = "old";
         char          c = 'x';
         unsigned char u = 'y';
-        ASSERT_EQ(cgs_fmt(buf, "[%[]%[]] %[]", c, u, (signed char)7).ec, CGS_OK);
+        ASSERT_EQ(cgs_sprintf(buf, "[%[]%[]] %[]", c, u, (signed char)7).ec, CGS_OK);
         ASSERT_STR_EQ(buf, "[xy] 7");
     }
 
-    TEST("cgs_fmt: user type with a registered tostr");
+    TEST("cgs_sprintf: user type with a registered tostr");
     {
         char buf[32];
         Point p = {3, -4};
-        CGS_Error err = cgs_fmt(buf, "p=%[]", p);
+        CGS_Error err = cgs_sprintf(buf, "p=%[]", p);
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(buf, "p=(3, -4)"));
     }
 
-    TEST("cgs_fmt: argument text containing format characters is not reparsed");
+    TEST("cgs_sprintf: argument text containing format characters is not reparsed");
     {
         char buf[32];
-        CGS_Error err = cgs_fmt(buf, "%[]", "%[] %% %[0]");
+        CGS_Error err = cgs_sprintf(buf, "%[]", "%[] %% %[0]");
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(buf, "%[] %% %[0]"));
     }
 
     /* ── %% ─────────────────────────────────────────────────────────────── */
 
-    TEST("cgs_fmt: %% writes a single percent sign");
+    TEST("cgs_sprintf: %% writes a single percent sign");
     {
         char buf[16];
-        CGS_Error err = cgs_fmt(buf, "100%%");
+        CGS_Error err = cgs_sprintf(buf, "100%%");
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(buf, "100%"));
     }
 
-    TEST("cgs_fmt: %%%% writes two percent signs");
+    TEST("cgs_sprintf: %%%% writes two percent signs");
     {
         char buf[16];
-        CGS_Error err = cgs_fmt(buf, "%%%%");
+        CGS_Error err = cgs_sprintf(buf, "%%%%");
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(buf, "%%"));
     }
 
-    TEST("cgs_fmt: %% does not consume an argument");
+    TEST("cgs_sprintf: %% does not consume an argument");
     {
         char buf[16];
-        CGS_Error err = cgs_fmt(buf, "%%%[]%%", 5);
+        CGS_Error err = cgs_sprintf(buf, "%%%[]%%", 5);
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(buf, "%5%"));
     }
 
-    TEST("cgs_fmt: %%[] is a percent sign followed by literal []");
+    TEST("cgs_sprintf: %%[] is a percent sign followed by literal []");
     {
         char buf[16];
-        CGS_Error err = cgs_fmt(buf, "%%[]");
+        CGS_Error err = cgs_sprintf(buf, "%%[]");
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(buf, "%[]"));
     }
 
     /* ── indexed specifiers ─────────────────────────────────────────────── */
 
-    TEST("cgs_fmt: %[idx] selects arguments counted from 0");
+    TEST("cgs_sprintf: %[idx] selects arguments counted from 0");
     {
         char buf[16];
-        CGS_Error err = cgs_fmt(buf, "%[2]%[0]%[1]", "a", "b", "c");
+        CGS_Error err = cgs_sprintf(buf, "%[2]%[0]%[1]", "a", "b", "c");
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(buf, "cab"));
     }
 
-    TEST("cgs_fmt: the same argument can be formatted many times");
+    TEST("cgs_sprintf: the same argument can be formatted many times");
     {
         char buf[16];
-        CGS_Error err = cgs_fmt(buf, "%[0]%[0]%[0]", "ab");
+        CGS_Error err = cgs_sprintf(buf, "%[0]%[0]%[0]", "ab");
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(buf, "ababab"));
     }
 
-    TEST("cgs_fmt: %[] after %[idx] formats argument idx + 1");
+    TEST("cgs_sprintf: %[] after %[idx] formats argument idx + 1");
     {
         char buf[16];
-        CGS_Error err = cgs_fmt(buf, "%[1]%[]", "A", "B", "C");
+        CGS_Error err = cgs_sprintf(buf, "%[1]%[]", "A", "B", "C");
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(buf, "BC"));
     }
 
-    TEST("cgs_fmt: %[] after %[0] formats argument 1");
+    TEST("cgs_sprintf: %[] after %[0] formats argument 1");
     {
         char buf[16];
-        CGS_Error err = cgs_fmt(buf, "%[]%[0]%[]", "A", "B");
+        CGS_Error err = cgs_sprintf(buf, "%[]%[0]%[]", "A", "B");
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(buf, "AAB"));
     }
 
-    TEST("cgs_fmt: %[] after the last argument by index returns CGS_NOT_ENOUGH_ARGS");
+    TEST("cgs_sprintf: %[] after the last argument by index returns CGS_NOT_ENOUGH_ARGS");
     {
         char buf[16];
         CGS_Error err;
-        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "%[2]%[]", "A", "B", "C"));
+        EXPECT_ASSERT_FAIL(err = cgs_sprintf(buf, "%[2]%[]", "A", "B", "C"));
         ASSERT_EQ(err.ec, CGS_NOT_ENOUGH_ARGS);
         ASSERT_TRUE(cgs_equal(buf, "C"));
     }
 
-    TEST("cgs_fmt: multi-digit index");
+    TEST("cgs_sprintf: multi-digit index");
     {
         char buf[16];
-        CGS_Error err = cgs_fmt(buf, "%[10]", 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
+        CGS_Error err = cgs_sprintf(buf, "%[10]", 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(buf, "10"));
     }
 
-    TEST("cgs_fmt: %[idx] past the last argument returns CGS_INDEX_OUT_OF_BOUNDS");
+    TEST("cgs_sprintf: %[idx] past the last argument returns CGS_INDEX_OUT_OF_BOUNDS");
     {
         char buf[16];
         CGS_Error err;
-        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "ok %[5]", 1, 2));
+        EXPECT_ASSERT_FAIL(err = cgs_sprintf(buf, "ok %[5]", 1, 2));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
         ASSERT_TRUE(cgs_equal(buf, "ok "));
     }
 
-    TEST("cgs_fmt: %[idx] equal to the argument count returns CGS_INDEX_OUT_OF_BOUNDS");
+    TEST("cgs_sprintf: %[idx] equal to the argument count returns CGS_INDEX_OUT_OF_BOUNDS");
     {
         char buf[16];
         CGS_Error err;
-        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "%[0]%[2]", "a", "b"));
+        EXPECT_ASSERT_FAIL(err = cgs_sprintf(buf, "%[0]%[2]", "a", "b"));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
         ASSERT_TRUE(cgs_equal(buf, "a"));
     }
 
-    TEST("cgs_fmt: %[0] with no arguments returns CGS_INDEX_OUT_OF_BOUNDS");
+    TEST("cgs_sprintf: %[0] with no arguments returns CGS_INDEX_OUT_OF_BOUNDS");
     {
         char buf[16];
         CGS_Error err;
-        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "%[0]"));
+        EXPECT_ASSERT_FAIL(err = cgs_sprintf(buf, "%[0]"));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
     }
 
     /* ── specs ──────────────────────────────────────────────────────────── */
 
-    TEST("cgs_fmt: %[(spec)] passes spec to the tostr");
+    TEST("cgs_sprintf: %[(spec)] passes spec to the tostr");
     {
         char buf[32];
         Tagged t = {1};
-        CGS_Error err = cgs_fmt(buf, "%[(xy)]", t);
+        CGS_Error err = cgs_sprintf(buf, "%[(xy)]", t);
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(buf, "id=1[xy]"));
     }
 
-    TEST("cgs_fmt: %[idx(spec)] passes spec to the indexed argument");
+    TEST("cgs_sprintf: %[idx(spec)] passes spec to the indexed argument");
     {
         char buf[32];
         Tagged a = {1}, b = {2};
-        CGS_Error err = cgs_fmt(buf, "%[1(s)]%[0]", a, b);
+        CGS_Error err = cgs_sprintf(buf, "%[1(s)]%[0]", a, b);
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(buf, "id=2[s]id=1"));
     }
 
-    TEST("cgs_fmt: %[(spec)] advances like %[]");
+    TEST("cgs_sprintf: %[(spec)] advances like %[]");
     {
         char buf[32];
         Tagged a = {1}, b = {2};
-        CGS_Error err = cgs_fmt(buf, "%[(a)] %[(b)]", a, b);
+        CGS_Error err = cgs_sprintf(buf, "%[(a)] %[(b)]", a, b);
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(buf, "id=1[a] id=2[b]"));
     }
 
-    TEST("cgs_fmt: spec with balanced nested parentheses");
+    TEST("cgs_sprintf: spec with balanced nested parentheses");
     {
         char buf[32];
         Tagged t = {3};
-        CGS_Error err = cgs_fmt(buf, "%[(f(x)(y))]", t);
+        CGS_Error err = cgs_sprintf(buf, "%[(f(x)(y))]", t);
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(buf, "id=3[f(x)(y)]"));
     }
 
-    TEST("cgs_fmt: empty spec %[()] is an empty spec");
+    TEST("cgs_sprintf: empty spec %[()] is an empty spec");
     {
         char buf[32];
         Tagged t = {4};
-        CGS_Error err = cgs_fmt(buf, "%[()]", t);
+        CGS_Error err = cgs_sprintf(buf, "%[()]", t);
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(buf, "id=4"));
     }
 
-    TEST("cgs_fmt: spec with unbalanced parentheses returns CGS_BAD_FORMAT");
+    TEST("cgs_sprintf: spec with unbalanced parentheses returns CGS_BAD_FORMAT");
     {
         char buf[32];
         Tagged t = {5};
         CGS_Error err;
-        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "pre %[(a(b)]", t));
+        EXPECT_ASSERT_FAIL(err = cgs_sprintf(buf, "pre %[(a(b)]", t));
         ASSERT_EQ(err.ec, CGS_BAD_FORMAT);
         ASSERT_TRUE(cgs_equal(buf, "pre "));
     }
 
     /* ── malformed fmt ──────────────────────────────────────────────────── */
 
-    TEST("cgs_fmt: unterminated %[ returns CGS_BAD_FORMAT, earlier text kept");
+    TEST("cgs_sprintf: unterminated %[ returns CGS_BAD_FORMAT, earlier text kept");
     {
         char buf[32];
         CGS_Error err;
-        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "abc%[", 1));
+        EXPECT_ASSERT_FAIL(err = cgs_sprintf(buf, "abc%[", 1));
         ASSERT_EQ(err.ec, CGS_BAD_FORMAT);
         ASSERT_TRUE(cgs_equal(buf, "abc"));
     }
 
-    TEST("cgs_fmt: unterminated %[idx returns CGS_BAD_FORMAT");
+    TEST("cgs_sprintf: unterminated %[idx returns CGS_BAD_FORMAT");
     {
         char buf[32];
         CGS_Error err;
-        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "x%[0", 1));
+        EXPECT_ASSERT_FAIL(err = cgs_sprintf(buf, "x%[0", 1));
         ASSERT_EQ(err.ec, CGS_BAD_FORMAT);
         ASSERT_TRUE(cgs_equal(buf, "x"));
     }
 
-    TEST("cgs_fmt: unterminated spec returns CGS_BAD_FORMAT");
+    TEST("cgs_sprintf: unterminated spec returns CGS_BAD_FORMAT");
     {
         char buf[32];
         Tagged t = {1};
         CGS_Error err;
-        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "y%[(abc", t));
+        EXPECT_ASSERT_FAIL(err = cgs_sprintf(buf, "y%[(abc", t));
         ASSERT_EQ(err.ec, CGS_BAD_FORMAT);
         ASSERT_TRUE(cgs_equal(buf, "y"));
     }
 
-    TEST("cgs_fmt: spec not followed by ] returns CGS_BAD_FORMAT");
+    TEST("cgs_sprintf: spec not followed by ] returns CGS_BAD_FORMAT");
     {
         char buf[32];
         Tagged t = {1};
         CGS_Error err;
-        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "z%[0(abc)x]", t));
+        EXPECT_ASSERT_FAIL(err = cgs_sprintf(buf, "z%[0(abc)x]", t));
         ASSERT_EQ(err.ec, CGS_BAD_FORMAT);
         ASSERT_TRUE(cgs_equal(buf, "z"));
     }
 
-    TEST("cgs_fmt: non-numeric index returns CGS_BAD_FORMAT");
+    TEST("cgs_sprintf: non-numeric index returns CGS_BAD_FORMAT");
     {
         char buf[32];
         CGS_Error err;
-        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "%[abc]", 1));
+        EXPECT_ASSERT_FAIL(err = cgs_sprintf(buf, "%[abc]", 1));
         ASSERT_EQ(err.ec, CGS_BAD_FORMAT);
     }
 
-    TEST("cgs_fmt: lone % at the end returns CGS_BAD_FORMAT");
+    TEST("cgs_sprintf: lone % at the end returns CGS_BAD_FORMAT");
     {
         char buf[32];
         CGS_Error err;
-        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "50%"));
+        EXPECT_ASSERT_FAIL(err = cgs_sprintf(buf, "50%"));
         ASSERT_EQ(err.ec, CGS_BAD_FORMAT);
         ASSERT_TRUE(cgs_equal(buf, "50"));
     }
 
-    TEST("cgs_fmt: % followed by an unknown character returns CGS_BAD_FORMAT");
+    TEST("cgs_sprintf: % followed by an unknown character returns CGS_BAD_FORMAT");
     {
         char buf[32];
         CGS_Error err;
-        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "a%db", 1));
+        EXPECT_ASSERT_FAIL(err = cgs_sprintf(buf, "a%db", 1));
         ASSERT_EQ(err.ec, CGS_BAD_FORMAT);
         ASSERT_TRUE(cgs_equal(buf, "a"));
     }
 
-    TEST("cgs_fmt: processing stops at the first error");
+    TEST("cgs_sprintf: processing stops at the first error");
     {
         char buf[32];
         CGS_Error err;
-        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "%[] %[ %[]", "one", "two"));
+        EXPECT_ASSERT_FAIL(err = cgs_sprintf(buf, "%[] %[ %[]", "one", "two"));
         ASSERT_EQ(err.ec, CGS_BAD_FORMAT);
         ASSERT_TRUE(cgs_equal(buf, "one "));
     }
 
     /* ── argument count errors ──────────────────────────────────────────── */
 
-    TEST("cgs_fmt: more %[] than arguments returns CGS_NOT_ENOUGH_ARGS");
+    TEST("cgs_sprintf: more %[] than arguments returns CGS_NOT_ENOUGH_ARGS");
     {
         char buf[32];
         CGS_Error err;
-        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "%[] and %[]", "one"));
+        EXPECT_ASSERT_FAIL(err = cgs_sprintf(buf, "%[] and %[]", "one"));
         ASSERT_EQ(err.ec, CGS_NOT_ENOUGH_ARGS);
         ASSERT_TRUE(cgs_equal(buf, "one and "));
     }
 
-    TEST("cgs_fmt: %[] with no arguments returns CGS_NOT_ENOUGH_ARGS");
+    TEST("cgs_sprintf: %[] with no arguments returns CGS_NOT_ENOUGH_ARGS");
     {
         char buf[32];
         CGS_Error err;
-        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "x%[]y"));
+        EXPECT_ASSERT_FAIL(err = cgs_sprintf(buf, "x%[]y"));
         ASSERT_EQ(err.ec, CGS_NOT_ENOUGH_ARGS);
         ASSERT_TRUE(cgs_equal(buf, "x"));
     }
 
-    TEST("cgs_fmt: unused arguments without indexes return CGS_TOO_MANY_ARGS after full output");
+    TEST("cgs_sprintf: unused arguments without indexes return CGS_TOO_MANY_ARGS after full output");
     {
         char buf[32];
         CGS_Error err;
-        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "%[] done", 1, 2));
+        EXPECT_ASSERT_FAIL(err = cgs_sprintf(buf, "%[] done", 1, 2));
         ASSERT_EQ(err.ec, CGS_TOO_MANY_ARGS);
         ASSERT_TRUE(cgs_equal(buf, "1 done"));
     }
 
-    TEST("cgs_fmt: arguments with no specifiers return CGS_TOO_MANY_ARGS");
+    TEST("cgs_sprintf: arguments with no specifiers return CGS_TOO_MANY_ARGS");
     {
         char buf[32];
         CGS_Error err;
-        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "plain", 1));
+        EXPECT_ASSERT_FAIL(err = cgs_sprintf(buf, "plain", 1));
         ASSERT_EQ(err.ec, CGS_TOO_MANY_ARGS);
         ASSERT_TRUE(cgs_equal(buf, "plain"));
     }
 
-    TEST("cgs_fmt: unused arguments are not an error when an index was used");
+    TEST("cgs_sprintf: unused arguments are not an error when an index was used");
     {
         char buf[32];
-        CGS_Error err = cgs_fmt(buf, "%[1]", "a", "b", "c");
+        CGS_Error err = cgs_sprintf(buf, "%[1]", "a", "b", "c");
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(buf, "b"));
     }
 
-    TEST("cgs_fmt: indexed spec also disables the too-many check");
+    TEST("cgs_sprintf: indexed spec also disables the too-many check");
     {
         char buf[32];
         Tagged t = {9};
-        CGS_Error err = cgs_fmt(buf, "%[0(q)]", t, 1, 2);
+        CGS_Error err = cgs_sprintf(buf, "%[0(q)]", t, 1, 2);
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(buf, "id=9[q]"));
     }
 
-    TEST("cgs_fmt: every argument formatted means no CGS_TOO_MANY_ARGS");
+    TEST("cgs_sprintf: every argument formatted means no CGS_TOO_MANY_ARGS");
     {
         char buf[32];
-        CGS_Error err = cgs_fmt(buf, "%[]%[]", 1, 2);
+        CGS_Error err = cgs_sprintf(buf, "%[]%[]", 1, 2);
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(buf, "12"));
     }
 
-    TEST("cgs_fmt: a malformed fmt reports CGS_BAD_FORMAT, not CGS_TOO_MANY_ARGS");
+    TEST("cgs_sprintf: a malformed fmt reports CGS_BAD_FORMAT, not CGS_TOO_MANY_ARGS");
     {
         char buf[32];
         CGS_Error err;
-        EXPECT_ASSERT_FAIL(err = cgs_fmt(buf, "%[", 1, 2, 3));
+        EXPECT_ASSERT_FAIL(err = cgs_sprintf(buf, "%[", 1, 2, 3));
         ASSERT_EQ(err.ec, CGS_BAD_FORMAT);
     }
 
     /* ── destination errors ─────────────────────────────────────────────── */
 
-    TEST("cgs_fmt: fixed buffer too small returns CGS_DST_TOO_SMALL, filled to capacity");
+    TEST("cgs_sprintf: fixed buffer too small returns CGS_DST_TOO_SMALL, filled to capacity");
     {
         char mem[16] = "\000GGGGGGGGGGGGGG";
         CGS_StrBuf sb = cgs_strbuf_init_from_cstr(mem, 6);
-        CGS_Error err = cgs_fmt(&sb, "%[]-%[]", "abc", "def");
+        CGS_Error err = cgs_sprintf(&sb, "%[]-%[]", "abc", "def");
         ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
         ASSERT_TRUE(cgs_equal(&sb, "abc-d"));
         ASSERT_TRUE(cgs_equal(cgs_strv(mem, 6, 15), "GGGGGGGGG"));
     }
 
-    TEST("cgs_fmt: literal text that does not fit returns CGS_DST_TOO_SMALL");
+    TEST("cgs_sprintf: literal text that does not fit returns CGS_DST_TOO_SMALL");
     {
         char buf[4];
-        CGS_Error err = cgs_fmt(buf, "hello");
+        CGS_Error err = cgs_sprintf(buf, "hello");
         ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
         ASSERT_TRUE(cgs_equal(buf, "hel"));
     }
 
-    TEST("cgs_fmt: output that fits exactly");
+    TEST("cgs_sprintf: output that fits exactly");
     {
         char buf[6];
-        CGS_Error err = cgs_fmt(buf, "%[]%[]", "ab", "cde");
+        CGS_Error err = cgs_sprintf(buf, "%[]%[]", "ab", "cde");
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(buf, "abcde"));
     }
 
-    TEST("cgs_fmt: error from a tostr is returned, earlier output kept");
+    TEST("cgs_sprintf: error from a tostr is returned, earlier output kept");
     {
         CGS_DStr s = cgs_dstr_init();
         FailingObj f = {0};
-        CGS_Error err = cgs_fmt(&s, "a%[]b%[]", f, 1);
+        CGS_Error err = cgs_sprintf(&s, "a%[]b%[]", f, 1);
         ASSERT_EQ(err.ec, CGS_ENCODING_ERROR);
         ASSERT_TRUE(cgs_starts_with(&s, "a"));
         ASSERT_FALSE(cgs_ends_with(&s, "b"));
         cgs_dstr_deinit(&s);
     }
 
-    TEST("cgs_fmt: DStr grows to hold long output");
+    TEST("cgs_sprintf: DStr grows to hold long output");
     {
         static char big[3001];
         memset(big, 'q', 3000);
         big[3000] = '\0';
         CGS_DStr s = cgs_dstr_init();
-        CGS_Error err = cgs_fmt(&s, "<%[]><%[0]>", big);
+        CGS_Error err = cgs_sprintf(&s, "<%[]><%[0]>", big);
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_EQ(cgs_len(&s), 6004);
         ASSERT_TRUE(cgs_starts_with(&s, "<qqq"));
@@ -513,17 +513,17 @@ void test_fmt() {
         cgs_dstr_deinit(&s);
     }
 
-    TEST("cgs_fmt: CGS_MutStrRef destination");
+    TEST("cgs_sprintf: CGS_MutStrRef destination");
     {
         char mem[16] = "junk";
-        CGS_Error err = cgs_fmt(cgs_mutstr_ref(mem, 8), "%[]%[]", "abcd", "efgh");
+        CGS_Error err = cgs_sprintf(cgs_mutstr_ref(mem, 8), "%[]%[]", "abcd", "efgh");
         ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
         ASSERT_TRUE(strcmp(mem, "abcdefg") == 0);
     }
 
     /* ── cgs_sprintf / cgs_sprintfln ────────────────────────────────────── */
 
-    TEST("cgs_sprintf: same as cgs_fmt, clears dst");
+    TEST("cgs_sprintf: clears a char array dst");
     {
         char buf[32] = "old";
         CGS_Error err = cgs_sprintf(buf, "%[]+%[]", 1, 2);
@@ -678,21 +678,21 @@ void test_fmt() {
 
     /* ── more argument types and allocation failures ───────────────────── */
 
-    TEST("cgs_fmt: %[] substituted with float arg");
+    TEST("cgs_sprintf: %[] substituted with float arg");
     {
         CGS_DStr dst = cgs_dstr_init();
-        CGS_Error err = cgs_fmt(&dst, "pi is %[]", 3.14f);
+        CGS_Error err = cgs_sprintf(&dst, "pi is %[]", 3.14f);
         ASSERT_TRUE(err.ec == CGS_OK);
         ASSERT_TRUE(cgs_equal(dst, cgs_strv("pi is 3.14")));
         cgs_dstr_deinit(&dst);
     }
 
-    TEST("cgs_fmt: DStr that cannot grow returns CGS_ALLOC_ERROR");
+    TEST("cgs_sprintf: DStr that cannot grow returns CGS_ALLOC_ERROR");
     {
         TestAllocator ta = make_test_allocator(-1);
         CGS_DStr s = cgs_dstr_init(0, &ta.base);
         ta.fail_after = 0;
-        CGS_Error err = cgs_fmt(&s, "plain text");
+        CGS_Error err = cgs_sprintf(&s, "plain text");
         ASSERT_EQ(err.ec, CGS_ALLOC_ERROR);
         cgs_dstr_deinit(&s);
     }
@@ -707,19 +707,17 @@ void test_fmt() {
         cgs_dstr_deinit(&s);
     }
 
-    TEST_EMPTY_WRITE("cgs_fmt", cgs_fmt(&d, ""));
-    TEST_EMPTY_WRITE_TO_FAILED("cgs_fmt", cgs_fmt(&d, ""));
-    TEST_EMPTY_WRITE("cgs_fmt (arg)", cgs_fmt(&d, "%[]", ""));
-    TEST_EMPTY_WRITE_TO_FAILED("cgs_fmt (arg)", cgs_fmt(&d, "%[]", ""));
     TEST_EMPTY_WRITE("cgs_sprintf", cgs_sprintf(&d, ""));
     TEST_EMPTY_WRITE_TO_FAILED("cgs_sprintf", cgs_sprintf(&d, ""));
+    TEST_EMPTY_WRITE("cgs_sprintf (arg)", cgs_sprintf(&d, "%[]", ""));
+    TEST_EMPTY_WRITE_TO_FAILED("cgs_sprintf (arg)", cgs_sprintf(&d, "%[]", ""));
     TEST_EMPTY_WRITE("cgs_appendf", cgs_appendf(&d, ""));
     TEST_EMPTY_WRITE_TO_FAILED("cgs_appendf", cgs_appendf(&d, ""));
     TEST_EMPTY_WRITE("cgs_appendf (arg)", cgs_appendf(&d, "%[]", ""));
     TEST_EMPTY_WRITE_TO_FAILED("cgs_appendf (arg)", cgs_appendf(&d, "%[]", ""));
 
-    FOR_EACH_GROWABLE("cgs_fmt, cgs_sprintf, cgs_sprintfln: every mutstr_t type, clear dst", "old",
-        ASSERT_EQ(cgs_fmt(dst, "%[]+%[]", 1, "b").ec, CGS_OK);
+    FOR_EACH_GROWABLE("cgs_sprintf, cgs_sprintfln: every mutstr_t type, clear dst", "old",
+        ASSERT_EQ(cgs_sprintf(dst, "%[]+%[]", 1, "b").ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(dst, "1+b"));
         ASSERT_EQ(cgs_sprintf(dst, "%[]-%[]", 2, "c").ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(dst, "2-c"));
@@ -739,11 +737,11 @@ void test_fmt() {
         ASSERT_EQ(err.ec, CGS_OK);
         err = cgs_appendfln(w, ""));
 
-    FOR_EACH_ZSTR("cgs_fmt family: every zstr_t type as fmt", "%[]!",
+    FOR_EACH_ZSTR("cgs_sprintf family: every zstr_t type as fmt", "%[]!",
         char b[32] = "old";
         char out[32];
         FILE *f = tmpfile();
-        ASSERT_EQ(cgs_fmt(b, s, 1).ec, CGS_OK);
+        ASSERT_EQ(cgs_sprintf(b, s, 1).ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(b, "1!"));
         ASSERT_EQ(cgs_sprintf(b, s, 2).ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(b, "2!"));
@@ -758,9 +756,9 @@ void test_fmt() {
         ASSERT_TRUE(strcmp(out, "6!7!\n") == 0);
         fclose(f));
 
-    FOR_EACH_ANYSTR("cgs_fmt: every anystr_t type as an argument", "hello",
+    FOR_EACH_ANYSTR("cgs_sprintf: every anystr_t type as an argument", "hello",
         char b[32] = "";
-        ASSERT_EQ(cgs_fmt(b, "[%[]|%[0]]", s).ec, CGS_OK);
+        ASSERT_EQ(cgs_sprintf(b, "[%[]|%[0]]", s).ec, CGS_OK);
         ASSERT_TRUE(cgs_equal(b, "[hello|hello]")));
 
     TEST("cgs_printf, cgs_printfln: what reaches stdout");
@@ -793,7 +791,7 @@ void test_fmt() {
         fclose(f);
     }
 
-    TEST("cgs_fmt family: each function returns each format error");
+    TEST("cgs_sprintf family: each function returns each format error");
     {
         char b[64] = "";
         char out[256];
@@ -804,7 +802,6 @@ void test_fmt() {
         EXPECT_ASSERT_FAIL(ASSERT_EQ(fn(__VA_ARGS__ __VA_OPT__(,) "%[3]", 1).ec, CGS_INDEX_OUT_OF_BOUNDS)); \
         EXPECT_ASSERT_FAIL(ASSERT_EQ(fn(__VA_ARGS__ __VA_OPT__(,) "%[]%[]", 1).ec, CGS_NOT_ENOUGH_ARGS)); \
         EXPECT_ASSERT_FAIL(ASSERT_EQ(fn(__VA_ARGS__ __VA_OPT__(,) "%[]", 1, 2).ec, CGS_TOO_MANY_ARGS))
-        CHECK_FORMAT_ERRORS(cgs_fmt, b);
         CHECK_FORMAT_ERRORS(cgs_sprintf, b);
         CHECK_FORMAT_ERRORS(cgs_sprintfln, b);
         CHECK_FORMAT_ERRORS(cgs_appendf, b);
@@ -835,7 +832,7 @@ void test_fmt() {
         remove("cgs_test_fmt_ro.tmp");
     }
 
-    TEST("cgs_fmt family: too small fills dst to its capacity");
+    TEST("cgs_sprintf family: too small fills dst to its capacity");
     {
         GUARDED_STRBUF(sb, mem, 6, "ab");
         ASSERT_EQ(cgs_appendf(&sb, "%[]", "0123456789").ec, CGS_DST_TOO_SMALL);
@@ -848,13 +845,13 @@ void test_fmt() {
         ASSERT_TRUE(guard_ok(mem, 6));
     }
 
-    TEST("cgs_fmt, cgs_sprintfln: char pointers have a capacity of their length + 1");
+    TEST("cgs_sprintf, cgs_sprintfln: char pointers have a capacity of their length + 1");
     {
         char          buf[16]  = "hello";
         unsigned char ubuf[16] = "hello";
         char          *p  = buf;
         unsigned char *up = ubuf;
-        ASSERT_EQ(cgs_fmt(p, "%[]", 1234567).ec, CGS_DST_TOO_SMALL);
+        ASSERT_EQ(cgs_sprintf(p, "%[]", 1234567).ec, CGS_DST_TOO_SMALL);
         ASSERT_EQ(cgs_sprintfln(up, "%[]", 1234).ec, CGS_OK);
         ASSERT_STR_EQ(buf, "12345");
         ASSERT_STR_EQ(ubuf, "1234\n");

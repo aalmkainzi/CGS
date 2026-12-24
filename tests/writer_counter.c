@@ -82,7 +82,7 @@ void test_writer_counter(void)
         cgs_appendf(&n, "%[]: %[]", cgs_alignfmt(label, LEFT, 8, '.'), cgs_arrfmt(arr, 3));
         
         char buf[64];
-        cgs_fmt(buf, "%[]: %[]", cgs_alignfmt(label, LEFT, 8 , '.'), cgs_arrfmt(arr, 3));
+        cgs_sprintf(buf, "%[]: %[]", cgs_alignfmt(label, LEFT, 8 , '.'), cgs_arrfmt(arr, 3));
         
         ASSERT_TRUE(n == cgs_len(buf));
     }

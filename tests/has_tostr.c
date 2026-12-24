@@ -112,10 +112,10 @@ void test_has_tostr() {
         }
     }
 
-    TEST("CGS_Error tostr: as a cgs_fmt argument");
+    TEST("CGS_Error tostr: as a cgs_sprintf argument");
     {
         CGS_DStr d = cgs_dstr_init();
-        ASSERT_EQ(cgs_fmt(&d, "err: %[] / %[]", (CGS_Error){CGS_IO_ERROR}, (CGS_Error){CGS_OK}).ec, CGS_OK);
+        ASSERT_EQ(cgs_sprintf(&d, "err: %[] / %[]", (CGS_Error){CGS_IO_ERROR}, (CGS_Error){CGS_OK}).ec, CGS_OK);
         ASSERT_STR_EQ(&d, "err: IO_ERROR / OK");
         cgs_dstr_deinit(&d);
     }

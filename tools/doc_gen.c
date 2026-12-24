@@ -785,7 +785,7 @@ static CGS_Error write_api(CGS_Writer *dst, API api, CGS_StrView)
         name = name->next;
     }
 
-    cgs_appendf(dst, "\n### Synopsis\n");
+    cgs_appendf(dst, "\n\n### Synopsis\n");
 
     bool multi  = api.n_overloads > 1;
     Overload *o = api.overloads;
@@ -821,7 +821,7 @@ static CGS_Error write_api(CGS_Writer *dst, API api, CGS_StrView)
         }
     }
 
-    cgs_appendf(dst, "\n### Return\n\n");
+    cgs_appendf(dst, "\n\n### Return\n\n");
     o = api.overloads;
 
     if (api.one_ret)
@@ -843,7 +843,7 @@ static CGS_Error write_api(CGS_Writer *dst, API api, CGS_StrView)
 
     if (api.examples)
     {
-        cgs_appendf(dst, "\n### Examples\n\n");
+        cgs_appendf(dst, "\n\n### Examples\n\n");
         Example *e = api.examples;
         while (e)
         {

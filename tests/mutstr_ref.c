@@ -143,7 +143,7 @@ void test_mutstr_ref() {
     {
         char arr[32] = "old";
         CGS_MutStrRef ref = cgs_mutstr_ref(arr);
-        cgs_fmt(ref, "x=%[]", 5);
+        cgs_sprintf(ref, "x=%[]", 5);
         ASSERT_TRUE(strcmp(arr, "x=5") == 0);
     }
 

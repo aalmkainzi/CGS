@@ -358,62 +358,62 @@ void test_assert() {
 
     /* ===== the fmt family ===== */
 
-    TEST("cgs_fmt: each format error fails a cgs_assert");
+    TEST("cgs_sprintf: each format error fails a cgs_assert");
     {
         char b[32];
         CGS_Error err;
-        EXPECT_ASSERT_FAIL(err = cgs_fmt(b, "x%[", 1));
+        EXPECT_ASSERT_FAIL(err = cgs_sprintf(b, "x%[", 1));
         ASSERT_EQ(err.ec, CGS_BAD_FORMAT);
-        EXPECT_ASSERT_FAIL(err = cgs_fmt(b, "x%[1]", 1));
+        EXPECT_ASSERT_FAIL(err = cgs_sprintf(b, "x%[1]", 1));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
-        EXPECT_ASSERT_FAIL(err = cgs_fmt(b, "x%[]%[]", 1));
+        EXPECT_ASSERT_FAIL(err = cgs_sprintf(b, "x%[]%[]", 1));
         ASSERT_EQ(err.ec, CGS_NOT_ENOUGH_ARGS);
-        EXPECT_ASSERT_FAIL(err = cgs_fmt(b, "x%[]", 1, 2));
+        EXPECT_ASSERT_FAIL(err = cgs_sprintf(b, "x%[]", 1, 2));
         ASSERT_EQ(err.ec, CGS_TOO_MANY_ARGS);
     }
 
-    TEST("cgs_fmt: more malformed fmts fail a cgs_assert");
+    TEST("cgs_sprintf: more malformed fmts fail a cgs_assert");
     {
         char b[32];
         Tagged t = {1};
         CGS_Error err;
-        EXPECT_ASSERT_FAIL(err = cgs_fmt(b, "50%"));
+        EXPECT_ASSERT_FAIL(err = cgs_sprintf(b, "50%"));
         ASSERT_EQ(err.ec, CGS_BAD_FORMAT);
-        EXPECT_ASSERT_FAIL(err = cgs_fmt(b, "a%db", 1));
+        EXPECT_ASSERT_FAIL(err = cgs_sprintf(b, "a%db", 1));
         ASSERT_EQ(err.ec, CGS_BAD_FORMAT);
-        EXPECT_ASSERT_FAIL(err = cgs_fmt(b, "%[abc]", 1));
+        EXPECT_ASSERT_FAIL(err = cgs_sprintf(b, "%[abc]", 1));
         ASSERT_EQ(err.ec, CGS_BAD_FORMAT);
-        EXPECT_ASSERT_FAIL(err = cgs_fmt(b, "%[(a(b)]", t));
+        EXPECT_ASSERT_FAIL(err = cgs_sprintf(b, "%[(a(b)]", t));
         ASSERT_EQ(err.ec, CGS_BAD_FORMAT);
-        EXPECT_ASSERT_FAIL(err = cgs_fmt(b, "%[0]"));
+        EXPECT_ASSERT_FAIL(err = cgs_sprintf(b, "%[0]"));
         ASSERT_EQ(err.ec, CGS_INDEX_OUT_OF_BOUNDS);
-        EXPECT_ASSERT_FAIL(err = cgs_fmt(b, "x%[]"));
+        EXPECT_ASSERT_FAIL(err = cgs_sprintf(b, "x%[]"));
         ASSERT_EQ(err.ec, CGS_NOT_ENOUGH_ARGS);
-        EXPECT_ASSERT_FAIL(err = cgs_fmt(b, "plain", 1));
+        EXPECT_ASSERT_FAIL(err = cgs_sprintf(b, "plain", 1));
         ASSERT_EQ(err.ec, CGS_TOO_MANY_ARGS);
     }
 
-    TEST("cgs_fmt: valid fmts at the edges pass");
+    TEST("cgs_sprintf: valid fmts at the edges pass");
     {
         char b[64];
         Tagged t = {3};
         CGS_Error err;
-        EXPECT_ASSERT_PASS(err = cgs_fmt(b, "100%%"));
+        EXPECT_ASSERT_PASS(err = cgs_sprintf(b, "100%%"));
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_STR_EQ(b, "100%");
-        EXPECT_ASSERT_PASS(err = cgs_fmt(b, "%[1]%[0]", "a", "b"));
+        EXPECT_ASSERT_PASS(err = cgs_sprintf(b, "%[1]%[0]", "a", "b"));
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_STR_EQ(b, "ba");
-        EXPECT_ASSERT_PASS(err = cgs_fmt(b, "%[]%[]", 1, 2));
+        EXPECT_ASSERT_PASS(err = cgs_sprintf(b, "%[]%[]", 1, 2));
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_STR_EQ(b, "12");
-        EXPECT_ASSERT_PASS(err = cgs_fmt(b, "%[(a(b)c)]", t));
+        EXPECT_ASSERT_PASS(err = cgs_sprintf(b, "%[(a(b)c)]", t));
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_STR_EQ(b, "id=3[a(b)c]");
-        EXPECT_ASSERT_PASS(err = cgs_fmt(b, "%[0]", 1, 2));
+        EXPECT_ASSERT_PASS(err = cgs_sprintf(b, "%[0]", 1, 2));
         ASSERT_EQ(err.ec, CGS_OK); /* an index is used, so unused arguments are allowed */
         ASSERT_STR_EQ(b, "1");
-        EXPECT_ASSERT_PASS(err = cgs_fmt(b, ""));
+        EXPECT_ASSERT_PASS(err = cgs_sprintf(b, ""));
         ASSERT_EQ(err.ec, CGS_OK);
         ASSERT_EQ(cgs_len(b), 0);
     }
@@ -435,11 +435,11 @@ void test_assert() {
         fclose(f);
     }
 
-    TEST("cgs_fmt: a dst that is too small passes");
+    TEST("cgs_sprintf: a dst that is too small passes");
     {
         GUARDED_STRBUF(sb, mem, 4, "");
         CGS_Error err;
-        EXPECT_ASSERT_PASS(err = cgs_fmt(&sb, "%[]", 123456));
+        EXPECT_ASSERT_PASS(err = cgs_sprintf(&sb, "%[]", 123456));
         ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
         ASSERT_TRUE(guard_ok(mem, 4));
     }
@@ -452,12 +452,12 @@ void test_assert() {
         ASSERT_EQ(err.ec, CGS_IO_ERROR);
     }
 
-    TEST("cgs_fmt: a failing tostr passes, and its error is returned");
+    TEST("cgs_sprintf: a failing tostr passes, and its error is returned");
     {
         char b[32];
         FailingObj o = {0};
         CGS_Error err;
-        EXPECT_ASSERT_PASS(err = cgs_fmt(b, "x%[]", o));
+        EXPECT_ASSERT_PASS(err = cgs_sprintf(b, "x%[]", o));
         ASSERT_EQ(err.ec, CGS_ENCODING_ERROR);
     }
 

@@ -127,8 +127,8 @@ void test_appender() {
         CGS_DStr d = cgs_dstr_init_from("hello");
         CGS_AppenderState state = {};
         CGS_MutStrRef app = cgs_appender(&d, &state);
-        cgs_fmt(app, "%[]", 1);
-        cgs_fmt(app, "%[]", 2);
+        cgs_sprintf(app, "%[]", 1);
+        cgs_sprintf(app, "%[]", 2);
         ASSERT_STR_EQ(app, "2");
         cgs_commit_appender(&d, app);
         ASSERT_STR_EQ(&d, "hello2");

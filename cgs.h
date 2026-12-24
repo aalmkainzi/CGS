@@ -473,14 +473,14 @@ typedef struct CGS__FixedMutStrRef
     X(NOT_ENOUGH_ARGS)      \
     X(BAD_FORMAT)
 
-enum CGS__ErrorCode
+typedef enum CGS__ErrorCode : unsigned char
 {
 #define CGS__PREPEND(e) CGS_##e,
 
     CGS__ERROR_NAMES(CGS__PREPEND)
 
 #undef CGS__PREPEND
-};
+} CGS__ErrorCode;
 
 // @ Type: CGS_Error
 // @ Description:
@@ -506,7 +506,7 @@ enum CGS__ErrorCode
 //  defined in cgs.c to not stop it.
 typedef struct CGS_Error
 {
-    unsigned char ec;
+    CGS__ErrorCode ec;
 } CGS_Error;
 
 // @ Type: CGS_Writer
@@ -590,11 +590,8 @@ typedef struct CGS_ChainWriter
 
 // @ Type: CGS_CustomWriter
 // @ Description:
-//  A user-defined writer. Set `base` to a CGS_Writer holding your write callback, and `ctx` to
+//  A user-defined writer. Set `base` to a CGS_Writer holding a write callback, and `ctx` to
 //  any data the callback needs. A pointer to a CGS_CustomWriter is a valid writer_t.
-//
-//  Since `base` is the first member, the callback can cast the CGS_Writer pointer it receives
-//  to a CGS_CustomWriter pointer to reach `ctx`.
 // @ Examples:
 //  1.
 //  static CGS_Error count_lines(CGS_Writer *dst, CGS_StrView data) {
@@ -925,13 +922,11 @@ cgs_fwriteln_tostr(stdout, obj)
 //  `src` may overlap `dst`. If `dst` has a fixed capacity that is too small, only the first part
 //  of `src` that fits is inserted, and no characters of `dst` are lost.
 // @ Return:
-//  - If `idx` is greater than the length of `dst`, CGS_INDEX_OUT_OF_BOUNDS is returned.
+//  - If `idx` is greater than the length of `dst`, CGS_INDEX_OUT_OF_BOUNDS is returned. This
+//    error is asserted (see CGS_Error).
 //  - If a fixed-capacity `dst` is too small, CGS_DST_TOO_SMALL is returned.
 //  - If `dst` is a CGS_DStr and reallocating it fails, CGS_ALLOC_ERROR is returned.
 //  - Otherwise, CGS_OK is returned.
-//
-//  CGS_INDEX_OUT_OF_BOUNDS is also checked with cgs_assert, which stops the program by default.
-//  It is only returned if cgs_assert is defined in cgs.c to not stop it.
 #define cgs_insert(mutstr_dst, anystr_src, idx) \
 _Generic(mutstr_dst, \
     CGS_MutStrRef : cgs__mutstr_ref_insert(cgs__coerce((mutstr_dst), CGS_MutStrRef), cgs__strv_1(anystr_src), idx), \
@@ -1135,22 +1130,33 @@ cgs__toupper(cgs__fmutstr_ref(mutstr))
 //  CGS_Result(unsigned) cgs_replace(mutstr_t dst, anystr_t target, anystr_t replacement);
 // @ Description:
 //  Replaces every non-overlapping occurrence of `target` in `dst` with `replacement`, scanning
-//  left to right. Text that was inserted is not searched again. An empty `target` matches at
-//  every index from 0 to the length of `dst`, inclusive. If `dst` has a fixed capacity that is
-//  too small, occurrences are replaced in order until `dst` is full. The occurrence where it
-//  fills up gets only the first part of `replacement` that fits, the occurrences after it are
-//  left as they are, and no other characters of `dst` are lost.
-// @ Return:
-//  - If `target` or `replacement` overlaps `dst`, `.err.ec` is `CGS_ALIASING_ERROR`. This is also
-//    checked with cgs_assert, which stops the program by default, so the error is only returned if
-//    cgs_assert is predefined to not stop it.
-//  - If a fixed-capacity `dst` is too small, `.err.ec` is CGS_DST_TOO_SMALL and `.val` is the
-//    number of occurrences replaced, counting the partly replaced one.
-//  - If `dst` is a CGS_DStr and reallocating it fails, `.err.ec` is CGS_ALLOC_ERROR. Occurrences
-//    replaced before the failure stay replaced, and the rest are left as they are.
-//  - Otherwise, `.err.ec` is CGS_OK
+//  left to right. An empty `target` matches at every index from 0 to the length of `dst`,
+//  inclusive.
 //
-//  `.val` is the number of replacements.
+//  If `dst` has a fixed capacity that is too small, occurrences are replaced until `dst` is full.
+//  The last replacement is truncated as needed to keep all of the text after it.
+// @ Return:
+//  - `.err.ec`:
+//      - If `target` or `replacement` overlaps `dst`, CGS_ALIASING_ERROR. This error is asserted
+//        (see CGS_Error).
+//      - If a fixed-capacity `dst` is too small, CGS_DST_TOO_SMALL.
+//      - If `dst` is a CGS_DStr and reallocating it fails, CGS_ALLOC_ERROR. Occurrences replaced
+//        before the failure stay replaced, and the rest are left as they are.
+//      - Otherwise, CGS_OK.
+//  - `.val`: The number of occurrences replaced, whether or not an error occurred. A partly
+//    replaced occurrence is counted.
+// @ Examples:
+//  1.
+//  CGS_DStr s = cgs_dstr_init_from("a-b-c");
+//  CGS_Result(unsigned) r = cgs_replace(&s, "-", ", ");
+//  assert(r.err.ec == CGS_OK && r.val == 2);
+//  assert(cgs_equal(&s, "a, b, c"));
+//  cgs_dstr_deinit(&s);
+//  2.
+//  char buf[7] = "a-b-c";
+//  CGS_Result(unsigned) r = cgs_replace(buf, "-", "::");
+//  assert(r.err.ec == CGS_DST_TOO_SMALL && r.val == 2);
+//  assert(cgs_equal(buf, "a::b:c"));
 #define cgs_replace(mutstr_dst, anystr_target, anystr_replacement) \
 _Generic(mutstr_dst, \
     CGS_MutStrRef : cgs__mutstr_ref_replace(cgs__coerce((mutstr_dst), CGS_MutStrRef), cgs__strv_1(anystr_target), cgs__strv_1(anystr_replacement)), \
@@ -1186,14 +1192,13 @@ _Generic(mutstr_dst, \
 //  has a fixed capacity that is too small, only the first part of `replacement` that fits is
 //  inserted, and no characters of `dst` after the range are lost.
 // @ Return:
-//  - If `begin` or `end` is greater than the length of `dst`, CGS_INDEX_OUT_OF_BOUNDS is returned.
-//  - If `begin` is greater than `end`, CGS_BAD_RANGE is returned.
+//  - If `begin` or `end` is greater than the length of `dst`, CGS_INDEX_OUT_OF_BOUNDS is
+//    returned. This error is asserted (see CGS_Error).
+//  - If `begin` is greater than `end`, CGS_BAD_RANGE is returned. This error is asserted
+//    (see CGS_Error).
 //  - If a fixed-capacity `dst` is too small, CGS_DST_TOO_SMALL is returned.
 //  - If `dst` is a CGS_DStr and reallocating it fails, CGS_ALLOC_ERROR is returned.
 //  - Otherwise, CGS_OK is returned.
-//
-//  CGS_INDEX_OUT_OF_BOUNDS and CGS_BAD_RANGE are also checked with cgs_assert, which stops the
-//  program by default. They are only returned if cgs_assert is defined in cgs.c to not stop it.
 #define cgs_replace_range(mutstr_dst, begin, end, anystr_replacement) \
 _Generic(mutstr_dst, \
     CGS_MutStrRef : cgs__mutstr_ref_replace_range(cgs__coerce((mutstr_dst), CGS_MutStrRef), begin, end, cgs__strv_1(anystr_replacement)), \
@@ -1206,13 +1211,14 @@ _Generic(mutstr_dst, \
 //  CGS_StrViewArray cgs_split(anystr_t src, anystr_t delim, CGS_Allocator *allocator = cgs_get_default_allocator());
 // @ Description:
 //  Splits `src` at every non-overlapping occurrence of `delim`, scanning left to right. Empty
-//  substrings are kept. If `delim` is empty, `src` is split into its individual characters. The
-//  array is allocated with `allocator`.
+//  substrings are included.
+//
+//  If `delim` is empty, `src` is split into its individual characters. The returned array is
+//  allocated with `allocator`.
 // @ Return:
 //  A CGS_StrViewArray of views into `src`. The views are valid only as long as `src` is. Release
-//  the array with cgs_dealloc(allocator, arr.strs, CGS_StrView, arr.cap) when done. This only
-//  frees the array of views, not `src`. If allocation fails, its `strs` is NULL and its length
-//  and capacity are 0.
+//  the array with cgs_dealloc(allocator, arr.strs, CGS_StrView, arr.cap) when done. If allocation
+//  fails, its `strs` is NULL and its length and capacity are 0.
 #define cgs_split(anystr, anystr_delim, ...) \
 cgs__strv_split(cgs__strv_1(anystr), cgs__strv_1(anystr_delim), CGS__VA_OR(cgs_get_default_allocator(), __VA_ARGS__))
 
@@ -1230,8 +1236,8 @@ typedef struct CGS__SplitForeachIter
 //  cgs_split_foreach(anystr_t src, anystr_t delim, name);
 // @ Description:
 //  Expands into a loop header that iterates over the same substrings that cgs_split returns for
-//  `src` and `delim`, in order, without allocating. In each iteration, `name` is a CGS_StrView of
-//  the current substring.
+//  `src` and `delim`, without allocating. In each iteration, `name` is a CGS_StrView of the
+//  current substring.
 // @ Return:
 //  None.
 // @ Examples:
@@ -1249,9 +1255,9 @@ for (CGS__SplitForeachIter cgs__iter = cgs__split_foreach_begin(&cgs__base, &nam
 // @ Synopsis:
 //  CGS_Error cgs_join(mutstr_t dst, CGS_StrViewArray arr, anystr_t delim);
 // @ Description:
-//  Clears `dst`, then writes the strings in `arr` to it in order, with `delim` between each pair.
-//  No `delim` is written before the first string or after the last. If `arr` is empty, `dst` is
-//  left empty. The strings in `arr` and `delim` must not overlap `dst`.
+//  Clears `dst`, then writes the strings in `arr` to it, with `delim` between each pair.
+//
+//  The strings in `arr` and `delim` must not overlap `dst`.
 // @ Return:
 //  - If a fixed-capacity `dst` is too small, CGS_DST_TOO_SMALL is returned.
 //  - If `dst` is a CGS_DStr and reallocating it fails, CGS_ALLOC_ERROR is returned.
@@ -1344,7 +1350,7 @@ T: cgs__zstrv_advance(cgs__zstrv_1(cgs__coerce(CGS__ARG1 arg, T)), CGS__ARG2 arg
 // @ Description:
 //  1. Gets a view of `src` that starts `by` characters forward. The view is null-terminated,
 //     like `src`. `by` must not be greater than the length of `src`, which is checked with
-//     cgs_assert. It stops the program by default.
+//     cgs_assert.
 //  2. Same as (1), but only used when `src` is not guaranteed to be null-terminated, which is
 //     the case only for a CGS_StrView.
 //  3. Same as (2), but moves the view that `src` points to instead of returning a new one.
@@ -1378,15 +1384,14 @@ _Generic(src,                                                                   
 //  `delim_charset` to appear before and between them.
 //
 //  - Any number of delims, including none, may precede each token.
-//  - Tokens are otherwise matched exactly (case-sensitive).
 //  - A token that starts or ends with delims requires a boundary there. A boundary is one or more
-//    delims in `src`, or the start or end of `src`. All the delims there are consumed.
-//  - Requiring the same boundary twice has no effect, so "else", " ", "if" is the same as
-//    "else ", "if".
+//    delims in `src`, or the start or end of `src`. The token is compared without its leading and
+//    trailing delims.
+//  - Two boundaries next to each other have the same effect as one boundary.
 // @ Return:
 //  - `.err.ec`: CGS_OK if `src` begins with `tokens`, otherwise CGS_NOT_FOUND.
 //  - `.val`: A length measured from the start of `src`:
-//      - On CGS_OK, to the end of the match, excluding the delims consumed by a trailing boundary.
+//      - On CGS_OK, to the end of the match, excluding the delims of a trailing boundary.
 //      - On CGS_NOT_FOUND, to the end of the last token that did match (0 if none).
 // @ Examples:
 //  1.
@@ -1412,14 +1417,11 @@ cgs__starts_with_tokens(cgs__strv_1(anystr_src), cgs__strv_1(delim_set), cgs_str
 //  CGS_Result(CGS_StrView) cgs_find_tokens(anystr_t src, anystr_t delim_charset, ...anystr_t tokens);
 // @ Description:
 //  Finds the first occurrence of the sequence `tokens` in `src`, using the matching rules of
-//  cgs_starts_with_tokens. Characters from `delim_charset` may appear between the tokens.
-//
-//  A delim at the start of the first token or the end of the last requires a boundary.
+//  cgs_starts_with_tokens.
 // @ Return:
 //  - `.err.ec`: CGS_OK if a match is found, otherwise CGS_NOT_FOUND.
 //  - `.val`:
-//      - On CGS_OK, a view into `src` from the first to the last matched token, excluding the delims
-//      consumed by a leading or trailing boundary.
+//      - On CGS_OK, a view into `src` of the match, excluding the leading and trailing delims.
 //      - On CGS_NOT_FOUND, an empty view.
 // @ Examples:
 //  1.
@@ -1446,12 +1448,11 @@ cgs__find_tokens(cgs__strv_1(anystr_src), cgs__strv_1(delim_set), cgs_strv_arr(_
 // @ Description:
 //  Erases the range [begin, end) of `dst`.
 // @ Return:
-//  - If `begin` or `end` is greater than the length of `dst`, CGS_INDEX_OUT_OF_BOUNDS is returned.
-//  - If `begin` is greater than `end`, CGS_BAD_RANGE is returned.
+//  - If `begin` or `end` is greater than the length of `dst`, CGS_INDEX_OUT_OF_BOUNDS is
+//    returned. This error is asserted (see CGS_Error).
+//  - If `begin` is greater than `end`, CGS_BAD_RANGE is returned. This error is asserted
+//    (see CGS_Error).
 //  - Otherwise, CGS_OK is returned.
-//
-//  Both errors are also checked with cgs_assert, which stops the program by default. They are only
-//  returned if cgs_assert is defined in cgs.c to not stop it.
 #define cgs_del(mutstr_dst, begin, end) \
 cgs__fmutstr_ref_delete_range(cgs__fmutstr_ref(mutstr_dst), begin, end)
 
@@ -1757,7 +1758,7 @@ cgs__mutstr_ref_commit_appender(cgs_mutstr_ref(mutstr_owner), appender)
 // @ Description:
 //  1. Creates a view of the whole of `src`.
 //  2. Same as (1), but the view starts at index `begin`. `begin` must not be greater than the
-//     length of `src`, which is checked with cgs_assert. It stops the program by default.
+//     length of `src`, which is checked with cgs_assert.
 //  3. Same as (2), but the view covers the range [begin, end). `begin` must not be greater than
 //     `end`, and `end` must not be greater than the length of `src`. Both are checked with
 //     cgs_assert.
@@ -1803,7 +1804,7 @@ _Generic(anystr_or_char, \
 // @ Description:
 //  1. Creates a view of the whole of `src`.
 //  2. Same as (1), but the view starts at index `begin`. `begin` must not be greater than the
-//     length of `src`, which is checked with cgs_assert. It stops the program by default.
+//     length of `src`, which is checked with cgs_assert.
 // @ Return:
 //  The constructed CGS_ZStrView. It is valid only as long as the data it views.
 #define cgs_zstrv(zstr, ...) \
@@ -1958,17 +1959,16 @@ cgs__as_ptr(a),
         __VA_ARGS__                                                                                                   \
     )
 
-// @ API: cgs_fmt, cgs_sprintf, cgs_sprintfln, cgs_appendf, cgs_appendfln, cgs_fprintf, cgs_fprintfln, cgs_printf, cgs_printfln
+// @ API: cgs_sprintf, cgs_sprintfln, cgs_appendf, cgs_appendfln, cgs_fprintf, cgs_fprintfln, cgs_printf, cgs_printfln
 // @ Synopsis:
-//  1. CGS_Error cgs_fmt(mutstr_t dst, zstr_t fmt, ...stringable_t);
-//  2. CGS_Error cgs_sprintf(mutstr_t dst, zstr_t fmt, ...stringable_t);
-//  3. CGS_Error cgs_sprintfln(mutstr_t dst, zstr_t fmt, ...stringable_t);
-//  4. CGS_Error cgs_appendf(writer_t dst, zstr_t fmt, ...stringable_t);
-//  5. CGS_Error cgs_appendfln(writer_t dst, zstr_t fmt, ...stringable_t);
-//  6. CGS_Error cgs_fprintf(FILE *dst, zstr_t fmt, ...stringable_t);
-//  7. CGS_Error cgs_fprintfln(FILE *dst, zstr_t fmt, ...stringable_t);
-//  8. CGS_Error cgs_printf(zstr_t fmt, ...stringable_t);
-//  9. CGS_Error cgs_printfln(zstr_t fmt, ...stringable_t);
+//  1. CGS_Error cgs_sprintf(mutstr_t dst, zstr_t fmt, ...stringable_t);
+//  2. CGS_Error cgs_sprintfln(mutstr_t dst, zstr_t fmt, ...stringable_t);
+//  3. CGS_Error cgs_appendf(writer_t dst, zstr_t fmt, ...stringable_t);
+//  4. CGS_Error cgs_appendfln(writer_t dst, zstr_t fmt, ...stringable_t);
+//  5. CGS_Error cgs_fprintf(FILE *dst, zstr_t fmt, ...stringable_t);
+//  6. CGS_Error cgs_fprintfln(FILE *dst, zstr_t fmt, ...stringable_t);
+//  7. CGS_Error cgs_printf(zstr_t fmt, ...stringable_t);
+//  8. CGS_Error cgs_printfln(zstr_t fmt, ...stringable_t);
 // @ Description:
 //  1. Clears `dst`, then writes `fmt` to it, replacing each format specifier with an argument
 //     formatted by the tostr registered for its type. Arguments are counted from 0. String
@@ -1979,14 +1979,13 @@ cgs__as_ptr(a),
 //         - `%[(spec)]` and `%[idx(spec)]` also pass `spec` to the tostr of the argument. `spec` may
 //           contain parentheses as long as they are balanced.
 //         - `%%` writes a single '%'.
-//  2. Alias for (1).
-//  3. Same as (1), but then appends '\n'.
-//  4. Same as (1), but without clearing `dst`.
-//  5. Same as (4), but then appends '\n'.
+//  2. Same as (1), but then appends '\n'.
+//  3. Same as (1), but without clearing `dst`.
+//  4. Same as (3), but then appends '\n'.
+//  5. Same as (3), but `dst` is a `FILE*`.
 //  6. Same as (4), but `dst` is a `FILE*`.
-//  7. Same as (5), but `dst` is a `FILE*`.
+//  7. Same as (5), but writes to stdout.
 //  8. Same as (6), but writes to stdout.
-//  9. Same as (7), but writes to stdout.
 // @ Return:
 //  `fmt` is processed from left to right, and processing stops at the first error, which is
 //  returned. What was written before the error stays in `dst`. The possible errors are:
@@ -1997,16 +1996,15 @@ cgs__as_ptr(a),
 //  - If no format specifier in `fmt` has an index and not every argument was formatted,
 //    CGS_TOO_MANY_ARGS. This is only checked once all of `fmt` has been processed.
 //
-//  The last four are also checked with cgs_assert, which stops the program by default. They are
-//  only returned if cgs_assert is defined in cgs.c to not stop it.
+//  The last four errors are asserted (see CGS_Error).
 //
 //  If no error occurs, CGS_OK is returned.
 // @ Examples:
 //  1.
 //  CGS_DStr s = cgs_dstr_init();
-//  cgs_fmt(&s, "%[] + %[] = %[1] + %[0]", 1, 2);
+//  cgs_sprintf(&s, "%[] + %[] = %[1] + %[0]", 1, 2);
 //  assert(cgs_equal(&s, "1 + 2 = 2 + 1"));
-#define cgs_fmt(mutstr_dst, fmt, ...) \
+#define cgs_sprintf(mutstr_dst, fmt, ...) \
 cgs__fmt_helper(cgs__append_fmt, cgs_writer_ptr(cgs__clear_and_return(cgs__mutstr_ref(mutstr_dst))), fmt, __VA_ARGS__)
 
 #define cgs_appendf(writer_dst, fmt, ...) \
@@ -2027,9 +2025,6 @@ cgs_fprintf(stdout, fmt, __VA_ARGS__)
 #define cgs_printfln(fmt, ...) \
 cgs_fprintfln(stdout, fmt, __VA_ARGS__)
 
-#define cgs_sprintf(mutstr_dst, fmt, ...) \
-cgs_fmt(mutstr_dst, fmt, __VA_ARGS__)
-
 #define cgs_sprintfln(mutstr_dst, fmt, ...) \
 cgs__fmt_helper(cgs__appendln_fmt_, cgs_writer_ptr(cgs__clear_and_return(cgs__mutstr_ref(mutstr_dst))), fmt, __VA_ARGS__)
 
@@ -2038,9 +2033,9 @@ cgs__fmt_helper(cgs__appendln_fmt_, cgs_writer_ptr(cgs__clear_and_return(cgs__mu
 //  1. CGS_DStr cgs_asprintf(zstr_t fmt, ...stringable_t);
 //  2. CGS_DStr cgs_asprintf(CGS_Allocator *allocator, zstr_t fmt, ...stringable_t);
 // @ Description:
-//  1. Creates a CGS_DStr using the default allocator and formats `fmt` into it, as cgs_fmt does.
-//     Any error from formatting is discarded. To detect errors, call cgs_fmt on a CGS_DStr
-//     instead.
+//  1. Creates a CGS_DStr using the default allocator and formats `fmt` into it, as cgs_sprintf
+//     does. Any error from formatting is discarded. To detect errors, call cgs_sprintf on a
+//     CGS_DStr instead.
 //  2. Same as (1), but `allocator` is used for the CGS_DStr's allocations.
 // @ Return:
 //  The constructed CGS_DStr. Release it with cgs_dstr_deinit(&dstr) when done.

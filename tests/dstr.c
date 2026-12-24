@@ -317,7 +317,7 @@ void test_dstr() {
         ASSERT_EQ(cgs_insert(&d, "0", 0).ec, CGS_OK);
         ASSERT_EQ(cgs_copy(&d, "short").ec, CGS_OK);
         ASSERT_EQ(cgs_clear(&d).ec, CGS_OK);
-        ASSERT_EQ(cgs_fmt(&d, "%[]%[]", "0123456", 89012345).ec, CGS_OK);
+        ASSERT_EQ(cgs_sprintf(&d, "%[]%[]", "0123456", 89012345).ec, CGS_OK);
         ASSERT_STR_EQ(&d, "012345689012345");
         ASSERT_TRUE(d.chars == chars);
         ASSERT_EQ(cgs_cap(&d), 16);
@@ -364,7 +364,7 @@ void test_dstr() {
         ASSERT_EQ(cgs_append(&a, "now it works").ec, CGS_OK);
         ASSERT_EQ(cgs_copy(&b, "copied").ec, CGS_OK);
         ASSERT_EQ(cgs_putc(&c, 'c').ec, CGS_OK);
-        ASSERT_EQ(cgs_fmt(&e, "%[]", 42).ec, CGS_OK);
+        ASSERT_EQ(cgs_sprintf(&e, "%[]", 42).ec, CGS_OK);
         ASSERT_STR_EQ(&a, "now it works");
         ASSERT_STR_EQ(&b, "copied");
         ASSERT_STR_EQ(&c, "c");
@@ -385,7 +385,7 @@ void test_dstr() {
         CGS_DStr d = cgs_dstr_init_from("old", &ta.base);
         ASSERT_EQ(cgs_append(&d, "x").ec, CGS_ALLOC_ERROR);
         ASSERT_EQ(cgs_putc(&d, 'x').ec, CGS_ALLOC_ERROR);
-        ASSERT_EQ(cgs_fmt(&d, "%[]", 1).ec, CGS_ALLOC_ERROR);
+        ASSERT_EQ(cgs_sprintf(&d, "%[]", 1).ec, CGS_ALLOC_ERROR);
         ta.fail_after = -1;
         ASSERT_EQ(cgs_append(&d, "ok").ec, CGS_OK);
         ASSERT_STR_EQ(&d, "ok");

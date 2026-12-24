@@ -36,6 +36,25 @@ void test_replace() {
         cgs_dstr_deinit(&dstr);
     }
     
+    TEST("cgs_replace: doc example, DStr");
+    {
+        CGS_DStr s = cgs_dstr_init_from("a-b-c");
+        CGS_Result(unsigned) r = cgs_replace(&s, "-", ", ");
+        ASSERT_EQ(r.err.ec, CGS_OK);
+        ASSERT_EQ(r.val, 2);
+        ASSERT_TRUE(cgs_equal(&s, "a, b, c"));
+        cgs_dstr_deinit(&s);
+    }
+
+    TEST("cgs_replace: doc example, too small char array keeps the text after the truncated replacement");
+    {
+        char buf[7] = "a-b-c";
+        CGS_Result(unsigned) r = cgs_replace(buf, "-", "::");
+        ASSERT_EQ(r.err.ec, CGS_DST_TOO_SMALL);
+        ASSERT_EQ(r.val, 2);
+        ASSERT_TRUE(cgs_equal(buf, "a::b:c"));
+    }
+
     TEST("cgs_replace: empty target");;;
     {
         CGS_DStr dstr = cgs_dstr_init_from("test");
