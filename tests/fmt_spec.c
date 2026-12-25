@@ -12,6 +12,31 @@
 /* Tagged: echoes the spec it received, so tests can verify exactly
  * what StrView the parser captured (great for balanced brackets). */
 
+/* SpecProbe: counts how often its tostr ran, and how often the spec it got was
+ * the documented "no spec" value: NULL chars and length 0. */
+typedef struct SpecProbe { int x; } SpecProbe;
+
+static int spec_probe_calls  = 0;
+static int spec_probe_absent = 0;
+
+static CGS_Error spec_probe_tostr(CGS_Writer *dst, SpecProbe p, CGS_StrView spec)
+{
+    spec_probe_calls++;
+    if (spec.chars == NULL && spec.len == 0)
+        spec_probe_absent++;
+    return cgs_appendf(dst, "p%[]", p.x);
+}
+
+#define CGS_ADD_TOSTR SpecProbe, spec_probe_tostr
+#include "cgs.h"
+
+#define SPEC_PROBE_RESET() (spec_probe_calls = 0, spec_probe_absent = 0)
+/* the tostr ran, and every time without a spec */
+#define ASSERT_SPEC_ABSENT() do { \
+    ASSERT_TRUE(spec_probe_calls > 0); \
+    ASSERT_EQ(spec_probe_absent, spec_probe_calls); \
+} while (0)
+
 void test_fmt_spec(void)
 {
     char buf[128];
@@ -277,5 +302,96 @@ void test_fmt_spec(void)
         unsigned int n = 0;
         cgs_appendf(&n, "%[(hello)]", t);
         ASSERT_TRUE(n == 11);
+    }
+
+    /* ════════════════════════════════════════════════════════════
+     * No spec: the tostr gets a view with NULL chars and length 0
+     * ════════════════════════════════════════════════════════════ */
+
+    TEST("fmt spec: '%[]' passes a spec with NULL chars and length 0");
+    {
+        SpecProbe p = {1};
+        SPEC_PROBE_RESET();
+        ASSERT_EQ(cgs_sprintf(buf, "%[]", p).ec, CGS_OK);
+        ASSERT_STR_EQ(buf, "p1");
+        ASSERT_SPEC_ABSENT();
+    }
+
+    TEST("fmt spec: '%[0]' passes a spec with NULL chars and length 0");
+    {
+        SpecProbe p = {2};
+        SPEC_PROBE_RESET();
+        ASSERT_EQ(cgs_sprintf(buf, "%[0]%[0]", p).ec, CGS_OK);
+        ASSERT_STR_EQ(buf, "p2p2");
+        ASSERT_SPEC_ABSENT();
+    }
+
+    TEST("fmt spec: '%[(x)]' then '%[]': the spec of one does not reach the next");
+    {
+        SpecProbe p = {3};
+        SPEC_PROBE_RESET();
+        ASSERT_EQ(cgs_sprintf(buf, "%[(x)]%[]", p, p).ec, CGS_OK);
+        ASSERT_STR_EQ(buf, "p3p3");
+        ASSERT_TRUE(spec_probe_absent > 0);
+        ASSERT_TRUE(spec_probe_absent < spec_probe_calls);
+    }
+
+    TEST("fmt spec: cgs_tostr and cgs_append_tostr pass a spec with NULL chars and length 0");
+    {
+        SpecProbe p = {4};
+        CGS_DStr d = cgs_dstr_init();
+        SPEC_PROBE_RESET();
+        ASSERT_EQ(cgs_tostr(&d, p).ec, CGS_OK);
+        ASSERT_EQ(cgs_append_tostr(&d, p).ec, CGS_OK);
+        ASSERT_EQ(cgs_appendln_tostr(&d, p).ec, CGS_OK);
+        ASSERT_STR_EQ(&d, "p4p4p4\n");
+        ASSERT_SPEC_ABSENT();
+        cgs_dstr_deinit(&d);
+    }
+
+    TEST("fmt spec: cgs_tostr_many and cgs_append_tostr_many pass a spec with NULL chars and length 0");
+    {
+        SpecProbe a = {5}, b = {6};
+        SPEC_PROBE_RESET();
+        cgs_tostr_many(buf, a, "-", b);
+        ASSERT_STR_EQ(buf, "p5-p6");
+        cgs_append_tostr_many(buf, a);
+        ASSERT_STR_EQ(buf, "p5-p6p5");
+        ASSERT_SPEC_ABSENT();
+    }
+
+    TEST("fmt spec: cgs_tostr_len passes a spec with NULL chars and length 0");
+    {
+        SpecProbe p = {7};
+        SPEC_PROBE_RESET();
+        ASSERT_EQ(cgs_tostr_len(p), 2);
+        ASSERT_SPEC_ABSENT();
+    }
+
+    TEST("fmt spec: cgs_arrfmt elements get a spec with NULL chars and length 0");
+    {
+        SpecProbe arr[3] = {{1}, {2}, {3}};
+        SPEC_PROBE_RESET();
+        ASSERT_EQ(cgs_sprintf(buf, "%[]", cgs_arrfmt(arr, 3)).ec, CGS_OK);
+        ASSERT_STR_EQ(buf, "{p1, p2, p3}");
+        ASSERT_SPEC_ABSENT();
+    }
+
+    TEST("fmt spec: cgs_alignfmt passes a spec with NULL chars and length 0 to the wrapped object");
+    {
+        SpecProbe p = {8};
+        SPEC_PROBE_RESET();
+        ASSERT_EQ(cgs_sprintf(buf, "%[]", cgs_alignfmt(p, RIGHT, 4, '.')).ec, CGS_OK);
+        ASSERT_STR_EQ(buf, "..p8");
+        ASSERT_SPEC_ABSENT();
+    }
+
+    TEST("fmt spec: cgs_repeatfmt passes a spec with NULL chars and length 0 to the wrapped object");
+    {
+        SpecProbe p = {9};
+        SPEC_PROBE_RESET();
+        ASSERT_EQ(cgs_sprintf(buf, "%[]", cgs_repeatfmt(p, 3)).ec, CGS_OK);
+        ASSERT_STR_EQ(buf, "p9p9p9");
+        ASSERT_SPEC_ABSENT();
     }
 }

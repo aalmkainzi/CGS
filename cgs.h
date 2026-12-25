@@ -225,7 +225,8 @@ macro(CGS_StrView, strv, arg)               \
 //  By default, these types are stringable_t:
 //  - anystr_t
 //  - All standard integer types. char and unsigned char are written as characters, not decimals.
-//  - float and double
+//  - bool ("true" and "false")
+//  - float and double (using %g formatting)
 //  - cgs_nfmt_t
 //  - CGS_ArrayFmt
 //  - CGS_AlignFmt

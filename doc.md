@@ -89,7 +89,8 @@ if it was already included.
 By default, these types are <a href="#stringable_t">`stringable_t`</a>:
 - <a href="#anystr_t">`anystr_t`</a>
 - All standard integer types. `char` and `unsigned char` are written as characters, not decimals.
-- float and double
+- bool (`"true"` and `"false"`)
+- float and double (using %g formatting)
 - <a href="#cgs_nfmt_t">`cgs_nfmt_t`</a>
 - CGS_ArrayFmt
 - CGS_AlignFmt

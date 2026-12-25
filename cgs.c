@@ -1344,14 +1344,12 @@ CGS_API void cgs__zstrv_skip_any_walk(CGS_ZStrView *src, CGS_StrView delim_set)
 
 CGS_API CGS_StrView cgs__advance(CGS_StrView src, unsigned int by)
 {
-    cgs__advance_walk(&src, by);
-    return src;
+    return cgs__strv_strv2(src, by);
 }
 
 CGS_API CGS_ZStrView cgs__zstrv_advance(CGS_ZStrView src, unsigned int by)
 {
-    cgs__zstrv_advance_walk(&src, by);
-    return src;
+    return cgs__zstrv_strv2(src, by);
 }
 
 CGS_API void cgs__advance_walk(CGS_StrView *src, unsigned int by)
