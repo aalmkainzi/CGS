@@ -40,6 +40,11 @@ void test_has_tostr() {
         ASSERT_TRUE(cgs_has_tostr(double));
     }
 
+    TEST("cgs_has_tostr: bool");
+    {
+        ASSERT_TRUE(cgs_has_tostr(bool));
+    }
+
     TEST("cgs_has_tostr: C string pointer types");
     {
         ASSERT_TRUE(cgs_has_tostr(char *));

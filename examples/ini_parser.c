@@ -24,12 +24,15 @@ typedef struct Section
 
 CGS_StrView ini   = {};
 Section *sections = NULL;
+Section **tail_next = &sections;
+
 int exit_code     = 0;
 
 int get_lineno(const char *at);
 int parse();
 Section *parse_section(CGS_StrView *walk);
 int parse_assignments(CGS_StrView *walk, Section *section);
+Section *add_new_section(CGS_StrView name);
 
 CGS_Error write_section(CGS_Writer *dst, Section *section, CGS_StrView spec);
 
@@ -103,7 +106,9 @@ CGS_Error write_section(CGS_Writer *dst, Section *section, CGS_StrView spec)
 {
     CGS_Error err = {CGS_OK};
 
-    cgs_appendf(dst, "section: %[]\n", section->name);
+    err = cgs_appendf(dst, "section: %[]\n", section->name);
+    if (err.ec != CGS_OK)
+        return err;
 
     if (section->entries.len == 0)
         return err;
@@ -119,18 +124,26 @@ CGS_Error write_section(CGS_Writer *dst, Section *section, CGS_StrView spec)
 
         CGS_StrView val = entry;
 
-        cgs_appendf(dst, "  '%[]' = '%[]'\n", key, val);
+        err = cgs_appendf(dst, "  '%[]' = '%[]'\n", key, val);
+        if (err.ec != CGS_OK)
+            return err;
     }
 
     return err;
 }
 
+Section *add_new_section(CGS_StrView name)
+{
+    Section *new_section = *tail_next = malloc(sizeof(Section));
+    **tail_next = (Section){.name = name, .entries = cgs_dstr_init()};
+    tail_next = &(*tail_next)->next;
+    return new_section;
+}
+
 int parse()
 {
     // the first section is the empty section (assignments without a header before them are added there)
-    sections          = calloc(1, sizeof(Section));
-    sections->name    = cgs_strv("");
-    sections->entries = cgs_dstr_init();
+    add_new_section(cgs_strv(""));
 
     Section *current_section = sections;
 
@@ -212,13 +225,7 @@ Section *parse_section(CGS_StrView *walk)
     }
 
     if (section == NULL)
-    {
-        section          = calloc(1, sizeof(Section));
-        section->name    = section_name;
-        section->entries = cgs_dstr_init();
-        section->next    = sections;
-        sections         = section;
-    }
+        section = add_new_section(section_name);
 
     return section;
 }
@@ -251,12 +258,6 @@ int parse_assignments(CGS_StrView *walk, Section *section)
             if (cgs_find(key, "\x1e").err.ec != CGS_NOT_FOUND)
             {
                 error_message("key contains invalid character 0x1e at line %[]", get_lineno(key.chars));
-                return EOF;
-            }
-
-            if (key.len == 0)
-            {
-                error_message("empty key at line %[]", get_lineno(key.chars));
                 return EOF;
             }
 

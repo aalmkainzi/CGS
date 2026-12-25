@@ -12,12 +12,12 @@ void test_tostr_len() {
         ASSERT_EQ(cgs_tostr_len(123), 3);    // "123"
         ASSERT_EQ(cgs_tostr_len(-45), 3);    // "-45"
         
-        // Floats (default precision 6)
-        // 3.140000 -> 8 chars
+        // Floats (%g formatting)
         ASSERT_EQ(cgs_tostr_len(3.14), (unsigned int) snprintf(0,0,"%g",3.14)); 
         
         // Booleans
         ASSERT_EQ(cgs_tostr_len(true), 4);   // "true"
+        ASSERT_EQ(cgs_tostr_len(false), 5);  // "false"
     }
 
     TEST("cgs_tostr_len: formatters (cgs_nfmt/arrfmt)");;;

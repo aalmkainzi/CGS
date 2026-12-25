@@ -23,6 +23,12 @@ void test_arrfmt() {
         ARRFMT_EQ(cgs_arrfmt(arr, 3), "{1, 2, 3}");
     }
 
+    TEST("cgs_arrfmt: bool elements are written as true and false");
+    {
+        bool arr[] = {true, false, true};
+        ARRFMT_EQ(cgs_arrfmt(arr, 3), "{true, false, true}");
+    }
+
     TEST("cgs_arrfmt: single element has no separator");
     {
         int arr[] = {42};

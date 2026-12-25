@@ -678,6 +678,15 @@ void test_fmt() {
 
     /* ── more argument types and allocation failures ───────────────────── */
 
+    TEST("cgs_sprintf: bool arguments are written as true and false");
+    {
+        char buf[32];
+        bool yes = true;
+        bool no  = false;
+        ASSERT_EQ(cgs_sprintf(buf, "%[] %[] %[0]", yes, no).ec, CGS_OK);
+        ASSERT_STR_EQ(buf, "true false true");
+    }
+
     TEST("cgs_sprintf: %[] substituted with float arg");
     {
         CGS_DStr dst = cgs_dstr_init();

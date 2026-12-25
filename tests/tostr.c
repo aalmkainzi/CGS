@@ -1,4 +1,6 @@
 #include "test_common.h"
+#include <float.h>
+#include <math.h>
 #include <stdio.h>
 #include <assert.h>
 #include <string.h>
@@ -73,7 +75,7 @@ void test_tostr() {
         CGS_Error err = cgs_tostr(&dstr, val);
         ASSERT_EQ(err.ec, CGS_OK);
         char expected_float[30];
-        sprintf(expected_float, "%.6g", val); // Use appropriate precision for floats
+        sprintf(expected_float, "%g", val);
         ASSERT_TRUE(cgs_equal(&dstr, expected_float));
         cgs_dstr_deinit(&dstr);
     }
@@ -85,7 +87,7 @@ void test_tostr() {
         CGS_Error err = cgs_tostr(&dstr, val);
         ASSERT_EQ(err.ec, CGS_OK);
         char expected_float[30];
-        sprintf(expected_float, "%.6g", val);
+        sprintf(expected_float, "%g", val);
         ASSERT_TRUE(cgs_equal(&dstr, expected_float));
         cgs_dstr_deinit(&dstr);
     }
@@ -97,7 +99,7 @@ void test_tostr() {
         CGS_Error err = cgs_tostr(&dstr, val);
         ASSERT_EQ(err.ec, CGS_OK);
         char expected_float[30];
-        sprintf(expected_float, "%.6g", val);
+        sprintf(expected_float, "%g", val);
         ASSERT_TRUE(cgs_equal(&dstr, expected_float));
         cgs_dstr_deinit(&dstr);
     }
@@ -109,7 +111,7 @@ void test_tostr() {
         CGS_Error err = cgs_tostr(&dstr, val);
         ASSERT_EQ(err.ec, CGS_OK);
         char expected_double[50];
-        sprintf(expected_double, "%g", val); // Use appropriate precision for doubles
+        sprintf(expected_double, "%g", val);
         ASSERT_TRUE(cgs_equal(&dstr, expected_double));
         cgs_dstr_deinit(&dstr);
     }
@@ -133,7 +135,7 @@ void test_tostr() {
         CGS_Error err = cgs_tostr(&dstr, val);
         ASSERT_EQ(err.ec, CGS_OK);
         char expected_double[30];
-        sprintf(expected_double, "%.12g", val);
+        sprintf(expected_double, "%g", val);
         ASSERT_TRUE(cgs_equal(&dstr, expected_double));
         cgs_dstr_deinit(&dstr);
     }
@@ -156,9 +158,61 @@ void test_tostr() {
         ASSERT_EQ(err.ec, CGS_DST_TOO_SMALL);
     }
     
-    // You could add tests for:
-    // - Scientific notation for very large/small floats/doubles if your cgs_tostr supports it.
-    // - Special float values: INFINITY, -INFINITY, NaN (if cgs_tostr handles them gracefully).
+    TEST("cgs_tostr: double uses %g formatting, around where it switches to an exponent");
+    {
+        CHECK_TOSTR(0.0001, "%g");
+        CHECK_TOSTR(0.00001, "%g");
+        CHECK_TOSTR(-0.00001234, "%g");
+        CHECK_TOSTR(100000.0, "%g");
+        CHECK_TOSTR(999999.0, "%g");
+        CHECK_TOSTR(999999.5, "%g");
+        CHECK_TOSTR(1000000.0, "%g");
+        CHECK_TOSTR(-1234567.0, "%g");
+    }
+
+    TEST("cgs_tostr: float uses %g formatting, around where it switches to an exponent");
+    {
+        CHECK_TOSTR(0.0001f, "%g");
+        CHECK_TOSTR(0.00001f, "%g");
+        CHECK_TOSTR(100000.0f, "%g");
+        CHECK_TOSTR(1000000.0f, "%g");
+        CHECK_TOSTR(-1234567.0f, "%g");
+    }
+
+    TEST("cgs_tostr: limits of float and double");
+    {
+        CHECK_TOSTR(FLT_MAX, "%g");
+        CHECK_TOSTR(-FLT_MAX, "%g");
+        CHECK_TOSTR(FLT_MIN, "%g");
+        CHECK_TOSTR(DBL_MAX, "%g");
+        CHECK_TOSTR(-DBL_MAX, "%g");
+        CHECK_TOSTR(DBL_MIN, "%g");
+    }
+
+    TEST("cgs_tostr: negative zero, infinity and NaN");
+    {
+        CHECK_TOSTR(-0.0, "%g");
+        CHECK_TOSTR(-0.0f, "%g");
+        CHECK_TOSTR((float)INFINITY, "%g");
+        CHECK_TOSTR((float)-INFINITY, "%g");
+        CHECK_TOSTR((double)INFINITY, "%g");
+        CHECK_TOSTR((double)-INFINITY, "%g");
+        CHECK_TOSTR((float)NAN, "%g");
+        CHECK_TOSTR((double)NAN, "%g");
+    }
+
+    TEST("cgs_tostr: bool is written as true or false");
+    {
+        char buf[16] = "old contents";
+        bool yes = true;
+        bool no  = false;
+        ASSERT_EQ(cgs_tostr(buf, yes).ec, CGS_OK);
+        ASSERT_STR_EQ(buf, "true");
+        ASSERT_EQ(cgs_tostr(buf, no).ec, CGS_OK);
+        ASSERT_STR_EQ(buf, "false");
+        ASSERT_EQ(cgs_tostr(buf, (bool)42).ec, CGS_OK);
+        ASSERT_STR_EQ(buf, "true");
+    }
 
     TEST_EMPTY_WRITE("cgs_tostr", cgs_tostr(&d, ""));
     TEST_EMPTY_WRITE_TO_FAILED("cgs_tostr", cgs_tostr(&d, ""));
