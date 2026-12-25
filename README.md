@@ -2,6 +2,12 @@
 
 A generic string library for C23.
 
+## Features
+- Generic functions that accept different string types.
+- Dynamic strings, fixed strings, and string views.
+- Type-safe formatting, extensible to your own types.
+- Common string utilities.
+
 ## Quick Examples
 ```C
 #include "cgs.h"
@@ -42,12 +48,6 @@ int main()
 }
 
 ```
-
-## Features
-- Generic functions that accept different string types.
-- Dynamic strings, fixed strings, and string views.
-- Type-safe formatting, extensible to your own types.
-- Common string utilities.
 
 ## Documentation
 The full API reference is in [doc.md](doc.md).

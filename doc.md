@@ -241,7 +241,7 @@ defined in cgs.c to not stop it.
 The type-erased form of a <a href="#writer_t">`writer_t`</a> object. It is a struct with a single member, the write
 callback, which receives all data written to the writer:
 
-```c
+```c++
 CGS_Error (*write)(CGS_Writer *dst, CGS_StrView str);
 ```
 
