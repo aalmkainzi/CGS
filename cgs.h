@@ -977,6 +977,44 @@ cgs__find(cgs__strv_1(anystr_hay), cgs__strv_1_allow_char(anystr_needle))
 #define cgs_count(anystr_hay, anystr_needle) \
 cgs__count(cgs__strv_1(anystr_hay), cgs__strv_1_allow_char(anystr_needle))
 
+// @ API: cgs_charset
+// @ Synopsis:
+//  CGS_ZStrView cgs_charset(kind);
+// @ Description:
+//  Gets a predefined set of characters.
+//
+//  `kind` must be one of:
+//  - ws: " \f\t\v\r\n".
+//  - ws_no_lf: ws without '\n'.
+//  - ws_no_crlf: ws_no_lf without '\r'.
+//  - space_tab: " \t".
+//  - digit: "0123456789".
+//  - alpha: all upper case and lower case letters.
+//  - alnum: alpha and digit.
+//  - ident: alnum and '_'.
+// @ Return:
+//  A CGS_ZStrView containing the characters of `kind`. It is valid for the whole program.
+// @ Examples:
+//  1.
+//  CGS_StrView walk = cgs_strv("count_1 = 42");
+//  CGS_StrView name = cgs_spn(&walk, cgs_charset(ident));
+//  assert(cgs_equal(name, "count_1"));
+//
+//  2.
+//  CGS_ZStrView s = cgs_skip_any(" \t\n hello", cgs_charset(ws));
+//  assert(cgs_equal(s, "hello"));
+#define cgs_charset(kind) \
+((CGS_ZStrView){CGS__JOIN(cgs__charset_, kind), sizeof(CGS__JOIN(cgs__charset_, kind)) - 1})
+
+#define cgs__charset_ws_no_crlf " \f\t\v"
+#define cgs__charset_ws_no_lf   cgs__charset_ws_no_crlf "\r"
+#define cgs__charset_ws         cgs__charset_ws_no_lf   "\n"
+#define cgs__charset_space_tab  " \t"
+#define cgs__charset_digit      "0123456789"
+#define cgs__charset_alpha      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+#define cgs__charset_alnum      cgs__charset_digit cgs__charset_alpha
+#define cgs__charset_ident      cgs__charset_alnum "_"
+
 // @ API: cgs_spn
 // @ Synopsis:
 //  1. CGS_StrView cgs_spn(anystr_t src, anystr_t charset);
@@ -1344,23 +1382,13 @@ T: cgs__zstrv_advance(cgs__zstrv_1(cgs__coerce(CGS__ARG1 arg, T)), CGS__ARG2 arg
 
 // @ API: cgs_advance
 // @ Synopsis:
-//  1. CGS_ZStrView cgs_advance(zstr_t src, unsigned int by);
-//  2. CGS_StrView cgs_advance(anystr_t src, unsigned int by);
-//  3. void cgs_advance(CGS_StrView *src, unsigned int by);
-//  4. void cgs_advance(CGS_ZStrView *src, unsigned int by);
+//  1. CGS_StrView cgs_advance(CGS_StrView *src, unsigned int by);
+//  2. CGS_StrView cgs_advance(CGS_ZStrView *src, unsigned int by);
 // @ Description:
-//  1. Gets a view of `src` that starts `by` characters forward. The view is null-terminated,
-//     like `src`. `by` must not be greater than the length of `src`, which is checked with
-//     cgs_assert.
-//  2. Same as (1), but only used when `src` is not guaranteed to be null-terminated, which is
-//     the case only for a CGS_StrView.
-//  3. Same as (2), but moves the view that `src` points to instead of returning a new one.
-//  4. Same as (3), but `src` points to a CGS_ZStrView.
+//  Moves the view that `src` points to forward by `by` characters. `by` must not be greater
+//  than the length of `src`, which is checked with cgs_assert.
 // @ Return:
-//  1. A CGS_ZStrView of `src` that starts `by` characters forward.
-//  2. A CGS_StrView of `src` that starts `by` characters forward.
-//  3. None.
-//  4. None.
+//  A CGS_StrView of the skipped section.
 // @ Examples:
 //  1.
 //  CGS_StrView s = cgs_strv("> command");
@@ -1368,7 +1396,9 @@ T: cgs__zstrv_advance(cgs__zstrv_1(cgs__coerce(CGS__ARG1 arg, T)), CGS__ARG2 arg
 //    cgs_advance(&s, 2);
 //  assert(cgs_equal(s, "command"));
 //  2.
-//  assert(cgs_equal(cgs_advance("> command", 2), "command"));
+//  CGS_StrView walk = cgs_strv("key=value");
+//  CGS_StrView key = cgs_advance(&walk, 3);
+//  assert(cgs_equal(key, "key") && cgs_equal(walk, "=value"));
 #define cgs_advance(src, by)                                                                                                              \
 _Generic(src,                                                                                                                             \
     CGS_StrView*  : cgs__advance_walk(cgs__coerce((src), CGS_StrView*), by),                                                              \

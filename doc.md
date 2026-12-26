@@ -346,6 +346,7 @@ constant.
 - <a href="#cgs_prepend">`cgs_prepend`</a>
 - <a href="#cgs_find">`cgs_find`</a>
 - <a href="#cgs_count">`cgs_count`</a>
+- <a href="#cgs_charset">`cgs_charset`</a>
 - <a href="#cgs_spn">`cgs_spn`</a>
 - <a href="#cgs_cspn">`cgs_cspn`</a>
 - <a href="#cgs_trim_view">`cgs_trim_view`</a>
@@ -813,6 +814,47 @@ The number of occurrences.
 ```c
 assert(cgs_count("aaaa", "aa") == 2);
 assert(cgs_count("a,b,c", ',') == 2);
+```
+
+
+
+<a id="cgs_charset"></a>
+## `cgs_charset`
+
+### Synopsis
+```c++
+CGS_ZStrView cgs_charset(kind);
+```
+
+### Description
+
+Gets a predefined set of characters.
+
+`kind` must be one of:
+- ws: `" \f\t\v\r\n"`.
+- ws_no_lf: ws without `'\n'`.
+- ws_no_crlf: ws_no_lf without `'\r'`.
+- space_tab: `" \t"`.
+- digit: `"0123456789"`.
+- alpha: all upper case and lower case letters.
+- alnum: alpha and digit.
+- ident: alnum and `'_'`.
+
+### Return
+
+A <a href="#CGS_ZStrView">`CGS_ZStrView`</a> containing the characters of `kind`. It is valid for the whole program.
+
+### Examples
+
+```c
+CGS_StrView walk = cgs_strv("count_1 = 42");
+CGS_StrView name = cgs_spn(&walk, cgs_charset(ident));
+assert(cgs_equal(name, "count_1"));
+```
+
+```c
+CGS_ZStrView s = cgs_skip_any(" \t\n hello", cgs_charset(ws));
+assert(cgs_equal(s, "hello"));
 ```
 
 
@@ -1339,42 +1381,22 @@ assert(cgs_equal(walk, "hello world"));
 1.
 
 ```c++
-CGS_ZStrView cgs_advance(zstr_t src, unsigned int by);
+CGS_StrView cgs_advance(CGS_StrView *src, unsigned int by);
 ```
 2.
 
 ```c++
-CGS_StrView cgs_advance(anystr_t src, unsigned int by);
-```
-3.
-
-```c++
-void cgs_advance(CGS_StrView *src, unsigned int by);
-```
-4.
-
-```c++
-void cgs_advance(CGS_ZStrView *src, unsigned int by);
+CGS_StrView cgs_advance(CGS_ZStrView *src, unsigned int by);
 ```
 
 ### Description
 
-1. Gets a view of `src` that starts `by` characters forward. The view is null-terminated,
-like `src`. `by` must not be greater than the length of `src`, which is checked with
-cgs_assert.
-2. Same as (1), but only used when `src` is not guaranteed to be null-terminated, which is
-the case only for a <a href="#CGS_StrView">`CGS_StrView`</a>.
-3. Same as (2), but moves the view that `src` points to instead of returning a new one.
-4. Same as (3), but `src` points to a <a href="#CGS_ZStrView">`CGS_ZStrView`</a>.
-
+Moves the view that `src` points to forward by `by` characters. `by` must not be greater
+than the length of `src`, which is checked with cgs_assert.
 
 ### Return
 
-1. A <a href="#CGS_ZStrView">`CGS_ZStrView`</a> of `src` that starts `by` characters forward.
-2. A <a href="#CGS_StrView">`CGS_StrView`</a> of `src` that starts `by` characters forward.
-3. None.
-4. None.
-
+A <a href="#CGS_StrView">`CGS_StrView`</a> of the skipped section.
 
 ### Examples
 
@@ -1386,7 +1408,9 @@ assert(cgs_equal(s, "command"));
 ```
 
 ```c
-assert(cgs_equal(cgs_advance("> command", 2), "command"));
+CGS_StrView walk = cgs_strv("key=value");
+CGS_StrView key = cgs_advance(&walk, 3);
+assert(cgs_equal(key, "key") && cgs_equal(walk, "=value"));
 ```
 
 

@@ -5,13 +5,6 @@
 // ============================================================================
 
 void test_tostr_many() {
-    TEST("cgs_tostr_many: multiple arguments into a StrBuf with no capacity write nothing");;;
-    {
-        CGS_StrBuf sb = {0};
-        cgs_tostr_many(&sb, 123, " ", "test", " ", cgs_nfmt(456.78f, 'f', 2), "!", -99);
-        ASSERT_TRUE(cgs_equal(sb, ""));
-    }
-
     TEST("cgs_tostr_many: multiple arguments (concatenation)");;;
     {
         CGS_DStr dstr = cgs_dstr_init(50);

@@ -9,6 +9,7 @@ void test_asprintf();
 void test_cap();
 void test_chain_writer();
 void test_chars();
+void test_charset();
 void test_clear();
 void test_copy();
 void test_count();
@@ -177,6 +178,7 @@ int main(int argc, char **argv)
     test_cap();
     test_chain_writer();
     test_chars();
+    test_charset();
     test_clear();
     test_copy();
     test_count();

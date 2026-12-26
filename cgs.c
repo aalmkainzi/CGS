@@ -104,7 +104,7 @@ static CGS_Error (* const cgs__mutstr_ref_write_func_mapping[])(CGS_Writer *dst,
     [CGS__BUF_TY]    = cgs__CStrWriter_write,
 };
 
-static const unsigned long long cgs__ten_pows_ull[] = {
+static constexpr unsigned long long cgs__ten_pows_ull[] = {
     1ull,
     10ull,
     100ull,
@@ -249,7 +249,7 @@ static const CGS_StrView cgs__sc_to_string[] = {
     {.chars = "-4", .len = 2},   {.chars = "-3", .len = 2},   {.chars = "-2", .len = 2},   {.chars = "-1", .len = 2}
 };
 
-static const char cgs__byte_to_hex[][2] = {
+static constexpr char cgs__byte_to_hex[][2] = {
     {'0', '0'}, {'0', '1'}, {'0', '2'}, {'0', '3'}, {'0', '4'}, {'0', '5'}, {'0', '6'}, {'0', '7'}, {'0', '8'}, {'0', '9'}, {'0', 'a'},
     {'0', 'b'}, {'0', 'c'}, {'0', 'd'}, {'0', 'e'}, {'0', 'f'}, {'1', '0'}, {'1', '1'}, {'1', '2'}, {'1', '3'}, {'1', '4'}, {'1', '5'},
     {'1', '6'}, {'1', '7'}, {'1', '8'}, {'1', '9'}, {'1', 'a'}, {'1', 'b'}, {'1', 'c'}, {'1', 'd'}, {'1', 'e'}, {'1', 'f'}, {'2', '0'},
@@ -276,7 +276,7 @@ static const char cgs__byte_to_hex[][2] = {
     {'f', 'd'}, {'f', 'e'}, {'f', 'f'}
 };
 
-static const char cgs__byte_to_heX[][2] = {
+static constexpr char cgs__byte_to_heX[][2] = {
     {'0', '0'}, {'0', '1'}, {'0', '2'}, {'0', '3'}, {'0', '4'}, {'0', '5'}, {'0', '6'}, {'0', '7'}, {'0', '8'}, {'0', '9'}, {'0', 'A'},
     {'0', 'B'}, {'0', 'C'}, {'0', 'D'}, {'0', 'E'}, {'0', 'F'}, {'1', '0'}, {'1', '1'}, {'1', '2'}, {'1', '3'}, {'1', '4'}, {'1', '5'},
     {'1', '6'}, {'1', '7'}, {'1', '8'}, {'1', '9'}, {'1', 'A'}, {'1', 'B'}, {'1', 'C'}, {'1', 'D'}, {'1', 'E'}, {'1', 'F'}, {'2', '0'},
@@ -301,6 +301,235 @@ static const char cgs__byte_to_heX[][2] = {
     {'E', '7'}, {'E', '8'}, {'E', '9'}, {'E', 'A'}, {'E', 'B'}, {'E', 'C'}, {'E', 'D'}, {'E', 'E'}, {'E', 'F'}, {'F', '0'}, {'F', '1'},
     {'F', '2'}, {'F', '3'}, {'F', '4'}, {'F', '5'}, {'F', '6'}, {'F', '7'}, {'F', '8'}, {'F', '9'}, {'F', 'A'}, {'F', 'B'}, {'F', 'C'},
     {'F', 'D'}, {'F', 'E'}, {'F', 'F'}
+};
+
+
+static constexpr bool cgs__ws_table[256] = {
+    [' '] = true,
+    ['\f'] = true,
+    ['\t'] = true,
+    ['\v'] = true,
+    ['\r'] = true,
+    ['\n'] = true,
+};
+
+static constexpr bool cgs__ws_no_lf_table[256] = {
+    [' '] = true,
+    ['\f'] = true,
+    ['\t'] = true,
+    ['\v'] = true,
+    ['\r'] = true,
+};
+
+static constexpr bool cgs__ws_no_crlf_table[256] = {
+    [' '] = true,
+    ['\f'] = true,
+    ['\t'] = true,
+    ['\v'] = true,
+};
+
+static constexpr bool cgs__space_tab_table[256] = {
+    [' '] = true,
+    ['\t'] = true,
+};
+
+static constexpr bool cgs__digit_table[256] = {
+    ['0'] = true,
+    ['1'] = true,
+    ['2'] = true,
+    ['3'] = true,
+    ['4'] = true,
+    ['5'] = true,
+    ['6'] = true,
+    ['7'] = true,
+    ['8'] = true,
+    ['9'] = true,
+};
+
+static constexpr bool cgs__alpha_table[256] = {
+    ['A'] = true,
+    ['B'] = true,
+    ['C'] = true,
+    ['D'] = true,
+    ['E'] = true,
+    ['F'] = true,
+    ['G'] = true,
+    ['H'] = true,
+    ['I'] = true,
+    ['J'] = true,
+    ['K'] = true,
+    ['L'] = true,
+    ['M'] = true,
+    ['N'] = true,
+    ['O'] = true,
+    ['P'] = true,
+    ['Q'] = true,
+    ['R'] = true,
+    ['S'] = true,
+    ['T'] = true,
+    ['U'] = true,
+    ['V'] = true,
+    ['W'] = true,
+    ['X'] = true,
+    ['Y'] = true,
+    ['Z'] = true,
+    ['a'] = true,
+    ['b'] = true,
+    ['c'] = true,
+    ['d'] = true,
+    ['e'] = true,
+    ['f'] = true,
+    ['g'] = true,
+    ['h'] = true,
+    ['i'] = true,
+    ['j'] = true,
+    ['k'] = true,
+    ['l'] = true,
+    ['m'] = true,
+    ['n'] = true,
+    ['o'] = true,
+    ['p'] = true,
+    ['q'] = true,
+    ['r'] = true,
+    ['s'] = true,
+    ['t'] = true,
+    ['u'] = true,
+    ['v'] = true,
+    ['w'] = true,
+    ['x'] = true,
+    ['y'] = true,
+    ['z'] = true,
+};
+
+static constexpr bool cgs__alnum_table[256] = {
+    ['0'] = true,
+    ['1'] = true,
+    ['2'] = true,
+    ['3'] = true,
+    ['4'] = true,
+    ['5'] = true,
+    ['6'] = true,
+    ['7'] = true,
+    ['8'] = true,
+    ['9'] = true,
+    ['A'] = true,
+    ['B'] = true,
+    ['C'] = true,
+    ['D'] = true,
+    ['E'] = true,
+    ['F'] = true,
+    ['G'] = true,
+    ['H'] = true,
+    ['I'] = true,
+    ['J'] = true,
+    ['K'] = true,
+    ['L'] = true,
+    ['M'] = true,
+    ['N'] = true,
+    ['O'] = true,
+    ['P'] = true,
+    ['Q'] = true,
+    ['R'] = true,
+    ['S'] = true,
+    ['T'] = true,
+    ['U'] = true,
+    ['V'] = true,
+    ['W'] = true,
+    ['X'] = true,
+    ['Y'] = true,
+    ['Z'] = true,
+    ['a'] = true,
+    ['b'] = true,
+    ['c'] = true,
+    ['d'] = true,
+    ['e'] = true,
+    ['f'] = true,
+    ['g'] = true,
+    ['h'] = true,
+    ['i'] = true,
+    ['j'] = true,
+    ['k'] = true,
+    ['l'] = true,
+    ['m'] = true,
+    ['n'] = true,
+    ['o'] = true,
+    ['p'] = true,
+    ['q'] = true,
+    ['r'] = true,
+    ['s'] = true,
+    ['t'] = true,
+    ['u'] = true,
+    ['v'] = true,
+    ['w'] = true,
+    ['x'] = true,
+    ['y'] = true,
+    ['z'] = true,
+};
+
+static constexpr bool cgs__ident_table[256] = {
+    ['0'] = true,
+    ['1'] = true,
+    ['2'] = true,
+    ['3'] = true,
+    ['4'] = true,
+    ['5'] = true,
+    ['6'] = true,
+    ['7'] = true,
+    ['8'] = true,
+    ['9'] = true,
+    ['A'] = true,
+    ['B'] = true,
+    ['C'] = true,
+    ['D'] = true,
+    ['E'] = true,
+    ['F'] = true,
+    ['G'] = true,
+    ['H'] = true,
+    ['I'] = true,
+    ['J'] = true,
+    ['K'] = true,
+    ['L'] = true,
+    ['M'] = true,
+    ['N'] = true,
+    ['O'] = true,
+    ['P'] = true,
+    ['Q'] = true,
+    ['R'] = true,
+    ['S'] = true,
+    ['T'] = true,
+    ['U'] = true,
+    ['V'] = true,
+    ['W'] = true,
+    ['X'] = true,
+    ['Y'] = true,
+    ['Z'] = true,
+    ['a'] = true,
+    ['b'] = true,
+    ['c'] = true,
+    ['d'] = true,
+    ['e'] = true,
+    ['f'] = true,
+    ['g'] = true,
+    ['h'] = true,
+    ['i'] = true,
+    ['j'] = true,
+    ['k'] = true,
+    ['l'] = true,
+    ['m'] = true,
+    ['n'] = true,
+    ['o'] = true,
+    ['p'] = true,
+    ['q'] = true,
+    ['r'] = true,
+    ['s'] = true,
+    ['t'] = true,
+    ['u'] = true,
+    ['v'] = true,
+    ['w'] = true,
+    ['x'] = true,
+    ['y'] = true,
+    ['z'] = true,
+    ['_'] = true,
 };
 
 CGS_PRIVATE void *cgs__memmove(char *dst, const char *src, size_t n)
@@ -918,8 +1147,6 @@ CGS_API CGS_Error cgs__mutstr_ref_insert(CGS_MutStrRef dst, CGS_StrView src, uns
 
 CGS_API bool cgs__equal(CGS_StrView str1, CGS_StrView str2)
 {
-    if (str1.len == 0)
-        return str2.len == 0; // passing NULL to memcmp is UB, even if 0 bytes. But CGS allows strings to be NULL if len is 0
     return (str1.len == str2.len) && (memcmp(str1.chars, str2.chars, str1.len) == 0);
 }
 
@@ -1958,6 +2185,40 @@ CGS_API unsigned int cgs__count(CGS_StrView hay, CGS_StrView needle)
     return count;
 }
 
+CGS_PRIVATE const bool *cgs__charset_to_table(CGS_StrView charset, bool fallback[static 256])
+{
+    const bool *table = NULL;
+
+    if (cgs_equal(charset, cgs_charset(ws)))
+        table = cgs__ws_table;
+    else if (cgs_equal(charset, cgs_charset(ws_no_lf)))
+        table = cgs__ws_no_lf_table;
+    else if (cgs_equal(charset, cgs_charset(ws_no_crlf)))
+        table = cgs__ws_no_crlf_table;
+    else if (cgs_equal(charset, cgs_charset(space_tab)))
+        table = cgs__space_tab_table;
+    else if (cgs_equal(charset, cgs_charset(digit)))
+        table = cgs__digit_table;
+    else if (cgs_equal(charset, cgs_charset(alpha)))
+        table = cgs__alpha_table;
+    else if (cgs_equal(charset, cgs_charset(alnum)))
+        table = cgs__alnum_table;
+    else if (cgs_equal(charset, cgs_charset(ident)))
+        table = cgs__ident_table;
+
+    if (table == NULL)
+    {
+        memset(fallback, 0, 256);
+
+        for (unsigned int i = 0; i < charset.len; i++)
+            fallback[(uint8_t)charset.chars[i]] = true;
+
+        table = fallback;
+    }
+
+    return table;
+}
+
 CGS_API CGS_StrView cgs__cspn(CGS_StrView src, CGS_StrView charset)
 {
     return cgs__cspn_walk(&src, charset);
@@ -1965,51 +2226,19 @@ CGS_API CGS_StrView cgs__cspn(CGS_StrView src, CGS_StrView charset)
 
 CGS_API CGS_StrView cgs__cspn_walk(CGS_StrView *walk, CGS_StrView charset)
 {
+    bool fallback[256];
+    const bool *table = cgs__charset_to_table(charset, fallback);
+
     const char *begin = walk->chars;
 
-    if (charset.len == 1)
-    {
-        const char *found = memchr(walk->chars, charset.chars[0], walk->len);
-        if (found)
-        {
-            ptrdiff_t at = found - walk->chars;
-            walk->len -= at;
-            walk->chars += at;
-            return (CGS_StrView) {
-                .chars = begin,
-                .len   = at,
-            };
-        }
-        else
-        {
-            walk->chars += walk->len;
-            walk->len = 0;
+    unsigned int n = 0;
+    while (n < walk->len && !table[(uint8_t)walk->chars[n]])
+        n++;
 
-            return (CGS_StrView){
-                .chars = begin,
-                .len = walk->chars - begin
-            };
-        }
-    }
-    
-    for (unsigned int i = 0; i < walk->len; i++)
-    {
-        if (memchr(charset.chars, walk->chars[i], charset.len))
-        {
-            walk->chars += i;
-            walk->len -= i;
+    walk->chars += n;
+    walk->len -= n;
 
-            return (CGS_StrView) {
-                .chars = begin,
-                .len   = i,
-            };
-        }
-    }
-    
-    walk->chars += walk->len;
-    walk->len = 0;
-
-    return (CGS_StrView){.chars = begin, .len = walk->chars - begin};
+    return (CGS_StrView){begin, n};
 }
 
 CGS_API CGS_StrView cgs__spn(CGS_StrView src, CGS_StrView charset)
@@ -2019,26 +2248,19 @@ CGS_API CGS_StrView cgs__spn(CGS_StrView src, CGS_StrView charset)
 
 CGS_API CGS_StrView cgs__spn_walk(CGS_StrView *walk, CGS_StrView charset)
 {
+    bool fallback_table[256];
+    const bool *table = cgs__charset_to_table(charset, fallback_table);
+
     const char *begin = walk->chars;
 
-    for (unsigned int i = 0; i < walk->len; i++)
-    {
-        if (memchr(charset.chars, walk->chars[i], charset.len) == NULL)
-        {
-            walk->chars += i;
-            walk->len -= i;
+    unsigned int n = 0;
+    while (n < walk->len && table[(uint8_t)walk->chars[n]])
+        n++;
 
-            return (CGS_StrView) {
-                .chars = begin,
-                .len   = i,
-            };
-        }
-    }
-    
-    walk->chars += walk->len;
-    walk->len = 0;
+    walk->chars += n;
+    walk->len -= n;
 
-    return (CGS_StrView){begin, walk->chars - begin};
+    return (CGS_StrView){begin, n};
 }
 
 CGS_API CGS_StrView cgs__zstrv_cspn(CGS_ZStrView src, CGS_StrView charset)
@@ -2269,6 +2491,7 @@ CGS_API CGS_StrBuf cgs__strbuf_from_cstr(const char *ptr)
 CGS_API CGS_StrBuf cgs__strbuf_from_cstr_cap(const char *ptr, unsigned int cap)
 {
     cgs_assert(cap != 0);
+    cgs_assert(ptr);
 
     unsigned int len = cgs__chars_strlen(ptr, cap);
 
@@ -2282,6 +2505,7 @@ CGS_API CGS_StrBuf cgs__strbuf_from_cstr_cap(const char *ptr, unsigned int cap)
 CGS_API CGS_StrBuf cgs__strbuf_from_buf(const CGS_Buffer buf)
 {
     cgs_assert(buf.cap != 0);
+    cgs_assert(buf.ptr);
 
     CGS_StrBuf ret = {.cap = buf.cap, .len = 0, .chars = buf.ptr};
 
