@@ -1382,7 +1382,7 @@ CGS_API CGS_Error cgs__strv_split_iter(CGS_StrView str, CGS_StrView delim, bool 
         for (unsigned int i = 0; i <= str.len - delim.len;)
         {
             CGS_StrView rem = cgs__strv_strv2(str, i);
-            if (cgs__strv_starts_with(rem, delim))
+            if (cgs__starts_with(rem, delim))
             {
                 CGS_StrView sub = cgs__strv_strv3(str, prev, i);
                 if (!cb(sub, arg))
@@ -1569,28 +1569,20 @@ CGS_API void cgs__zstrv_skip_any_walk(CGS_ZStrView *src, CGS_StrView delim_set)
     *src = cgs__zstrv_skip_any(*src, delim_set);
 }
 
-CGS_API CGS_StrView cgs__advance(CGS_StrView src, unsigned int by)
-{
-    return cgs__strv_strv2(src, by);
-}
-
-CGS_API CGS_ZStrView cgs__zstrv_advance(CGS_ZStrView src, unsigned int by)
-{
-    return cgs__zstrv_strv2(src, by);
-}
-
-CGS_API void cgs__advance_walk(CGS_StrView *src, unsigned int by)
+CGS_API CGS_StrView cgs__advance(CGS_StrView *src, unsigned int by)
 {
     cgs_assert(src->len >= by);
     src->chars += by;
     src->len -= by;
+    return (CGS_StrView){src->chars - by, by};
 }
 
-CGS_API void cgs__zstrv_advance_walk(CGS_ZStrView *src, unsigned int by)
+CGS_API CGS_StrView cgs__zstrv_advance(CGS_ZStrView *src, unsigned int by)
 {
     cgs_assert(src->len >= by);
     src->chars += by;
     src->len -= by;
+    return (CGS_StrView){src->chars - by, by};
 }
 
 CGS_PRIVATE CGS_StrView cgs__spn_r(CGS_StrView src, CGS_StrView charset)
@@ -1643,16 +1635,16 @@ CGS_API CGS_Result(unsigned) cgs__starts_with_tokens(CGS_StrView src, CGS_StrVie
                 break;
             }
 
-            cgs__advance_walk(&tok, leading_delims);
+            cgs__advance(&tok, leading_delims);
             unsigned int trailing_delims = cgs__spn_r(tok, delim_set).len;
             tok.len -= trailing_delims;
-            if (!cgs__strv_starts_with(src, tok))
+            if (!cgs__starts_with(src, tok))
             {
                 err.ec = CGS_NOT_FOUND;
                 break;
             }
 
-            cgs__advance_walk(&src, tok.len);
+            cgs__advance(&src, tok.len);
             const char * const after_tok = src.chars;
 
             boundary = trailing_delims;
@@ -1718,7 +1710,7 @@ first_found:;
 
     need_delim |= !!leading_delims;
 
-    cgs__advance_walk(&first, leading_delims);
+    cgs__advance(&first, leading_delims);
     first.len -= cgs__spn_r(first, delim_set).len;
 
     CGS_Result(unsigned) found;
@@ -1735,7 +1727,7 @@ first_found:;
             }
         }
 
-        cgs__advance_walk(&src, 1);
+        cgs__advance(&src, 1);
     }
     return (CGS_Result(CGS_StrView)) {.err.ec = CGS_NOT_FOUND};
 }
@@ -2347,7 +2339,7 @@ CGS_API CGS_Error cgs__trim(CGS__FixedMutStrRef str)
     return (CGS_Error) {CGS_OK};
 }
 
-CGS_API bool cgs__strv_starts_with(CGS_StrView hay, CGS_StrView needle)
+CGS_API bool cgs__starts_with(CGS_StrView hay, CGS_StrView needle)
 {
     if (needle.len == 0)
         return true;
@@ -2356,7 +2348,7 @@ CGS_API bool cgs__strv_starts_with(CGS_StrView hay, CGS_StrView needle)
     return (needle.len <= hay.len) && (memcmp(hay.chars, needle.chars, needle.len) == 0);
 }
 
-CGS_API bool cgs__strv_ends_with(CGS_StrView hay, CGS_StrView needle)
+CGS_API bool cgs__ends_with(CGS_StrView hay, CGS_StrView needle)
 {
     if (needle.len == 0)
         return true;
@@ -3246,6 +3238,52 @@ CGS_API CGS_DStr cgs__asprintf_with_allocator(
 {
     // shifting the pointers by 1 to skip the fmt arg
     return cgs__asprintf(dst, fmt, nargs - 1, objs + 1, tostr_p_funcs + 1);
+}
+
+CGS_API bool cgs__match(CGS_StrView src, CGS_Matcher *matchers, unsigned int n)
+{
+    CGS_StrView walk = src;
+    for (unsigned int i = 0; i < n; i++)
+    {
+        if (!matchers[i].matchf(&matchers[i], &walk))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+CGS_API bool cgs__StrViewMatcher_matchf(CGS_Matcher *m, CGS_StrView *walk)
+{
+    CGS__StrViewMatcher *svm = (typeof(svm)) m;
+
+    if (cgs__starts_with(*walk, svm->sv))
+    {
+        cgs__advance(walk, svm->sv.len);
+        return true;
+    }
+
+    return false;
+}
+
+CGS_API bool CGS__CaptureMatcher_matchf(CGS_Matcher *m, CGS_StrView *walk)
+{
+    CSG__CaptureMatcher *cm = (typeof(cm)) m;
+    
+    cm->capture->chars = walk->chars;
+    
+    for (unsigned int i = 0; i < cm->nm; i++)
+    {
+        CGS_Matcher *m = &cm->m[i];
+        if (!m->matchf(m, walk))
+        {
+            *cm->capture = (CGS_StrView){};
+            return false;
+        }
+    }
+    
+    cm->capture->len = walk->chars - cm->capture->chars;
+    return true;
 }
 
 CGS_PRIVATE unsigned int cgs__numstr_len(unsigned long long num)

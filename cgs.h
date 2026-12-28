@@ -226,7 +226,7 @@ macro(CGS_StrView, strv, arg)               \
 //  - anystr_t
 //  - All standard integer types. char and unsigned char are written as characters, not decimals.
 //  - bool ("true" and "false")
-//  - float and double (using %g formatting)
+//  - float and double (using `%g` formatting)
 //  - cgs_nfmt_t
 //  - CGS_ArrayFmt
 //  - CGS_AlignFmt
@@ -673,6 +673,46 @@ typedef struct CGS_AppenderState
     CGS_StrBuf appender_buf;
 } CGS_AppenderState;
 
+typedef struct CGS_Matcher
+{
+    enum
+    {
+        cgs__one,
+        cgs__one_or_more,
+        cgs__zero_or_one,
+        cgs__zero_or_more,
+    } count;
+
+    bool (*matchf)(struct CGS_Matcher *m, CGS_StrView *walk);
+} CGS_Matcher;
+
+typedef struct CGS__StrViewMatcher
+{
+    CGS_Matcher base;
+    CGS_StrView sv;
+} CGS__StrViewMatcher;
+
+typedef struct CGS__CharsetMatcher
+{
+    CGS_Matcher base;
+    CGS_StrView charset;
+} CGS__CharsetMatcher;
+
+typedef struct CGS__CaptureMatcher
+{
+    CGS_Matcher base;
+    CGS_StrView *capture;
+
+    CGS_Matcher *m;
+    unsigned int nm;
+} CSG__CaptureMatcher;
+
+typedef struct CGS__CustomMatcher
+{
+    CGS_Matcher base;
+    void *arg;
+} CGS__CustomMatcher;
+
 // @ Type: CGS_Result
 // @ Description:
 //  CGS_Result(T) is a struct holding a CGS_Error in `err` and a value of type T in `val`. Unless
@@ -1117,7 +1157,7 @@ cgs__fmutstr_ref_clear(cgs__fmutstr_ref_zero_len(mutstr)) \
 // @ Return:
 //  `true` if `src` starts with `start`, `false` otherwise.
 #define cgs_starts_with(anystr_hay, anystr_needle) \
-cgs__strv_starts_with(cgs__strv_1(anystr_hay), cgs__strv_1_allow_char(anystr_needle))
+cgs__starts_with(cgs__strv_1(anystr_hay), cgs__strv_1_allow_char(anystr_needle))
 
 // @ API: cgs_ends_with
 // @ Synopsis:
@@ -1129,7 +1169,7 @@ cgs__strv_starts_with(cgs__strv_1(anystr_hay), cgs__strv_1_allow_char(anystr_nee
 // @ Return:
 //  `true` if `src` ends with `end`, `false` otherwise.
 #define cgs_ends_with(anystr_hay, anystr_needle) \
-cgs__strv_ends_with(cgs__strv_1(anystr_hay), cgs__strv_1_allow_char(anystr_needle))
+cgs__ends_with(cgs__strv_1(anystr_hay), cgs__strv_1_allow_char(anystr_needle))
 
 // @ API: cgs_map_chars
 // @ Synopsis:
@@ -1399,12 +1439,10 @@ T: cgs__zstrv_advance(cgs__zstrv_1(cgs__coerce(CGS__ARG1 arg, T)), CGS__ARG2 arg
 //  CGS_StrView walk = cgs_strv("key=value");
 //  CGS_StrView key = cgs_advance(&walk, 3);
 //  assert(cgs_equal(key, "key") && cgs_equal(walk, "=value"));
-#define cgs_advance(src, by)                                                                                                              \
-_Generic(src,                                                                                                                             \
-    CGS_StrView*  : cgs__advance_walk(cgs__coerce((src), CGS_StrView*), by),                                                              \
-    CGS_ZStrView* : cgs__zstrv_advance_walk(cgs__coerce((src), CGS_ZStrView*), by),                                                       \
-    CGS_StrView   : cgs__advance(cgs__coerce((src), CGS_StrView), by),                                                                    \
-    default       : cgs__zstrv_advance(cgs__zstrv_1(cgs__coerce_not3((src), CGS_StrView, CGS_ZStrView*, CGS_StrView*, CGS_ZStrView)), by) \
+#define cgs_advance(src, by)                                                  \
+_Generic(src,                                                                 \
+    CGS_StrView*  : cgs__advance(cgs__coerce((src), CGS_StrView*), by),       \
+    CGS_ZStrView* : cgs__zstrv_advance(cgs__coerce((src), CGS_ZStrView*), by) \
 )
 
 // @ API: cgs_starts_with_tokens
@@ -2095,6 +2133,21 @@ CGS__IF_EMPTY( \
     __VA_ARGS__ \
 )
 
+#define cgs__strv_matcher(s) \
+((CGS__StrViewMatcher){.base = {.count = cgs__one, .matchf = cgs__StrViewMatcher_matchf}})
+
+#define cgs__match_normalize_arg_string_genreic_assoc(T, name, arg) \
+T: cgs__strv_matcher(cgs__strv_1(arg)),
+
+#define cgs__match_normalize_arg(a)                                       \
+_Generic(a,                                                               \
+    CGS__T_ALL_STRINGS(cgs__match_normalize_arg_string_genreic_assoc, a), \
+    default: a                                                            \
+)
+
+#define cgs_match(anystr_src, ...) \
+CGS__FOREACH(cgs__match_normalize_arg, __VA_ARGS__)
+
 typedef char               cgs__c;
 typedef signed char        cgs__sc;
 typedef unsigned char      cgs__uc;
@@ -2737,10 +2790,8 @@ CGS_API void         cgs__zstrv_skip_any_walk(CGS_ZStrView *src, CGS_StrView del
 CGS_API CGS_Result(unsigned)    cgs__starts_with_tokens(CGS_StrView src, CGS_StrView delim_set, CGS_StrViewArray tokens);
 CGS_API CGS_Result(CGS_StrView) cgs__find_tokens       (CGS_StrView src, CGS_StrView delim_set, CGS_StrViewArray tokens);
 
-CGS_API CGS_StrView  cgs__advance           (CGS_StrView src, unsigned int by);
-CGS_API CGS_ZStrView cgs__zstrv_advance     (CGS_ZStrView src, unsigned int by);
-CGS_API void         cgs__advance_walk      (CGS_StrView *src, unsigned int by);
-CGS_API void         cgs__zstrv_advance_walk(CGS_ZStrView *src, unsigned int by);
+CGS_API CGS_StrView cgs__advance(CGS_StrView *src, unsigned int by);
+CGS_API CGS_StrView cgs__zstrv_advance(CGS_ZStrView *src, unsigned int by);
 
 CGS_API CGS_Error            cgs__mutstr_ref_putc(CGS_MutStrRef dst, char c);
 CGS_API CGS_Error            cgs__mutstr_ref_copy(CGS_MutStrRef dst, CGS_StrView src);
@@ -2794,8 +2845,8 @@ CGS_API CGS_StrView          cgs__spn_walk(CGS_StrView *walk, CGS_StrView charse
 CGS_API CGS_StrView          cgs__zstrv_spn(CGS_ZStrView src, CGS_StrView charset);
 CGS_API CGS_StrView          cgs__zstrv_spn_walk(CGS_ZStrView *walk, CGS_StrView charset);
 
-CGS_API bool                 cgs__strv_starts_with(CGS_StrView hay, CGS_StrView needle);
-CGS_API bool                 cgs__strv_ends_with(CGS_StrView hay, CGS_StrView needle);
+CGS_API bool                 cgs__starts_with(CGS_StrView hay, CGS_StrView needle);
+CGS_API bool                 cgs__ends_with(CGS_StrView hay, CGS_StrView needle);
 
 CGS_API CGS_Error cgs__map_chars(CGS__FixedMutStrRef str, bool(*map)(char *c,void *arg), void *arg);
 CGS_API CGS_Error cgs__tolower(CGS__FixedMutStrRef str);
@@ -2810,6 +2861,10 @@ CGS_API CGS_Error cgs__append_fmt(CGS_Writer *dst, CGS_ZStrView fmt, unsigned in
 CGS_API CGS_Error cgs__appendln_fmt_(CGS_Writer *dst, CGS_ZStrView fmt, unsigned int nargs, const void **objs, CGS_Error(*tostr_p_funcs[])(CGS_Writer*, const void*, CGS_StrView));
 CGS_API CGS_DStr cgs__asprintf(CGS_Writer *dst, CGS_ZStrView fmt, unsigned int nargs, const void **objs, CGS_Error(*tostr_p_funcs[])(CGS_Writer*, const void*, CGS_StrView));
 CGS_API CGS_DStr cgs__asprintf_with_allocator(CGS_Writer *dst, CGS_ZStrView fmt, unsigned int nargs, const void **objs, CGS_Error(*tostr_p_funcs[])(CGS_Writer*, const void*, CGS_StrView));
+
+CGS_API bool cgs__match(CGS_StrView src, CGS_Matcher *matchers, unsigned int n);
+CGS_API bool cgs__StrViewMatcher_matchf(CGS_Matcher *m, CGS_StrView *walk);
+CGS_API bool CGS__CaptureMatcher_matchf(CGS_Matcher *m, CGS_StrView *walk);
 
 CGS_API CGS_MutStrRefWriter cgs__mutstr_ref_to_writer(CGS_MutStrRef ref);
 

@@ -307,26 +307,7 @@ void test_assert() {
 
     /* ===== cgs_advance ===== */
 
-    TEST("cgs_advance (1): zstr_t src, by == len passes, by == len + 1 fails");
-    {
-        char s[16] = "abc";
-        CGS_ZStrView v;
-        EXPECT_ASSERT_PASS(v = cgs_advance(s, 3));
-        ASSERT_EQ(cgs_len(v), 0);
-        EXPECT_ASSERT_FAIL((void)cgs_advance(s, 4));
-    }
-
-    TEST("cgs_advance (2): StrView src, by == len passes, by == len + 1 fails");
-    {
-        char s[16] = "abcdef";
-        CGS_StrView src = cgs_strv(s, 0, 3);
-        CGS_StrView v;
-        EXPECT_ASSERT_PASS(v = cgs_advance(src, 3));
-        ASSERT_EQ(cgs_len(v), 0);
-        EXPECT_ASSERT_FAIL((void)cgs_advance(src, 4));
-    }
-
-    TEST("cgs_advance (3): CGS_StrView*, by == len passes, by == len + 1 fails");
+    TEST("cgs_advance (1): CGS_StrView*, by == len passes, by == len + 1 fails");
     {
         char s[16] = "abcdef";
         CGS_StrView v = cgs_strv(s, 0, 3);
@@ -337,7 +318,7 @@ void test_assert() {
         EXPECT_ASSERT_FAIL(cgs_advance(&v, 1));
     }
 
-    TEST("cgs_advance (4): CGS_ZStrView*, by == len passes, by == len + 1 fails");
+    TEST("cgs_advance (2): CGS_ZStrView*, by == len passes, by == len + 1 fails");
     {
         char s[16] = "abc";
         CGS_ZStrView v = cgs_zstrv(s);
@@ -351,7 +332,7 @@ void test_assert() {
     {
         CGS_StrView v = cgs_strv("");
         CGS_ZStrView z = cgs_zstrv("");
-        EXPECT_ASSERT_PASS(cgs_advance(&v, 0); cgs_advance(&z, 0); (void)cgs_advance("", 0));
+        EXPECT_ASSERT_PASS(cgs_advance(&v, 0); cgs_advance(&z, 0));
         ASSERT_EQ(cgs_len(v), 0);
         ASSERT_EQ(cgs_len(z), 0);
     }

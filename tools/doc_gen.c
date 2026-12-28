@@ -939,6 +939,9 @@ static CGS_Error write_word(CGS_Writer *dst, Word word, CGS_StrView)
         to_tick = true;
     CGS__ERROR_NAMES(is_word_a_cgs_error)
 
+    if (cgs_equal(ref_id, "cgs_assert"))
+        to_tick = true;
+
     if (to_tick)
         return cgs_appendf(dst, "`%[]`", word.s);
     else

@@ -1392,7 +1392,7 @@ CGS_StrView cgs_advance(CGS_ZStrView *src, unsigned int by);
 ### Description
 
 Moves the view that `src` points to forward by `by` characters. `by` must not be greater
-than the length of `src`, which is checked with cgs_assert.
+than the length of `src`, which is checked with `cgs_assert`.
 
 ### Return
 
@@ -1412,8 +1412,6 @@ CGS_StrView walk = cgs_strv("key=value");
 CGS_StrView key = cgs_advance(&walk, 3);
 assert(cgs_equal(key, "key") && cgs_equal(walk, "=value"));
 ```
-
-
 
 <a id="cgs_starts_with_tokens"></a>
 ## `cgs_starts_with_tokens`
@@ -1849,10 +1847,10 @@ CGS_StrView cgs_strv(anystr_t src, unsigned int begin, unsigned int end);
 
 1. Creates a view of the whole of `src`.
 2. Same as (1), but the view starts at index `begin`. `begin` must not be greater than the
-length of `src`, which is checked with cgs_assert.
+length of `src`, which is checked with `cgs_assert`.
 3. Same as (2), but the view covers the range [begin, end). `begin` must not be greater than
 `end`, and `end` must not be greater than the length of `src`. Both are checked with
-cgs_assert.
+`cgs_assert`.
 
 
 ### Return
@@ -1878,7 +1876,7 @@ CGS_ZStrView cgs_zstrv(zstr_t src, unsigned int begin);
 
 1. Creates a view of the whole of `src`.
 2. Same as (1), but the view starts at index `begin`. `begin` must not be greater than the
-length of `src`, which is checked with cgs_assert.
+length of `src`, which is checked with `cgs_assert`.
 
 
 ### Return

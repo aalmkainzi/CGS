@@ -257,7 +257,7 @@ void test_fmt_spec(void)
     
     /* ════════════════════════════════════════════════════════════
      * Mixing sequential '%[]' and sequential '%[(...)]'
-     * (both auto-indexed; only positional '%[N]' may not be mixed in)
+     * (both are auto-indexed)
      * ════════════════════════════════════════════════════════════ */
     
     TEST("fmt spec: mix '%[]' and '%[(...)]' sequentially");
