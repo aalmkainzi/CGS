@@ -703,7 +703,7 @@ typedef struct CGS__CaptureMatcher
     CGS_Matcher base;
     CGS_StrView *capture;
 
-    CGS_Matcher *m;
+    CGS_Matcher **m;
     unsigned int nm;
 } CSG__CaptureMatcher;
 
@@ -1585,7 +1585,7 @@ writer_ty: writer,
 #define cgs__writer_impl(writer)                                             \
 _Generic((typeof(writer)*)0,                                                 \
     CGS__T_WRITER_TYPES(cgs__writer_impl_writer_types_fallthrough, (writer)) \
-    cgs__convert_to_writer_generic_associations(writer, CGS__EXPAND1)        \
+    cgs__convert_to_writer_generic_assocs(writer, CGS__EXPAND1)              \
 )
 
 // @ API: cgs_writer
@@ -1605,11 +1605,11 @@ CGS__IF_EMPTY(cgs__writer_impl(writer), __VA_ARGS__)
 #define cgs__writer_ptr_impl_writer_types_fallthrough(writer_ty, writer) \
 writer_ty*: writer,
 
-#define cgs__writer_ptr_impl(writer) \
-(CGS_Writer*)                        \
-_Generic((typeof(writer)*)0,         \
+#define cgs__writer_ptr_impl(writer)                                             \
+(CGS_Writer*)                                                                    \
+_Generic((typeof(writer)*)0,                                                     \
     CGS__T_WRITER_TYPES(cgs__writer_ptr_impl_writer_types_fallthrough, (writer)) \
-    cgs__convert_to_writer_generic_associations(writer, cgs__local_ref) \
+    cgs__convert_to_writer_generic_assocs(writer, cgs__local_ref)                \
 )
 
 // @ API: cgs_writer_ptr
@@ -1621,18 +1621,18 @@ _Generic((typeof(writer)*)0,         \
 // 2. Combines `a` and `b` into a CGS_ChainWriter, which writes to both.
 // @ Return:
 //  A pointer to a CGS_Writer. The pointer is valid until the end of the current scope.
-#define cgs_writer_ptr(writer, ...) \
-__VA_OPT__( \
-    (CGS_Writer*) cgs__local_ref( \
+#define cgs_writer_ptr(writer, ...)            \
+__VA_OPT__(                                    \
+    (CGS_Writer*) cgs__local_ref(              \
         cgs__chain_writer(writer, __VA_ARGS__) \
-    ) \
-) \
-CGS__IF_EMPTY( \
-    cgs__writer_ptr_impl(writer), \
-    __VA_ARGS__ \
+    )                                          \
+)                                              \
+CGS__IF_EMPTY(                                 \
+    cgs__writer_ptr_impl(writer),              \
+    __VA_ARGS__                                \
 )
 
-#define cgs__convert_to_writer_generic_associations(writer, macro)                                                                                                                                              \
+#define cgs__convert_to_writer_generic_assocs(writer, macro)                                                                                                                                                    \
     CGS_DStr**                               : macro((CGS_DStrWriter){.base = {.write = cgs__DStrWriter_write}, .dstr = cgs__coerce((writer), CGS_DStr*)}),                                                     \
     CGS_StrBuf**                             : macro((CGS_StrBufWriter){.base = {.write = cgs__StrBufWriter_write}, .strbuf = cgs__coerce((writer), CGS_StrBuf*)}),                                             \
     CGS_MutStrRef*                           : macro(cgs__mutstr_ref_to_writer(cgs__coerce((writer), CGS_MutStrRef))),                                                                                          \
@@ -1640,9 +1640,6 @@ CGS__IF_EMPTY( \
     unsigned char(*)[sizeof(typeof(writer))] : macro((CGS_CStrWriter){.base = {.write = cgs__CStrWriter_write}, .buf = {.cap = sizeof(typeof(writer)), .ptr = (char*) cgs__coerce((writer), unsigned char*)}}), \
     FILE**                                   : macro((CGS_FileWriter){.base = {.write = cgs__FileWriter_write}, .file = cgs__coerce((writer), FILE*)}),                                                         \
     unsigned int**                           : macro((CGS_LenPtrWriter){.base = {.write = cgs__LenPtrWriter_write}, .len = cgs__coerce((writer), unsigned int*)})                                               \
-
-#define cgs__local_ref(...) \
-(&(typeof(__VA_ARGS__)[]){__VA_ARGS__}[0])
 
 #define cgs_len_writer() \
 ((CGS_LenWriter){.base = {.write = cgs__LenWriter_write}})
@@ -2005,11 +2002,11 @@ do \
 #define cgs__arg_count_each(a) \
 +1
 
-#define cgs__as_ptr(a) \
-(void*)&(typeof(((void)0,a))[]){(a)}[0]
+#define cgs__local_ref(...) \
+(&(typeof(((void)0,(__VA_ARGS__)))[]){(__VA_ARGS__)}[0])
 
-#define cgs__as_ptr_elm(a) \
-cgs__as_ptr(a),
+#define cgs__local_ref_elm(a) \
+cgs__local_ref(a),
 
 #define cgs__tostr_p_func_elm(a) \
 (CGS_Error(*)(CGS_Writer*, const void*, CGS_StrView))cgs__get_tostr_p_func(typeof(a)),
@@ -2019,7 +2016,7 @@ cgs__as_ptr(a),
             writer,                                                                                                   \
             cgs__zstrv_1(fmt),                                                                                        \
             0 CGS__FOREACH(cgs__arg_count_each, __VA_ARGS__),                                                         \
-            (const void*[]){CGS__FOREACH(cgs__as_ptr_elm, __VA_ARGS__)},                                              \
+            (const void*[]){CGS__FOREACH(cgs__local_ref_elm, __VA_ARGS__)},                                              \
             (CGS_Error(*[])(CGS_Writer*, const void*, CGS_StrView)){CGS__FOREACH(cgs__tostr_p_func_elm, __VA_ARGS__)} \
         )                                                                                                             \
     )                                                                                                                 \
@@ -2125,28 +2122,28 @@ cgs__fmt_helper(                                                                
 // if allocator:
 //  if __VA_ARGS__ empty: error
 //  if __VA_ARGS__ not empty: use ARG1 as fmt
-#define CGS__asprintf_fmt_arg(allocator, ...) \
-__VA_OPT__(CGS__ARG1(__VA_ARGS__)) \
-CGS__IF_EMPTY( \
-    (cgs__static_assertx(_Generic(allocator, CGS_Allocator*: 0, default: 1), "Missing `const char *fmt` argument"), \
-    cgs__coerce_not(allocator, CGS_Allocator*, CGS_StrView)), \
-    __VA_ARGS__ \
+#define CGS__asprintf_fmt_arg(maybe_allocator, ...)                                                                       \
+__VA_OPT__(CGS__ARG1(__VA_ARGS__))                                                                                        \
+CGS__IF_EMPTY(                                                                                                            \
+    (cgs__static_assertx(_Generic(maybe_allocator, CGS_Allocator*: 0, default: 1), "Missing `const char *fmt` argument"), \
+    cgs__coerce_not(maybe_allocator, CGS_Allocator*, CGS_StrView)),                                                       \
+    __VA_ARGS__                                                                                                           \
 )
 
 #define cgs__strv_matcher(s) \
-((CGS__StrViewMatcher){.base = {.count = cgs__one, .matchf = cgs__StrViewMatcher_matchf}})
+(&(CGS__StrViewMatcher){.base = {.count = cgs__one, .matchf = cgs__StrViewMatcher_matchf}})
 
 #define cgs__match_normalize_arg_string_genreic_assoc(T, name, arg) \
 T: cgs__strv_matcher(cgs__strv_1(arg)),
 
 #define cgs__match_normalize_arg(a)                                       \
-_Generic(a,                                                               \
+((CGS_Matcher*)_Generic(a,                                                \
     CGS__T_ALL_STRINGS(cgs__match_normalize_arg_string_genreic_assoc, a), \
     default: a                                                            \
-)
+))
 
 #define cgs_match(anystr_src, ...) \
-CGS__FOREACH(cgs__match_normalize_arg, __VA_ARGS__)
+cgs__match(cgs__strv_1(anystr_src), (CGS_Matcher*[]){CGS__FOREACH(cgs__match_normalize_arg, __VA_ARGS__)}, CGS__FOREACH(cgs__arg_count_each, __VA_ARGS__))
 
 typedef char               cgs__c;
 typedef signed char        cgs__sc;
@@ -2162,111 +2159,111 @@ typedef unsigned long long cgs__ull;
 
 #define CGS__MCALL(macro, arglist) macro arglist
 
-#define CGS__INTEGER_TYPES(CGS__X, extra, ...) \
-CGS__X(cgs__c , extra) \
-CGS__X(cgs__sc, extra) \
-CGS__X(cgs__uc, extra) \
-CGS__X(cgs__s , extra) \
-CGS__X(cgs__us, extra) \
-CGS__X(cgs__i , extra) \
-CGS__X(cgs__ui, extra) \
-CGS__X(cgs__l , extra) \
-CGS__X(cgs__ul, extra) \
-CGS__X(cgs__ll, extra) \
-CGS__MCALL(CGS__VA_OR(CGS__X, __VA_ARGS__), (cgs__ull, extra))
+#define CGS__INTEGER_TYPES(macro, extra, ...) \
+macro(cgs__c , extra) \
+macro(cgs__sc, extra) \
+macro(cgs__uc, extra) \
+macro(cgs__s , extra) \
+macro(cgs__us, extra) \
+macro(cgs__i , extra) \
+macro(cgs__ui, extra) \
+macro(cgs__l , extra) \
+macro(cgs__ul, extra) \
+macro(cgs__ll, extra) \
+CGS__MCALL(CGS__VA_OR(macro, __VA_ARGS__), (cgs__ull, extra))
 
-#define CGS__FLOATING_TYPES(CGS__X, extra, last_call) \
-CGS__X(float, extra) \
+#define CGS__FLOATING_TYPES(macro, extra, last_call) \
+macro(float, extra) \
 last_call(double, extra)
 
-#define CGS__X(ty, extra) \
-typedef struct CGS__Integer_d_Fmt_##ty \
-{ \
-    ty obj; \
-} CGS__Integer_d_Fmt_##ty; \
-typedef struct CGS__Integer_x_Fmt_##ty \
-{ \
-    ty obj; \
-} CGS__Integer_x_Fmt_##ty; \
-typedef struct CGS__Integer_o_Fmt_##ty \
-{ \
-    ty obj; \
-} CGS__Integer_o_Fmt_##ty; \
-typedef struct CGS__Integer_b_Fmt_##ty \
-{ \
-    ty obj; \
-} CGS__Integer_b_Fmt_##ty; \
-typedef struct CGS__Integer_X_Fmt_##ty \
-{ \
-    ty obj; \
+#define CGS__DECL_NFMT_INTEGER_TYPES(ty, extra) \
+typedef struct CGS__Integer_d_Fmt_##ty          \
+{                                               \
+    ty obj;                                     \
+} CGS__Integer_d_Fmt_##ty;                      \
+typedef struct CGS__Integer_x_Fmt_##ty          \
+{                                               \
+    ty obj;                                     \
+} CGS__Integer_x_Fmt_##ty;                      \
+typedef struct CGS__Integer_o_Fmt_##ty          \
+{                                               \
+    ty obj;                                     \
+} CGS__Integer_o_Fmt_##ty;                      \
+typedef struct CGS__Integer_b_Fmt_##ty          \
+{                                               \
+    ty obj;                                     \
+} CGS__Integer_b_Fmt_##ty;                      \
+typedef struct CGS__Integer_X_Fmt_##ty          \
+{                                               \
+    ty obj;                                     \
 } CGS__Integer_X_Fmt_##ty;
 
-CGS__INTEGER_TYPES(CGS__X, ignore)
+CGS__INTEGER_TYPES(CGS__DECL_NFMT_INTEGER_TYPES, ignore)
 
-#undef CGS__X
+#undef CGS__DECL_NFMT_INTEGER_TYPES
 
-#define CGS__X(ty, extra) \
-typedef struct CGS__Floating_f_Fmt_##ty \
-{ \
-    ty obj; \
-    int precision; \
-} CGS__Floating_f_Fmt_##ty; \
-typedef struct CGS__Floating_g_Fmt_##ty \
-{ \
-    ty obj; \
-    int precision; \
-} CGS__Floating_g_Fmt_##ty; \
-typedef struct CGS__Floating_e_Fmt_##ty \
-{ \
-    ty obj; \
-    int precision; \
-} CGS__Floating_e_Fmt_##ty; \
-typedef struct CGS__Floating_a_Fmt_##ty \
-{ \
-    ty obj; \
-    int precision; \
-} CGS__Floating_a_Fmt_##ty; \
-typedef struct CGS__Floating_F_Fmt_##ty \
-{ \
-    ty obj; \
-    int precision; \
-} CGS__Floating_F_Fmt_##ty; \
-typedef struct CGS__Floating_G_Fmt_##ty \
-{ \
-    ty obj; \
-    int precision; \
-} CGS__Floating_G_Fmt_##ty; \
-typedef struct CGS__Floating_E_Fmt_##ty \
-{ \
-    ty obj; \
-    int precision; \
-} CGS__Floating_E_Fmt_##ty; \
-typedef struct CGS__Floating_A_Fmt_##ty \
-{ \
-    ty obj; \
-    int precision; \
+#define CGS__DECL_NFMT_FLOATING_TYPES(ty, extra) \
+typedef struct CGS__Floating_f_Fmt_##ty       \
+{                                             \
+    ty obj;                                   \
+    int precision;                            \
+} CGS__Floating_f_Fmt_##ty;                   \
+typedef struct CGS__Floating_g_Fmt_##ty       \
+{                                             \
+    ty obj;                                   \
+    int precision;                            \
+} CGS__Floating_g_Fmt_##ty;                   \
+typedef struct CGS__Floating_e_Fmt_##ty       \
+{                                             \
+    ty obj;                                   \
+    int precision;                            \
+} CGS__Floating_e_Fmt_##ty;                   \
+typedef struct CGS__Floating_a_Fmt_##ty       \
+{                                             \
+    ty obj;                                   \
+    int precision;                            \
+} CGS__Floating_a_Fmt_##ty;                   \
+typedef struct CGS__Floating_F_Fmt_##ty       \
+{                                             \
+    ty obj;                                   \
+    int precision;                            \
+} CGS__Floating_F_Fmt_##ty;                   \
+typedef struct CGS__Floating_G_Fmt_##ty       \
+{                                             \
+    ty obj;                                   \
+    int precision;                            \
+} CGS__Floating_G_Fmt_##ty;                   \
+typedef struct CGS__Floating_E_Fmt_##ty       \
+{                                             \
+    ty obj;                                   \
+    int precision;                            \
+} CGS__Floating_E_Fmt_##ty;                   \
+typedef struct CGS__Floating_A_Fmt_##ty       \
+{                                             \
+    ty obj;                                   \
+    int precision;                            \
 } CGS__Floating_A_Fmt_##ty;
 
-CGS__FLOATING_TYPES(CGS__X, ignore, CGS__X)
+CGS__FLOATING_TYPES(CGS__DECL_NFMT_FLOATING_TYPES, ignore, CGS__DECL_NFMT_FLOATING_TYPES)
 
-#undef CGS__X
+#undef CGS__DECL_NFMT_FLOATING_TYPES
 
-#define CGS__X_IS_TY(ty, extra) \
+#define CGS__IS_TY_GENERIC_ASSOC(ty, extra) \
 ty: 1,
 
 #define CGS__IS_FLOATING(obj) \
 _Generic(obj, \
-CGS__FLOATING_TYPES(CGS__X_IS_TY, ignore, CGS__X_IS_TY) \
+CGS__FLOATING_TYPES(CGS__IS_TY_GENERIC_ASSOC, ignore, CGS__IS_TY_GENERIC_ASSOC) \
 default: 0)
 
 #define CGS__IS_INTEGER(obj) \
 _Generic(obj, \
-CGS__INTEGER_TYPES(CGS__X_IS_TY, ignore) \
+CGS__INTEGER_TYPES(CGS__IS_TY_GENERIC_ASSOC, ignore) \
 default: 0)
 
-#define CGS__INTEGER_FMT_GENERIC_ASSOCIATIONS(ty, extra) \
-ty: \
-_Generic((char(*)[CGS__ARG2 extra]){}, \
+#define CGS__INTEGER_FMT_GENERIC_ASSOCS(ty, extra)                          \
+ty:                                                                         \
+_Generic((char(*)[CGS__ARG2 extra]){},                                      \
 char(*)['d']: (CGS__Integer_d_Fmt_##ty){cgs__coerce(CGS__ARG1 extra, ty)},  \
 char(*)['x']: (CGS__Integer_x_Fmt_##ty){cgs__coerce(CGS__ARG1 extra, ty)},  \
 char(*)['o']: (CGS__Integer_o_Fmt_##ty){cgs__coerce(CGS__ARG1 extra, ty)},  \
@@ -2277,9 +2274,9 @@ default: 0),
 #define CGS__3_VA_OR(otherwise, a,b, ...) \
 CGS__VA_OR(otherwise, __VA_ARGS__)
 
-#define CGS__FLOATING_FMT_LAST_GENERIC_ASSOC(ty, extra) \
-ty: \
-_Generic((char(*)[CGS__ARG2 extra]){}, \
+#define CGS__FLOATING_FMT_LAST_GENERIC_ASSOC(ty, extra)                                                                         \
+ty:                                                                                                                             \
+_Generic((char(*)[CGS__ARG2 extra]){},                                                                                          \
 char(*)['f']: (CGS__Floating_f_Fmt_##ty){cgs__coerce(CGS__ARG1 extra, ty), CGS__MCALL(CGS__3_VA_OR, ( 6, CGS__EXPAND1 extra))}, \
 char(*)['g']: (CGS__Floating_g_Fmt_##ty){cgs__coerce(CGS__ARG1 extra, ty), CGS__MCALL(CGS__3_VA_OR, ( 6, CGS__EXPAND1 extra))}, \
 char(*)['e']: (CGS__Floating_e_Fmt_##ty){cgs__coerce(CGS__ARG1 extra, ty), CGS__MCALL(CGS__3_VA_OR, ( 6, CGS__EXPAND1 extra))}, \
@@ -2310,7 +2307,7 @@ CGS__FLOATING_FMT_LAST_GENERIC_ASSOC(ty, extra),
     cgs__static_assertx( (CGS__IS_FLOATING(x) && (fmt_chr == 'f' || fmt_chr == 'g' || fmt_chr == 'e' || fmt_chr == 'a' || fmt_chr == 'F' || fmt_chr == 'G' || fmt_chr == 'E' || fmt_chr == 'A')  ) || (CGS__IS_INTEGER(x) && (fmt_chr == 'd' || fmt_chr == 'x' || fmt_chr == 'o' || fmt_chr == 'b' || fmt_chr == 'X')), "Incorrect formatting char for the type"), \
     cgs__static_assertx((CGS__IS_FLOATING(x) || (1 __VA_OPT__(-1))), "nfmt integers dont take a third parameter"), \
     _Generic((x), \
-        CGS__INTEGER_TYPES(CGS__INTEGER_FMT_GENERIC_ASSOCIATIONS, (x, fmt_chr)) \
+        CGS__INTEGER_TYPES(CGS__INTEGER_FMT_GENERIC_ASSOCS, (x, fmt_chr)) \
         CGS__FLOATING_TYPES(CGS__FLOATING_FMT_GENERIC_ASSOC, (x, fmt_chr __VA_OPT__(,) __VA_ARGS__), CGS__FLOATING_FMT_LAST_GENERIC_ASSOC) \
     ) \
 )
@@ -2375,7 +2372,7 @@ __VA_OPT__(cgs__arrfmt_2)                \
 //  only until the end of the current scope.
 #define cgs_alignfmt(obj_, align_mode_, width_, ...) \
 ((CGS_AlignFmt){                                     \
-    .obj = cgs__as_ptr(obj_),                        \
+    .obj = cgs__local_ref(obj_),                     \
     .tostr_p = cgs__get_tostr_p_func(typeof(obj_)),  \
     .align_mode = CGS_ALIGN_##align_mode_,           \
     .width = width_,                                 \
@@ -2392,7 +2389,7 @@ __VA_OPT__(cgs__arrfmt_2)                \
 //  valid only until the end of the current scope.
 #define cgs_repeatfmt(obj_, n_) \
 ((CGS_RepeatFmt){ \
-    .obj = cgs__as_ptr(obj_), \
+    .obj = cgs__local_ref(obj_), \
     .tostr_p = cgs__get_tostr_p_func(typeof(obj_)), \
     .n = n_, \
 })
@@ -2437,7 +2434,7 @@ CGS__FLOATING_TOSTR_LAST_GENERIC_ASSOC(ty, extra),
 #define CGS__FLOATING_TOSTR_P_GENERIC_ASSOC(ty, extra) \
 CGS__FLOATING_TOSTR_P_LAST_GENERIC_ASSOC(ty, extra),
 
-#define CGS__DEFAULT_TOSTR_GENERIC_ASSOCIATIONS              \
+#define CGS__DEFAULT_TOSTR_GENERIC_ASSOCS                    \
 bool                      : cgs__bool_tostr,                 \
 char*                     : cgs__cstr_tostr,                 \
 unsigned char*            : cgs__ucstr_tostr,                \
@@ -2472,7 +2469,7 @@ CGS_RepeatFmt            : cgs__repeatfmt_tostr,             \
 CGS__INTEGER_TYPES(CGS__INTEGER_TOSTR_GENERIC_ASSOC, ignore) \
 CGS__FLOATING_TYPES(CGS__FLOATING_TOSTR_GENERIC_ASSOC, ignore, CGS__FLOATING_TOSTR_LAST_GENERIC_ASSOC)
 
-#define CGS__DEFAULT_TOSTR_P_GENERIC_ASSOCIATIONS               \
+#define CGS__DEFAULT_TOSTR_P_GENERIC_ASSOCS                     \
 bool                       : cgs__bool_tostr_p,                 \
 char*                      : cgs__cstr_tostr_p,                 \
 unsigned char*             : cgs__ucstr_tostr_p,                \
@@ -2507,7 +2504,7 @@ CGS_RepeatFmt             : cgs__repeatfmt_tostr_p,             \
 CGS__INTEGER_TYPES(CGS__INTEGER_TOSTR_P_GENERIC_ASSOC, ignore)  \
 CGS__FLOATING_TYPES(CGS__FLOATING_TOSTR_P_GENERIC_ASSOC, ignore, CGS__FLOATING_TOSTR_P_LAST_GENERIC_ASSOC)
 
-#define CGS__TOSTR_FUNCS_GENERIC_ASSOCIATIONS                      \
+#define CGS__TOSTR_FUNCS_GENERIC_ASSOCS                            \
 CGS__IF_DEF(CGS__TOSTR1) (cgs__tostr_type_1 : cgs__tostr_func_1,)  \
 CGS__IF_DEF(CGS__TOSTR2) (cgs__tostr_type_2 : cgs__tostr_func_2,)  \
 CGS__IF_DEF(CGS__TOSTR3) (cgs__tostr_type_3 : cgs__tostr_func_3,)  \
@@ -2540,9 +2537,9 @@ CGS__IF_DEF(CGS__TOSTR29)(cgs__tostr_type_29: cgs__tostr_func_29,) \
 CGS__IF_DEF(CGS__TOSTR30)(cgs__tostr_type_30: cgs__tostr_func_30,) \
 CGS__IF_DEF(CGS__TOSTR31)(cgs__tostr_type_31: cgs__tostr_func_31,) \
 CGS__IF_DEF(CGS__TOSTR32)(cgs__tostr_type_32: cgs__tostr_func_32,) \
-CGS__DEFAULT_TOSTR_GENERIC_ASSOCIATIONS
+CGS__DEFAULT_TOSTR_GENERIC_ASSOCS
 
-#define CGS__TOSTR_P_FUNCS_GENERIC_ASSOCIATIONS                      \
+#define CGS__TOSTR_P_FUNCS_GENERIC_ASSOCS                            \
 CGS__IF_DEF(CGS__TOSTR1) (cgs__tostr_type_1 : cgs__tostr_p_func_1,)  \
 CGS__IF_DEF(CGS__TOSTR2) (cgs__tostr_type_2 : cgs__tostr_p_func_2,)  \
 CGS__IF_DEF(CGS__TOSTR3) (cgs__tostr_type_3 : cgs__tostr_p_func_3,)  \
@@ -2575,25 +2572,25 @@ CGS__IF_DEF(CGS__TOSTR29)(cgs__tostr_type_29: cgs__tostr_p_func_29,) \
 CGS__IF_DEF(CGS__TOSTR30)(cgs__tostr_type_30: cgs__tostr_p_func_30,) \
 CGS__IF_DEF(CGS__TOSTR31)(cgs__tostr_type_31: cgs__tostr_p_func_31,) \
 CGS__IF_DEF(CGS__TOSTR32)(cgs__tostr_type_32: cgs__tostr_p_func_32,) \
-CGS__DEFAULT_TOSTR_P_GENERIC_ASSOCIATIONS
+CGS__DEFAULT_TOSTR_P_GENERIC_ASSOCS
 
 struct cgs__fail_type { int dummy; };
 typedef void(*cgs__tostr_fail)(struct cgs__fail_type*);
 
 #define cgs__get_tostr_func(ty) \
 _Generic((ty){}, \
-    CGS__TOSTR_FUNCS_GENERIC_ASSOCIATIONS \
+    CGS__TOSTR_FUNCS_GENERIC_ASSOCS \
 )
 
 #define cgs__get_tostr_func_with_default(ty) \
 _Generic((ty){}, \
-    CGS__TOSTR_FUNCS_GENERIC_ASSOCIATIONS, \
+    CGS__TOSTR_FUNCS_GENERIC_ASSOCS, \
     default: (cgs__tostr_fail){} \
 )
 
 #define cgs__get_tostr_p_func(ty) \
 _Generic((ty){}, \
-    CGS__TOSTR_P_FUNCS_GENERIC_ASSOCIATIONS \
+    CGS__TOSTR_P_FUNCS_GENERIC_ASSOCS \
 )
 
 // @ API: cgs_tostr, cgs_append_tostr, cgs_appendln_tostr, cgs_fwrite_tostr, cgs_fwriteln_tostr,
@@ -2625,7 +2622,7 @@ cgs__get_tostr_func(typeof(src))(cgs_writer_ptr(cgs__clear_and_return(cgs_mutstr
 cgs__get_tostr_func(typeof(src))(cgs_writer_ptr(dst), (src), (CGS_StrView){})
 
 #define cgs_appendln_tostr(dst, src) \
-cgs__invoke_appendln_tostr(cgs_writer_ptr(dst), cgs__as_ptr(src), cgs__get_tostr_p_func(typeof(src)))
+cgs__invoke_appendln_tostr(cgs_writer_ptr(dst), cgs__local_ref(src), cgs__get_tostr_p_func(typeof(src)))
 
 // @ API: cgs_has_tostr
 // @ Synopsis:
@@ -2649,7 +2646,7 @@ cgs__get_tostr_p_func(typeof(*(srcp)))(cgs_writer_ptr(dst), (srcp), (CGS_StrView
 // @ Return:
 //  The length that would have been written.
 #define cgs_tostr_len(src) \
-cgs__invoke_tostr_len((CGS_Error(*)(CGS_Writer*,const void*, CGS_StrView)) cgs__get_tostr_p_func(typeof(src)), cgs__as_ptr(src))
+cgs__invoke_tostr_len((CGS_Error(*)(CGS_Writer*,const void*, CGS_StrView)) cgs__get_tostr_p_func(typeof(src)), cgs__local_ref(src))
 
 #define cgs_tostr_p_len(srcp) \
 cgs__invoke_tostr_len((CGS_Error(*)(CGS_Writer*,const void*, CGS_StrView)) cgs__get_tostr_p_func(typeof(*(srcp))), (srcp))
@@ -2862,7 +2859,7 @@ CGS_API CGS_Error cgs__appendln_fmt_(CGS_Writer *dst, CGS_ZStrView fmt, unsigned
 CGS_API CGS_DStr cgs__asprintf(CGS_Writer *dst, CGS_ZStrView fmt, unsigned int nargs, const void **objs, CGS_Error(*tostr_p_funcs[])(CGS_Writer*, const void*, CGS_StrView));
 CGS_API CGS_DStr cgs__asprintf_with_allocator(CGS_Writer *dst, CGS_ZStrView fmt, unsigned int nargs, const void **objs, CGS_Error(*tostr_p_funcs[])(CGS_Writer*, const void*, CGS_StrView));
 
-CGS_API bool cgs__match(CGS_StrView src, CGS_Matcher *matchers, unsigned int n);
+CGS_API bool cgs__match(CGS_StrView src, CGS_Matcher *matchers[], unsigned int n);
 CGS_API bool cgs__StrViewMatcher_matchf(CGS_Matcher *m, CGS_StrView *walk);
 CGS_API bool CGS__CaptureMatcher_matchf(CGS_Matcher *m, CGS_StrView *walk);
 
@@ -2941,7 +2938,7 @@ CGS_API CGS_Error cgs__LenWriter_write           (CGS_Writer *dst, CGS_StrView s
 CGS_API CGS_Error cgs__LenPtrWriter_write        (CGS_Writer *dst, CGS_StrView str);
 CGS_API CGS_Error cgs__ChainWriter_write         (CGS_Writer *dst, CGS_StrView str);
 
-#define CGS__X(ty, extra)                                                                                                 \
+#define CGS__DECL_NFMT_INTEGER_TOSTR_FUNCS(ty, extra)                                                                     \
     CGS_API CGS_Error cgs__Integer_d_Fmt_##ty##_tostr(CGS_Writer *dst, CGS__Integer_d_Fmt_##ty obj, CGS_StrView fmt_arg); \
     CGS_API CGS_Error cgs__Integer_x_Fmt_##ty##_tostr(CGS_Writer *dst, CGS__Integer_x_Fmt_##ty obj, CGS_StrView fmt_arg); \
     CGS_API CGS_Error cgs__Integer_o_Fmt_##ty##_tostr(CGS_Writer *dst, CGS__Integer_o_Fmt_##ty obj, CGS_StrView fmt_arg); \
@@ -2954,11 +2951,11 @@ CGS_API CGS_Error cgs__ChainWriter_write         (CGS_Writer *dst, CGS_StrView s
     CGS_API CGS_Error cgs__Integer_b_Fmt_##ty##_tostr_p(CGS_Writer *dst, const void *obj, CGS_StrView fmt_arg);           \
     CGS_API CGS_Error cgs__Integer_X_Fmt_##ty##_tostr_p(CGS_Writer *dst, const void *obj, CGS_StrView fmt_arg);
 
-CGS__INTEGER_TYPES(CGS__X, ignore)
+CGS__INTEGER_TYPES(CGS__DECL_NFMT_INTEGER_TOSTR_FUNCS, ignore)
 
-#undef CGS__X
+#undef CGS__DECL_NFMT_INTEGER_TOSTR_FUNCS
 
-#define CGS__X(ty, extra)                                                                                                   \
+#define CGS__DECL_NFMT_FLOATING_TOSTR_FUNCS(ty, extra)                                                                      \
     CGS_API CGS_Error cgs__Floating_f_Fmt_##ty##_tostr(CGS_Writer *dst, CGS__Floating_f_Fmt_##ty obj, CGS_StrView fmt_arg); \
     CGS_API CGS_Error cgs__Floating_g_Fmt_##ty##_tostr(CGS_Writer *dst, CGS__Floating_g_Fmt_##ty obj, CGS_StrView fmt_arg); \
     CGS_API CGS_Error cgs__Floating_e_Fmt_##ty##_tostr(CGS_Writer *dst, CGS__Floating_e_Fmt_##ty obj, CGS_StrView fmt_arg); \
@@ -2977,9 +2974,9 @@ CGS__INTEGER_TYPES(CGS__X, ignore)
     CGS_API CGS_Error cgs__Floating_E_Fmt_##ty##_tostr_p(CGS_Writer *dst, const void *obj, CGS_StrView fmt_arg);            \
     CGS_API CGS_Error cgs__Floating_A_Fmt_##ty##_tostr_p(CGS_Writer *dst, const void *obj, CGS_StrView fmt_arg);
 
-CGS__FLOATING_TYPES(CGS__X, ignore, CGS__X)
+CGS__FLOATING_TYPES(CGS__DECL_NFMT_FLOATING_TOSTR_FUNCS, ignore, CGS__DECL_NFMT_FLOATING_TOSTR_FUNCS)
 
-#undef CGS__X
+#undef CGS__DECL_NFMT_FLOATING_TOSTR_FUNCS
 
 // clang-format on
 

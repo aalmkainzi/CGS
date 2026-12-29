@@ -3240,12 +3240,12 @@ CGS_API CGS_DStr cgs__asprintf_with_allocator(
     return cgs__asprintf(dst, fmt, nargs - 1, objs + 1, tostr_p_funcs + 1);
 }
 
-CGS_API bool cgs__match(CGS_StrView src, CGS_Matcher *matchers, unsigned int n)
+CGS_API bool cgs__match(CGS_StrView src, CGS_Matcher *matchers[], unsigned int n)
 {
     CGS_StrView walk = src;
     for (unsigned int i = 0; i < n; i++)
     {
-        if (!matchers[i].matchf(&matchers[i], &walk))
+        if (!matchers[i]->matchf(matchers[i], &walk))
         {
             return false;
         }
@@ -3270,19 +3270,20 @@ CGS_API bool CGS__CaptureMatcher_matchf(CGS_Matcher *m, CGS_StrView *walk)
 {
     CSG__CaptureMatcher *cm = (typeof(cm)) m;
     
-    cm->capture->chars = walk->chars;
-    
+    const char *begin = walk->chars;
+
     for (unsigned int i = 0; i < cm->nm; i++)
     {
-        CGS_Matcher *m = &cm->m[i];
+        CGS_Matcher *m = cm->m[i];
         if (!m->matchf(m, walk))
         {
             *cm->capture = (CGS_StrView){};
             return false;
         }
     }
-    
-    cm->capture->len = walk->chars - cm->capture->chars;
+
+    cm->capture->chars = begin;
+    cm->capture->len = walk->chars - begin;
     return true;
 }
 
