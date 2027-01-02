@@ -103,6 +103,13 @@ _Generic(expr, \
     default: (expr) \
 )
 
+#define cgs__coerce_not2(expr, not1, not2, fallback_ty) \
+_Generic(expr, \
+    not1: (fallback_ty){}, \
+    not2: (fallback_ty){}, \
+    default: expr \
+)
+
 #define cgs__coerce_not3(expr, not1, not2, not3, fallback_ty) \
 _Generic(expr, \
     not1: (fallback_ty){}, \
@@ -180,6 +187,22 @@ macro(unsigned char*, ucstr, arg)          \
 #define CGS__T_ALL_STRINGS(macro, arg)      \
 CGS__T_NULL_TERMINATED_STRINGS(macro, arg)  \
 macro(CGS_StrView, strv, arg)               \
+
+// HACK
+#define CGS__T_ALL_STRINGS2(macro, arg) \
+    macro(CGS_DStr*              , arg) \
+    macro(CGS_StrBuf*            , arg) \
+    macro(CGS_MutStrRef          , arg) \
+    macro(char*                  , arg) \
+    macro(unsigned char*         , arg) \
+    macro(const char*            , arg) \
+    macro(const unsigned char*   , arg) \
+    macro(CGS_ZStrView           , arg) \
+    macro(CGS_DStr               , arg) \
+    macro(CGS_StrBuf             , arg) \
+    macro(const CGS_DStr*        , arg) \
+    macro(const CGS_StrBuf*      , arg) \
+    macro(CGS_StrView            , arg)
 
 // @ Type: writer_t
 // @ Description:
@@ -678,25 +701,20 @@ typedef struct CGS_Matcher
     enum
     {
         cgs__one,
-        cgs__one_or_more,
         cgs__zero_or_one,
+        cgs__one_or_more,
         cgs__zero_or_more,
     } count;
 
     bool (*matchf)(struct CGS_Matcher *m, CGS_StrView *walk);
 } CGS_Matcher;
 
-typedef struct CGS__StrViewMatcher
+typedef struct CGS__GroupMatcher
 {
     CGS_Matcher base;
-    CGS_StrView sv;
-} CGS__StrViewMatcher;
-
-typedef struct CGS__CharsetMatcher
-{
-    CGS_Matcher base;
-    CGS_StrView charset;
-} CGS__CharsetMatcher;
+    CGS_Matcher **m;
+    unsigned int nm;
+} CGS__GroupMatcher;
 
 typedef struct CGS__CaptureMatcher
 {
@@ -705,13 +723,48 @@ typedef struct CGS__CaptureMatcher
 
     CGS_Matcher **m;
     unsigned int nm;
-} CSG__CaptureMatcher;
+} CGS__CaptureMatcher;
+
+typedef struct CGS__OrMatcher
+{
+    CGS_Matcher base;
+    CGS_Matcher **m;
+    unsigned int nm;
+} CGS__OrMatcher;
+
+typedef struct CGS__StrViewMatcher
+{
+    CGS_Matcher base;
+    CGS_StrView sv;
+} CGS__StrViewMatcher;
+
+typedef struct CGS__CharMatcher
+{
+    CGS_Matcher base;
+    CGS_StrView charset;
+} CGS__CharMatcher;
+
+typedef struct CGS__NotCharMatcher
+{
+    CGS_Matcher base;
+    CGS_StrView charset;
+} CGS__NotCharMatcher;
 
 typedef struct CGS__CustomMatcher
 {
     CGS_Matcher base;
-    void *arg;
+    void *ctx;
 } CGS__CustomMatcher;
+
+#define CGS__T_MATCHERS(macro, arg) \
+macro(CGS_Matcher        , arg)     \
+macro(CGS__GroupMatcher  , arg)     \
+macro(CGS__OrMatcher     , arg)     \
+macro(CGS__CaptureMatcher, arg)     \
+macro(CGS__StrViewMatcher, arg)     \
+macro(CGS__CharMatcher   , arg)     \
+macro(CGS__NotCharMatcher, arg)     \
+macro(CGS__CustomMatcher , arg)     \
 
 // @ Type: CGS_Result
 // @ Description:
@@ -2130,20 +2183,61 @@ CGS__IF_EMPTY(                                                                  
     __VA_ARGS__                                                                                                           \
 )
 
-#define cgs__strv_matcher(s) \
-(&(CGS__StrViewMatcher){.base = {.count = cgs__one, .matchf = cgs__StrViewMatcher_matchf}})
+#define cgs__matcher_fallthrough(T, arg) \
+T: arg,
 
-#define cgs__match_normalize_arg_string_genreic_assoc(T, name, arg) \
-T: cgs__strv_matcher(cgs__strv_1(arg)),
+#define cgs__type_erase_matcher(a)                                          \
+_Generic(a,                                                                 \
+    CGS_Matcher*: a,                                                        \
+    default:                                                                \
+        ((CGS_Matcher*)cgs__local_ref(                                      \
+            _Generic(cgs__coerce_not(a, CGS_Matcher*, CGS__StrViewMatcher), \
+                CGS__T_MATCHERS(cgs__matcher_fallthrough, a)                \
+                CGS__INCOMPAT: 0                                            \
+            )                                                               \
+        ))                                                                  \
+),
 
-#define cgs__match_normalize_arg(a)                                       \
-((CGS_Matcher*)_Generic(a,                                                \
-    CGS__T_ALL_STRINGS(cgs__match_normalize_arg_string_genreic_assoc, a), \
-    default: a                                                            \
-))
+#define cgs__matcher_array_and_count(...) \
+(CGS_Matcher*[]){CGS__FOREACH(cgs__type_erase_matcher, __VA_ARGS__)}, CGS__FOREACH(cgs__arg_count_each, __VA_ARGS__)
 
-#define cgs_match(anystr_src, ...) \
-cgs__match(cgs__strv_1(anystr_src), (CGS_Matcher*[]){CGS__FOREACH(cgs__match_normalize_arg, __VA_ARGS__)}, CGS__FOREACH(cgs__arg_count_each, __VA_ARGS__))
+#define cgs_match(src, ...)                                                               \
+_Generic(src,                                                                             \
+    CGS_StrView*: cgs__match_walk,                                                        \
+    CGS_ZStrView*: cgs__zstrv_match_walk,                                                 \
+    default: cgs__match                                                                   \
+)                                                                                         \
+(                                                                                         \
+_Generic(src,                                                                             \
+    CGS_StrView*: src,                                                                    \
+    CGS_ZStrView*: src,                                                                   \
+    CGS_StrView: src,                                                                     \
+    default: cgs__strv_1(cgs__coerce_not2(src, CGS_StrView*, CGS_ZStrView*, CGS_StrView)) \
+), cgs__matcher_array_and_count(__VA_ARGS__)                                              \
+)
+
+#define cgs_group_matcher(count_, ...) \
+((CGS__GroupMatcher){.base = {.matchf = cgs__GroupMatcher_matchf, .count = CGS__JOIN(cgs__, count_)}, .m = cgs__matcher_array_and_count(__VA_ARGS__)})
+
+#define cgs_capture(strv_ptr, ...) \
+((CGS__CaptureMatcher){.base.matchf = cgs__CaptureMatcher_matchf, .capture = strv_ptr, .m = cgs__matcher_array_and_count(__VA_ARGS__)})
+
+#define cgs_or_matcher(...) \
+((CGS__OrMatcher){.base.matchf = cgs__OrMatcher_matchf, .m = cgs__matcher_array_and_count(__VA_ARGS__)})
+
+#define cgs__matcher_init(type, matchf_, args, ...) \
+((type){.base = {.matchf = matchf_, .count = CGS__JOIN(cgs__, CGS__VA_OR(one, __VA_ARGS__))}, CGS__EXPAND1 args})
+
+#define cgs_str_matcher(s, ...) \
+cgs__matcher_init(CGS__StrViewMatcher, cgs__StrViewMatcher_matchf, (.sv = cgs__strv_1(s)), __VA_ARGS__)
+
+#define cgs_char_matcher(charset_, ...) \
+cgs__matcher_init(CGS__CharMatcher, cgs__CharMatcher_matchf, (.charset = cgs__strv_1(charset_)), __VA_ARGS__)
+
+#define cgs_not_char_matcher(charset_, ...) \
+cgs__matcher_init(CGS__NotCharMatcher, cgs__NotCharMatcher_matchf, (.charset = cgs__strv_1(charset_)), __VA_ARGS__)
+
+// TODO cgs_group_matcher, cgs_boundary_matcher(boundary_charset)
 
 typedef char               cgs__c;
 typedef signed char        cgs__sc;
@@ -2290,6 +2384,9 @@ default: 0)
 #define CGS__FLOATING_FMT_GENERIC_ASSOC(ty, extra) \
 CGS__FLOATING_FMT_LAST_GENERIC_ASSOC(ty, extra),
 
+// TODO add 'c' fmt_char
+// TODO test with cgs_nfmt(1, 'd'); // shouldn't work
+
 // @ API: cgs_nfmt
 // @ Synopsis:
 //  1. cgs_nfmt_t(T, fmt_char) cgs_nfmt(T num, constexpr char fmt_char);
@@ -2314,11 +2411,11 @@ CGS__FLOATING_FMT_LAST_GENERIC_ASSOC(ty, extra),
 
 // @ Type: cgs_nfmt_t
 // @ Description:
-//  Refers to the type returned by cgs_nfmt for a number of type T and the conversion character
-//  `fmt_char`. The conversion character is part of the type, so `fmt_char` must be a compile-time
-//  constant.
-#define cgs_nfmt_t(ty, fmt_chr) \
-typeof(cgs_nfmt((ty)0, fmt_chr))
+//  cgs_nfmt_t(T, fmt_char) refers to the type returned by cgs_nfmt for a number of type T and
+//  the conversion character `fmt_char`. The conversion character is part of the type, so
+//  `fmt_char` must be a compile-time constant.
+#define cgs_nfmt_t(ty, fmt_char) \
+typeof(cgs_nfmt((ty)0, fmt_char))
 
 // @ API: cgs_arrfmt
 // @ Synopsis:
@@ -2859,9 +2956,16 @@ CGS_API CGS_Error cgs__appendln_fmt_(CGS_Writer *dst, CGS_ZStrView fmt, unsigned
 CGS_API CGS_DStr cgs__asprintf(CGS_Writer *dst, CGS_ZStrView fmt, unsigned int nargs, const void **objs, CGS_Error(*tostr_p_funcs[])(CGS_Writer*, const void*, CGS_StrView));
 CGS_API CGS_DStr cgs__asprintf_with_allocator(CGS_Writer *dst, CGS_ZStrView fmt, unsigned int nargs, const void **objs, CGS_Error(*tostr_p_funcs[])(CGS_Writer*, const void*, CGS_StrView));
 
-CGS_API bool cgs__match(CGS_StrView src, CGS_Matcher *matchers[], unsigned int n);
+CGS_API CGS_Result(CGS_StrView) cgs__match(CGS_StrView src, CGS_Matcher *matchers[], unsigned int n);
+CGS_API CGS_Result(CGS_StrView) cgs__match_walk(CGS_StrView *walk, CGS_Matcher *matchers[], unsigned int n);
+CGS_API CGS_Result(CGS_StrView) cgs__zstrv_match_walk(CGS_ZStrView *walk, CGS_Matcher *matchers[], unsigned int n);
+
+CGS_API bool cgs__GroupMatcher_matchf(CGS_Matcher *m, CGS_StrView *walk);
+CGS_API bool cgs__OrMatcher_matchf(CGS_Matcher *m, CGS_StrView *walk);
+CGS_API bool cgs__CaptureMatcher_matchf(CGS_Matcher *m, CGS_StrView *walk);
 CGS_API bool cgs__StrViewMatcher_matchf(CGS_Matcher *m, CGS_StrView *walk);
-CGS_API bool CGS__CaptureMatcher_matchf(CGS_Matcher *m, CGS_StrView *walk);
+CGS_API bool cgs__CharMatcher_matchf(CGS_Matcher *m, CGS_StrView *walk);
+CGS_API bool cgs__NotCharMatcher_matchf(CGS_Matcher *m, CGS_StrView *walk);
 
 CGS_API CGS_MutStrRefWriter cgs__mutstr_ref_to_writer(CGS_MutStrRef ref);
 

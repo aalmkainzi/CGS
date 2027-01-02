@@ -3240,17 +3240,111 @@ CGS_API CGS_DStr cgs__asprintf_with_allocator(
     return cgs__asprintf(dst, fmt, nargs - 1, objs + 1, tostr_p_funcs + 1);
 }
 
-CGS_API bool cgs__match(CGS_StrView src, CGS_Matcher *matchers[], unsigned int n)
+CGS_API CGS_Result(CGS_StrView) cgs__match_walk(CGS_StrView *walk, CGS_Matcher *matchers[], unsigned int n)
 {
-    CGS_StrView walk = src;
+    const char *base = walk->chars;
+
+    CGS_Error err = {CGS_OK};
+
     for (unsigned int i = 0; i < n; i++)
     {
-        if (!matchers[i]->matchf(matchers[i], &walk))
+        CGS_Matcher *m = matchers[i];
+
+        switch(m->count)
         {
-            return false;
+            case cgs__one:
+            {
+                if (!m->matchf(m, walk))
+                {
+                    err.ec = CGS_NOT_FOUND;
+                    goto done;
+                }
+            }
+            break;
+            case cgs__one_or_more:
+            {
+                if (!m->matchf(m, walk))
+                {
+                    err.ec = CGS_NOT_FOUND;
+                    goto done;
+                }
+                while (m->matchf(m, walk))
+                    ;
+            }
+            break;
+            case cgs__zero_or_one:
+            {
+                m->matchf(m, walk);
+            }
+            break;
+            case cgs__zero_or_more:
+            {
+                while (m->matchf(m, walk))
+                    ;
+            }
         }
     }
-    return true;
+
+    done:
+    CGS_StrView matched = {base, walk->chars - base};
+    return (CGS_Result(CGS_StrView)){.err = err, .val = matched};
+}
+
+CGS_API CGS_Result(CGS_StrView) cgs__zstrv_match_walk(CGS_ZStrView *walk, CGS_Matcher *matchers[], unsigned int n)
+{
+    CGS_StrView s = {walk->chars, walk->len};
+    CGS_Result(CGS_StrView) ret = cgs__match_walk(&s, matchers, n);
+
+    walk->chars = s.chars;
+    walk->len = s.len;
+
+    return ret;
+}
+
+CGS_API CGS_Result(CGS_StrView) cgs__match(CGS_StrView src, CGS_Matcher *matchers[], unsigned int n)
+{
+    return cgs__match_walk(&src, matchers, n);
+}
+
+CGS_API bool cgs__GroupMatcher_matchf(CGS_Matcher *m, CGS_StrView *walk)
+{
+    CGS__GroupMatcher *gm = (typeof(gm)) m;
+
+   return cgs__match_walk(walk, gm->m, gm->nm).err.ec == CGS_OK;
+}
+
+CGS_API bool cgs__OrMatcher_matchf(CGS_Matcher *m, CGS_StrView *walk)
+{
+    CGS__OrMatcher *om = (typeof(om)) m;
+
+    for (unsigned int i = 0; i < om->nm; i++)
+    {
+        if (cgs__match_walk(walk, &om->m[i], 1).err.ec == CGS_OK)
+            return true;
+    }
+
+    return false;
+}
+
+CGS_API bool cgs__CaptureMatcher_matchf(CGS_Matcher *m, CGS_StrView *walk)
+{
+    CGS__CaptureMatcher *cm = (typeof(cm)) m;
+
+    const char *begin = walk->chars;
+
+    CGS_Result(CGS_StrView) matched = cgs__match_walk(walk, cm->m, cm->nm);
+
+    if (matched.err.ec == CGS_OK)
+    {
+        cm->capture->chars = begin;
+        cm->capture->len = walk->chars - begin;
+    }
+    else
+    {
+        *cm->capture = (CGS_StrView){};
+    }
+
+    return matched.err.ec == CGS_OK;
 }
 
 CGS_API bool cgs__StrViewMatcher_matchf(CGS_Matcher *m, CGS_StrView *walk)
@@ -3266,25 +3360,51 @@ CGS_API bool cgs__StrViewMatcher_matchf(CGS_Matcher *m, CGS_StrView *walk)
     return false;
 }
 
-CGS_API bool CGS__CaptureMatcher_matchf(CGS_Matcher *m, CGS_StrView *walk)
+CGS_API bool cgs__CharMatcher_matchf(CGS_Matcher *m, CGS_StrView *walk)
 {
-    CSG__CaptureMatcher *cm = (typeof(cm)) m;
-    
-    const char *begin = walk->chars;
+    CGS__CharMatcher *cm = (typeof(cm)) m;
 
-    for (unsigned int i = 0; i < cm->nm; i++)
+    // we cheat a little here for perf
+    if (cm->base.count == cgs__one_or_more || cm->base.count == cgs__zero_or_more)
     {
-        CGS_Matcher *m = cm->m[i];
-        if (!m->matchf(m, walk))
-        {
-            *cm->capture = (CGS_StrView){};
+        CGS_StrView s = cgs_spn(*walk, cm->charset);
+        if (s.len == 0 && cgs__one_or_more)
             return false;
-        }
+
+        cgs__advance(walk, s.len);
+        return true;
     }
 
-    cm->capture->chars = begin;
-    cm->capture->len = walk->chars - begin;
-    return true;
+    if (memchr(cm->charset.chars, walk->chars[0], cm->charset.len))
+    {
+        cgs__advance(walk, 1);
+        return true;
+    }
+
+    return false;
+}
+
+CGS_API bool cgs__NotCharMatcher_matchf(CGS_Matcher *m, CGS_StrView *walk)
+{
+    CGS__NotCharMatcher *cm = (typeof(cm)) m;
+
+    // we cheat a little here for perf
+    if (cm->base.count == cgs__one_or_more || cm->base.count == cgs__zero_or_more)
+    {
+        CGS_StrView s = cgs_cspn(*walk, cm->charset);
+        if (s.len == 0 && cgs__one_or_more)
+            return false;
+        cgs__advance(walk, s.len);
+        return true;
+    }
+
+    if (!memchr(cm->charset.chars, walk->chars[0], cm->charset.len))
+    {
+        cgs__advance(walk, 1);
+        return true;
+    }
+
+    return false;
 }
 
 CGS_PRIVATE unsigned int cgs__numstr_len(unsigned long long num)
